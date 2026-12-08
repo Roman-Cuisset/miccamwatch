@@ -3,9 +3,9 @@
   "name": "Español",
   "ogLocale": "es_ES",
   "messages": {
-    "theme.system": "Tema: Sistema. Cambiar a Claro",
-    "theme.light": "Tema: Claro. Cambiar a Oscuro",
-    "theme.dark": "Tema: Oscuro. Usar el tema del sistema",
+    "theme.system": "Tema: Sistema. Cambiar a oscuro",
+    "theme.light": "Tema: Claro. Seguir al sistema",
+    "theme.dark": "Tema: Oscuro. Cambiar a claro",
     "home.upcoming.title": "v__MCW_VERSION__ · Windows, Linux y macOS",
     "home.upcoming.lead": "La ventana Flutter incluye siete idiomas y dos temas. Al cerrarla, el monitor Rust y el icono del área de notificación siguen activos.",
     "home.upcoming.status": "Elige el paquete completo para tu sistema. Los controles de micrófono y cámara dependen de la plataforma y sus permisos.",

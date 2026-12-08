@@ -3,9 +3,9 @@
   "name": "Français",
   "ogLocale": "fr_FR",
   "messages": {
-    "theme.system": "Thème : Système. Passer au thème clair",
-    "theme.light": "Thème : Clair. Passer au thème sombre",
-    "theme.dark": "Thème : Sombre. Suivre le système",
+    "theme.system": "Thème : Système. Passer au thème sombre",
+    "theme.light": "Thème : Clair. Suivre le système",
+    "theme.dark": "Thème : Sombre. Passer au thème clair",
     "home.upcoming.title": "v__MCW_VERSION__ · Windows, Linux et macOS",
     "home.upcoming.lead": "La fenêtre de consultation Flutter offre sept langues et deux thèmes. Le moteur Rust poursuit la surveillance et garde son icône de zone de notification après la fermeture de la fenêtre.",
     "home.upcoming.status": "Choisissez le paquet complet pour votre système. Les contrôles du microphone et de la caméra dépendent du système et de ses autorisations.",

@@ -3,9 +3,9 @@
   "name": "简体中文",
   "ogLocale": "zh_CN",
   "messages": {
-    "theme.system": "主题：跟随系统。切换到浅色",
-    "theme.light": "主题：浅色。切换到深色",
-    "theme.dark": "主题：深色。切换到跟随系统",
+    "theme.system": "主题：跟随系统。切换至深色",
+    "theme.light": "主题：浅色。跟随系统",
+    "theme.dark": "主题：深色。切换至浅色",
     "home.upcoming.title": "v__MCW_VERSION__ · Windows、Linux 和 macOS",
     "home.upcoming.lead": "Flutter 查看窗口支持七种语言和两种主题。关闭窗口后，Rust 监控和托盘图标继续运行。",
     "home.upcoming.status": "请选择适合系统的完整安装包。麦克风和摄像头控制取决于平台及系统授权。",

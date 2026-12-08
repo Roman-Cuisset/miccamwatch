@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { constants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { escapeMarkup, languages, languageLinks, localizedPage, pageMetadata, sitemap, validateCatalog } from './localization.mjs';
+import { escapeMarkup, indexablePages, languages, languageLinks, localizedPage, pageMetadata, sitemap, validateCatalog } from './localization.mjs';
+import { mainPages, presentation } from './presentation.mjs';
 
 // Run from any working directory. Node is needed only for this local export.
 const root = await fs.realpath(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
@@ -12,7 +13,7 @@ const markerName = '.mcw-site-export.json';
 const owner = 'miccamwatch-static-site';
 const originMarker = '<!-- MCW_ORIGIN_META -->';
 const textExtensions = new Set(['.html', '.css', '.js', '.json', '.svg', '.txt', '.xml']);
-const entryFiles = ['main.css', 'main.js', 'theme.js', '_headers', '_redirects', 'robots.txt', 'googlee33354524297c2d0.html'];
+const entryFiles = ['design.css', 'navigation.js', 'main.css', 'main.js', 'theme.js', '_headers', '_redirects', 'robots.txt', 'googlee33354524297c2d0.html'];
 
 
 // The privacy notice remains the audited 0.20.0 policy, not a new release review.
@@ -51,7 +52,7 @@ function validateRelease(value) {
     throw new Error('site/release.json must be an object.');
   }
   const fields = ['version', 'source', 'installerSource', 'installerSha256', 'assembly', 'sourceArchiveSha256', 'manifestSha256'];
-  if (Object.keys(value).length !== fields.length + 2 || fields.some((field) => typeof value[field] !== 'string')) {
+  if (Object.keys(value).length !== fields.length + 3 || fields.some((field) => typeof value[field] !== 'string')) {
     throw new Error('site/release.json must contain the release and legacy installer pins plus the asset map.');
   }
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(value.version)) {
@@ -83,6 +84,14 @@ function validateRelease(value) {
       Object.keys(windows.assets).length !== windowsAssets.length ||
       windowsAssets.some(name => !Object.hasOwn(windows.assets, name) || !/^[a-f0-9]{64}$/.test(windows.assets[name]))) {
     throw new Error('site/release.json must pin the Windows version and both Windows assets.');
+  }
+  const { details } = value;
+  const date = (stamp) => typeof stamp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(stamp) && Number.isFinite(Date.parse(stamp));
+  if (!details || !date(details.published) || !Array.isArray(details.history) ||
+      details.history.some(({ version, date: stamp }) => !/^\d+\.\d+\.\d+$/.test(version) || !date(stamp)) ||
+      !details.sizes || expectedAssets.some((name) => !Number.isSafeInteger(details.sizes[name]) || details.sizes[name] < 1) ||
+      (details.wingetVersion !== null && !/^\d+\.\d+\.\d+$/.test(details.wingetVersion))) {
+    throw new Error('Missing publication dates, verified download sizes or WinGet version.');
   }
   return value;
 }
@@ -153,7 +162,7 @@ function renderText(content, filename, release, origin, catalog = null, privacy 
     if (!Object.hasOwn(tokens, token)) throw new Error(`Unknown template token ${token} in ${filename}.`);
     return tokens[token];
   });
-  if (filename === 'index.html' || filename === 'privacy.html') {
+  if (indexablePages.includes(filename)) {
     if (rendered.split(originMarker).length !== 2) throw new Error(`${filename} must have exactly one MCW_ORIGIN_META comment.`);
     rendered = rendered.replace(originMarker, pageMetadata(origin, catalog.language, filename));
   } else if (filename === '404.html') {
@@ -175,6 +184,30 @@ async function readCatalogs() {
       JSON.parse((await readRegularFile(path.join(sourceDirectory, 'locales', `${language.code}.json`))).toString('utf8'));
     return validateCatalog(catalog, language, french);
   }));
+}
+
+async function readPresentationCopy() {
+  const result = await Promise.all(languages.map(async ({ code }) => {
+    const filename = path.join(sourceDirectory, 'copy', `${code}.json`);
+    return [code, JSON.parse((await readRegularFile(filename)).toString('utf8'))];
+  }));
+  const [ , master ] = result[0];
+  for (const [code, copy] of result) {
+    if (JSON.stringify(Object.keys(copy).sort()) !== JSON.stringify(Object.keys(master).sort())) {
+      throw new Error(`Missing or extra page copy keys in ${code}.`);
+    }
+    for (const [key, reference] of Object.entries(master)) {
+      const localized = copy[key];
+      const expected = Array.isArray(reference) ? reference : [reference];
+      const entries = Array.isArray(localized) ? localized : [localized];
+      if (Array.isArray(reference) !== Array.isArray(localized) || entries.length !== expected.length ||
+          entries.some((entry, index) => typeof entry !== 'string' || entry.split('|').some(part => !part.trim()) ||
+            entry.split('|').length !== expected[index].split('|').length)) {
+        throw new Error(`Invalid page copy: ${code}/${key}.`);
+      }
+    }
+  }
+  return new Map(result);
 }
 
 function safeRelative(filename) {
@@ -294,14 +327,20 @@ async function build() {
   const origin = configuredOrigin(publication.productionOrigin);
   const installer = await publishedInstaller(release);
   const catalogs = await readCatalogs();
+  const copy = await readPresentationCopy();
   await requireDirectory(path.join(sourceDirectory, 'templates'));
   const templates = new Map();
   for (const filename of ['index.html', '404.html', 'privacy.html']) {
     templates.set(filename, (await readRegularFile(path.join(sourceDirectory, 'templates', filename))).toString('utf8'));
   }
+  const reference = templates.get('index.html');
+  const legacyIds = [...reference.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
+  const privacyMain = templates.get('privacy.html').match(/<main\b[\s\S]*?<\/main>/)?.[0];
+  if (!privacyMain) throw new Error('Could not locate the audited privacy article.');
   await requireDirectory(path.join(sourceDirectory, 'assets'));
   const assets = await walk(path.join(sourceDirectory, 'assets'));
-  for (const required of ['tray-windows.png', 'top-windows.png', 'social.png']) {
+  for (const required of ['tray-windows.png', 'top-windows.png', 'share-v0222.png',
+    ...['light', 'dark', 'controls', 'history', 'settings', 'tray'].map(name => `flutter-${name}.webp`)]) {
     if (!assets.some((entry) => entry.relative === required && !entry.directory)) throw new Error(`Missing required real site asset: assets/${required}`);
   }
 
@@ -328,8 +367,11 @@ async function build() {
       await writeGenerated(stage, filename, renderText(bytes.toString('utf8'), filename, release, origin), generated);
     }
     for (const catalog of catalogs) {
-      for (const [filename, template] of templates) {
-        const localized = localizedPage(template, catalog, filename);
+      for (const filename of [...mainPages, 'privacy.html', 'reference.html', '404.html']) {
+        const localized = filename === '404.html' || filename === 'reference.html'
+          ? localizedPage(filename === '404.html' ? templates.get(filename) : reference, catalog, filename)
+          : presentation({ file: filename, catalog, t: copy.get(catalog.language), release, legacyIds,
+            privacyBody: filename === 'privacy.html' ? localizedPage(privacyMain, catalog, filename) : undefined });
         const rendered = renderText(localized, filename, filename === 'privacy.html' ? privacyRelease : release, origin, catalog, privacy);
         await writeGenerated(stage, `${catalog.language}/${filename}`, rendered, generated);
         if (catalog.language === 'en') await writeGenerated(stage, filename, rendered, generated);

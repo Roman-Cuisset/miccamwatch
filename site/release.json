@@ -23,5 +23,38 @@
     "miccamwatch-hybrid-windows-x86_64.msi": "aa7242c4f9c0297001635e33e3e39ff726fbbd22d159093970fd9a0fc9599f50",
     "miccamwatch-hybrid-windows-x86_64.zip": "cc5a5afa1ee49b6d35c1f1a9f9014ba9bff74d7bd2d23d0a94418ff721cd374d",
     "miccamwatch-sbom.spdx.json": "b33c432db26f87e221938705b04978d531a6fcad85c77f7375e6bab1afb3b3b0"
+  },
+  "details": {
+    "published": "2026-11-27",
+    "wingetVersion": "0.22.2",
+    "sizes": {
+      "miccamwatch-hybrid-linux-aarch64.tar.gz": 13874783,
+      "miccamwatch-hybrid-linux-x86_64.tar.gz": 14774342,
+      "miccamwatch-hybrid-macos-aarch64.dmg": 23336629,
+      "miccamwatch-hybrid-macos-aarch64.tar.gz": 20320325,
+      "miccamwatch-hybrid-macos-x86_64.dmg": 23480815,
+      "miccamwatch-hybrid-macos-x86_64.tar.gz": 20331692,
+      "miccamwatch-hybrid-windows-x86_64.msi": 16510976,
+      "miccamwatch-hybrid-windows-x86_64.zip": 20073493,
+      "miccamwatch-sbom.spdx.json": 1395567
+    },
+    "history": [
+      {
+        "version": "0.22.1",
+        "date": "2026-11-26"
+      },
+      {
+        "version": "0.22.0",
+        "date": "2026-11-26"
+      },
+      {
+        "version": "0.21.0",
+        "date": "2026-10-26"
+      },
+      {
+        "version": "0.20.0",
+        "date": "2026-10-22"
+      }
+    ]
   }
 }

@@ -3,9 +3,9 @@
   "name": "日本語",
   "ogLocale": "ja_JP",
   "messages": {
-    "theme.system": "テーマ：システム。ライトに切り替える",
-    "theme.light": "テーマ：ライト。ダークに切り替える",
-    "theme.dark": "テーマ：ダーク。システム設定に従う",
+    "theme.system": "テーマ：システム。ダークに切り替える",
+    "theme.light": "テーマ：ライト。システム設定に従う",
+    "theme.dark": "テーマ：ダーク。ライトに切り替える",
     "home.upcoming.title": "v__MCW_VERSION__ · Windows、Linux、macOS",
     "home.upcoming.lead": "Flutter の確認ウィンドウは 7 言語と 2 種類のテーマに対応します。閉じた後も Rust の監視と通知領域のアイコンは動作し続けます。",
     "home.upcoming.status": "お使いのシステム用の完全なパッケージを選択してください。マイクとカメラの制御は OS と権限に依存します。",

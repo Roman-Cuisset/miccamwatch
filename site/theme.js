@@ -3,7 +3,7 @@
 (() => {
   const key = "mcw-theme";
   const root = document.documentElement;
-  const modes = ["system", "light", "dark"];
+  const modes = ["system", "dark", "light"];
   const explicit = (value) => value === "light" || value === "dark";
   const apply = (value) => {
     if (explicit(value)) root.dataset.theme = value;

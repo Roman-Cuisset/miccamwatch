@@ -3,9 +3,9 @@
   "name": "Deutsch",
   "ogLocale": "de_DE",
   "messages": {
-    "theme.system": "Farbschema: System. Zu Hell wechseln",
-    "theme.light": "Farbschema: Hell. Zu Dunkel wechseln",
-    "theme.dark": "Farbschema: Dunkel. Zum System wechseln",
+    "theme.system": "Design: System. Zu Dunkel wechseln",
+    "theme.light": "Design: Hell. Systemeinstellung verwenden",
+    "theme.dark": "Design: Dunkel. Zu Hell wechseln",
     "home.upcoming.title": "v__MCW_VERSION__ · Windows, Linux und macOS",
     "home.upcoming.lead": "Das Flutter-Fenster bietet sieben Sprachen und zwei Designs. Die Rust-Überwachung und das Symbol im Infobereich bleiben nach dem Schließen aktiv.",
     "home.upcoming.status": "Wählen Sie das vollständige Paket für Ihr System. Mikrofon- und Kamerasteuerung hängen von der Plattform und ihren Berechtigungen ab.",

@@ -1,0 +1,118 @@
+{
+  "privacyUpdate": "El sitio guarda tus preferencias de idioma y tema en el navegador. La aplicación contacta con GitHub cuando solicitas comprobar actualizaciones. Cloudflare aloja el sitio y GitHub proporciona las descargas. El aviso siguiente describe los demás tratamientos y la versión auditada.",
+  "menu": "Navegación principal",
+  "stable": "Estable",
+  "downloadApp": "Descargar MicCamWatch",
+  "explore": "Explorar funciones",
+  "why": "¿Por qué MicCamWatch?",
+  "gallery": "Conoce la aplicación",
+  "platforms": "Disponible para tu sistema",
+  "privacyTitle": "Tus datos permanecen bajo tu control",
+  "ready": "¿Quieres probar MicCamWatch?",
+  "notes": "Notas de la versión",
+  "issue": "Informar de un problema",
+  "contents": "En esta página",
+  "technical": "Referencia técnica",
+  "security": "Firmas y seguridad",
+  "verify": "Verificar la descarga",
+  "recommended": "Recomendado",
+  "installGuide": "Guía de instalación",
+  "thanks": "Agradecimientos",
+  "allReleases": "Todas las versiones",
+  "footer": "Supervisión local del micrófono y la cámara. Código abierto con licencia MIT.",
+  "caption": "MicCamWatch v0.22.2 en Windows. Capturas en francés de una sesión de solo lectura.",
+  "platformLine": "Windows, Linux y macOS",
+  "openSource": "Gratuito y de código abierto",
+  "matrix": "Compatibilidad por sistema",
+  "privacyText": "MicCamWatch observa señales del sistema sin grabar audio ni imágenes. Los ajustes y el historial se guardan en el dispositivo. Puede haber actividad que el sistema no permita observar.",
+  "signatures": "Los ejecutables de Windows y el MSI carecen de firma Authenticode. Las apps para macOS tienen un sello ad hoc, sin firma Developer ID ni notarización. SmartScreen o Gatekeeper pueden mostrar avisos. Mantén activadas las protecciones del sistema.",
+  "limits": "Las pruebas específicas abarcan el inicio y algunos flujos del programa. Los dispositivos físicos, la suspensión y avisos en macOS, los lectores de pantalla, la retirada de pantalla, la GPU en Linux y Wayland no se han validado por completo.",
+  "verifyText": "Calcula el SHA-256 del archivo y compáralo con SHA256SUMS. La atestación de ensamblado documenta el origen de los archivos. La identidad del editor y la seguridad requieren comprobaciones independientes.",
+  "credit": "probó MicCamWatch en macOS y ayudó a mejorarlo con sus comentarios e informes.",
+  "nav": [
+    "Inicio",
+    "Funciones",
+    "Descargar",
+    "Documentación",
+    "Novedades",
+    "Privacidad"
+  ],
+  "hero": [
+    "Tu micrófono.",
+    "Tu cámara.",
+    "Tu privacidad."
+  ],
+  "lead": "Descubre qué aplicaciones usan tu micrófono y tu cámara. Supervisa la actividad, recibe avisos y usa los controles que ofrece tu sistema.",
+  "intros": [
+    "Consulta qué información ofrece tu sistema y qué protecciones admite tu dispositivo.",
+    "Elige el paquete oficial de tu equipo. GitHub aloja todas las descargas.",
+    "Instala MicCamWatch, interpreta sus estados y encuentra ayuda para tu plataforma.",
+    "Consulta las versiones publicadas, sus cambios y las notas oficiales."
+  ],
+  "benefits": [
+    "Supervisa la actividad|Consulta la actividad observada del micrófono y la cámara.",
+    "Toma el control|Usa las protecciones disponibles en tu sistema.",
+    "Recibe avisos|Entérate de la actividad observada según tus ajustes.",
+    "Mantén tus datos en el equipo|Los ajustes y el historial se conservan en tu dispositivo."
+  ],
+  "features": [
+    "Supervisión del micrófono|Consulta la actividad de entrada observada y el estado de las fuentes.",
+    "Supervisión de la cámara|Distingue la actividad visible, la disponibilidad y los estados desconocidos.",
+    "Protección del dispositivo|Usa los controles compatibles y restaura la protección desde el control correspondiente. Silenciar y prohibir el acceso son acciones distintas.",
+    "Notificaciones y alertas|Recibe avisos si los activas y el sistema concede el permiso necesario.",
+    "Historial local|Revisa los eventos observados cuando el historial está habilitado.",
+    "Interfaz Flutter|Accede a la vista general, controles, historial, ajustes y diagnóstico en siete idiomas.",
+    "Observación en directo|La vista se actualiza con señales del sistema. Una cámara disponible por sí sola no acredita una captura.",
+    "Aplicaciones detectadas|Se muestra el nombre cuando puede verificarse su identidad. macOS no atribuye la cámara a una aplicación.",
+    "Perfiles|Equilibrado, Privado, Reunión y Desarrollo ajustan la evaluación de actividad sin conceder permisos adicionales.",
+    "Funcionamiento en segundo plano|Al cerrar Flutter, el motor Rust y el icono siguen activos. Puedes abrir la ventana desde el menú.",
+    "Línea de comandos|Consulta estados y diagnósticos o selecciona la salida JSON. La documentación explica los comandos y procedimientos disponibles."
+  ],
+  "compatibility": [
+    "Micrófono|WASAPI y señales de Windows|Flujos PipeWire enlazados|CoreAudio, atribución cuando es posible",
+    "Cámara|Señales de Windows, atribución variable|PipeWire enlazado y V4L2 parcial|Estado del dispositivo sin atribución a una app",
+    "Silenciar|Entradas compatibles de Windows|Fuentes de la sesión PipeWire|Entradas compatibles",
+    "Restricción de cámara|Dispositivos compatibles y aprobación UAC|USB UVC con asistente Polkit opcional|Perfil del sistema con aprobación manual",
+    "Notificaciones|Según los permisos de Windows|Requiere servicio de notificaciones de sesión|Según los permisos de macOS",
+    "Validación de hardware|Cobertura parcial|ARM64 probado en CI. GPU y Wayland pendientes|Suspensión y permisos persistentes pendientes"
+  ],
+  "photos": [
+    "Vista general · Claro|Ventana Flutter clara con estados de micrófono y cámara.",
+    "Vista general · Oscuro|La vista general de Flutter en tema oscuro.",
+    "Controles|Controles del micrófono y la cámara en una sesión de solo lectura.",
+    "Historial|Pantalla Flutter del historial local.",
+    "Ajustes|Ajustes Flutter de idioma, arranque y alertas.",
+    "Menú residente · v0.17.1|Captura histórica del menú de notificación de Windows en v0.17.1."
+  ],
+  "platformSetup": [
+    "En Windows x64 usa el MSI por usuario o extrae el ZIP completo en una carpeta propia.",
+    "Instala el paquete de tu arquitectura. Requiere glibc 2.35 o posterior, GTK 3, EGL, OpenGL ES y PipeWire. En Ubuntu instala también libgles2.",
+    "Monta el DMG correspondiente, arrastra la app completa a /Applications y ábrela desde Finder. TAR.GZ está disponible como formato alternativo."
+  ],
+  "guides": [
+    "Primeros pasos|Descarga el paquete y sigue la guía. Abre MicCamWatch desde Inicio, Finder o el área de notificación.",
+    "Uso diario|Interpreta las observaciones y su grado de confianza. Consulta el historial, los perfiles y los avisos desde la ventana o el menú según tu sistema.",
+    "Guías por plataforma|MSI y ZIP tienen procedimientos distintos. En Linux se instala el paquete completo y en macOS se sustituye la app entera.",
+    "Uso avanzado|La CLI informa del estado y los diagnósticos. Rust administra observación y controles. Flutter los presenta en un proceso separado.",
+    "Mantenimiento y recuperación|Identifica la instalación y comprueba el origen de la descarga. Restaura las protecciones y sal normalmente antes de actualizar o desinstalar. Usa Windows Installer para las instalaciones MSI.",
+    "Preguntas frecuentes|Respuestas sobre observación, protección e instalación."
+  ],
+  "faq": [
+    "¿Graba mis conversaciones?|MicCamWatch observa eventos del sistema y no graba audio.",
+    "¿Graba la cámara?|Lee las señales del sistema sin almacenar imágenes.",
+    "¿Detecta todas las aplicaciones?|La cobertura depende del sistema, el equipo y los permisos.",
+    "¿Qué diferencia hay entre supervisión y protección?|La observación informa y la protección solicita una acción al sistema. Silenciar no revoca el permiso de micrófono.",
+    "¿Por qué un estado es desconocido?|Una fuente puede no existir, fallar o no aportar información suficiente.",
+    "¿Por qué cambian los controles según el sistema?|Cada plataforma ofrece interfaces distintas. Algunas acciones requieren aprobación o dispositivos compatibles.",
+    "¿Qué pasa si cierro la ventana?|Rust y el icono siguen activos. El menú vuelve a abrir Flutter.",
+    "¿Cómo compruebo la descarga?|Compara el SHA-256 y verifica la atestación de ensamblado si lo necesitas.",
+    "¿Cómo informo de un problema?|Abre un ticket de GitHub con versión, sistema y pasos. Quita los datos personales de los adjuntos."
+  ],
+  "news": [
+    "Flutter desde Finder y el menú de macOS|Se corrigió el inicio en Intel y Apple Silicon dentro de Applications. Las cinco plataformas vuelven a compartir versión estable.",
+    "Correctivo de Windows|Se restauró el inicio de Flutter desde el acceso directo y el menú. Se completaron traducciones.",
+    "Primera versión híbrida con Flutter|Nueva ventana Flutter con motor Rust e icono nativo.",
+    "Base nativa multiplataforma|Ventanas nativas y procedimientos de instalación y actualización consolidados.",
+    "Controles nativos y mantenimiento|Correcciones de instalación y desinstalación con límites de seguridad documentados."
+  ]
+}

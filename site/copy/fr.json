@@ -1,0 +1,118 @@
+{
+  "privacyUpdate": "Le site mémorise vos choix de langue et de thème dans votre navigateur. Lorsque vous demandez une vérification des mises à jour dans l’application, elle contacte GitHub. Cloudflare héberge le site et GitHub sert les téléchargements. La notice ci-dessous précise les autres traitements et la version auditée.",
+  "menu": "Navigation principale",
+  "stable": "Stable",
+  "downloadApp": "Télécharger MicCamWatch",
+  "explore": "Découvrir les fonctionnalités",
+  "why": "Pourquoi MicCamWatch ?",
+  "gallery": "Découvrir l’application",
+  "platforms": "Disponible sur votre système",
+  "privacyTitle": "Vos données restent sous votre contrôle",
+  "ready": "Prêt à essayer MicCamWatch ?",
+  "notes": "Notes de version",
+  "issue": "Signaler un problème",
+  "contents": "Sur cette page",
+  "technical": "Référence technique",
+  "security": "Signature et sécurité",
+  "verify": "Vérifier le téléchargement",
+  "recommended": "Recommandé",
+  "installGuide": "Guide d’installation",
+  "thanks": "Remerciements",
+  "allReleases": "Toutes les versions",
+  "footer": "Surveillance locale du microphone et de la caméra. Logiciel libre sous licence MIT.",
+  "caption": "MicCamWatch v0.22.2 sur Windows. Captures en français, en lecture seule.",
+  "platformLine": "Windows, Linux et macOS",
+  "openSource": "Gratuit et open source",
+  "matrix": "Compatibilité par système",
+  "privacyText": "MicCamWatch observe les signaux du système sans enregistrer le son ni les images. Les réglages et l’historique sont conservés localement. Une activité non observée peut exister si le système ne fournit pas les informations nécessaires.",
+  "signatures": "Les exécutables et le MSI Windows sont dépourvus de signature Authenticode. Les apps macOS portent un sceau ad hoc, sans signature Developer ID ni notarisation. SmartScreen ou Gatekeeper peuvent afficher un avertissement. Gardez les protections système activées.",
+  "limits": "Les essais ciblés couvrent le lancement et certains parcours logiciels. La qualification ne couvre pas tous les appareils physiques, la veille et les notifications macOS, les lecteurs d’écran, le retrait d’écran, le GPU Linux ou Wayland.",
+  "verifyText": "Calculez l’empreinte SHA-256 du fichier et comparez-la à SHA256SUMS. L’attestation d’assemblage établit l’origine des octets. L’évaluation de sécurité et l’identité de l’éditeur relèvent de contrôles distincts.",
+  "credit": "a testé MicCamWatch sur macOS et contribué à son amélioration par ses retours et signalements.",
+  "nav": [
+    "Accueil",
+    "Fonctionnalités",
+    "Télécharger",
+    "Documentation",
+    "Nouveautés",
+    "Confidentialité"
+  ],
+  "hero": [
+    "Votre microphone.",
+    "Votre caméra.",
+    "Votre vie privée."
+  ],
+  "lead": "Découvrez quelles applications utilisent votre microphone et votre caméra. Surveillez leur activité, recevez des alertes et contrôlez les accès selon les possibilités de votre système.",
+  "intros": [
+    "Comprenez ce que votre système rend visible et quelles protections peuvent être utilisées sur votre appareil.",
+    "Choisissez le paquet officiel de votre appareil. Tous les téléchargements sont hébergés sur GitHub.",
+    "Installez MicCamWatch, interprétez les états et retrouvez les guides de dépannage.",
+    "Retrouvez les versions publiées, leurs changements et les notes officielles."
+  ],
+  "benefits": [
+    "Surveiller|Repérez les activités observées du microphone et de la caméra.",
+    "Contrôler|Utilisez les protections disponibles sur votre système.",
+    "Être alerté|Recevez des notifications sur les activités observées selon vos réglages.",
+    "Rester maître de ses données|Vos réglages et votre historique restent sur l’appareil."
+  ],
+  "features": [
+    "Surveillance du microphone|Voyez les activités d’entrée observées et l’état des sources de surveillance.",
+    "Surveillance de la caméra|Distinguez l’activité visible, la simple disponibilité et les états inconnus.",
+    "Protection des appareils|Rétablissez les protections depuis les commandes prévues. La sourdine agit sur le signal audio, tandis que le refus d’accès relève d’un mécanisme distinct.",
+    "Notifications et alertes|Recevez les alertes activées dans les réglages, lorsque le système et ses autorisations les permettent.",
+    "Historique local|Consultez les événements enregistrés si l’historique est activé. Ils décrivent les observations du moteur.",
+    "Interface Flutter|Parcourez la vue d’ensemble, les contrôles, l’historique, les réglages et les diagnostics en sept langues.",
+    "Observation en direct|Les états sont mis à jour à partir des informations exposées par le système. Un signal de disponibilité seul ne prouve pas une capture.",
+    "Applications détectées|Le nom de l’application apparaît quand son identité peut être établie. Sur macOS, l’activité caméra reste sans attribution par application.",
+    "Profils|Les profils Équilibré, Privé, Réunion et Développement orientent l’évaluation des activités sans accorder d’autorisations supplémentaires.",
+    "Fonctionnement résident|Fermer la fenêtre Flutter laisse en marche le moteur Rust et l’icône résidente. Quitter MicCamWatch depuis le menu met fin à la session selon l’état des protections.",
+    "Ligne de commande|Consultez les états et diagnostics ou choisissez une sortie JSON. La documentation détaille les sous-commandes et les procédures sûres."
+  ],
+  "compatibility": [
+    "Microphone|WASAPI et signaux Windows|Flux PipeWire reliés|CoreAudio, attribution si disponible",
+    "Caméra|Signaux Windows, attribution variable|Flux PipeWire reliés. V4L2 partiel|État du périphérique, sans attribution à une app",
+    "Sourdine|Entrées Windows compatibles|Sources de la session PipeWire|Entrées compatibles",
+    "Restriction caméra|Périphériques compatibles, autorisation UAC|Caméras USB UVC et helper Polkit facultatif|Profil système avec approbation manuelle",
+    "Notifications|Selon autorisations Windows|Selon le service de notification de la session|Selon autorisations macOS",
+    "Validation matérielle|Couverture partielle|ARM64 testé en CI. GPU et Wayland non qualifiés|Veille et autorisations persistantes non qualifiées"
+  ],
+  "photos": [
+    "Vue d’ensemble · Clair|Fenêtre Flutter claire, avec les états du microphone et de la caméra.",
+    "Vue d’ensemble · Sombre|Même vue d’ensemble Flutter dans le thème sombre.",
+    "Contrôles|Page des contrôles du microphone et de la caméra en mode lecture seule.",
+    "Historique|Page Flutter de l’historique local.",
+    "Réglages|Page Flutter des réglages de langue, de démarrage et d’alertes.",
+    "Menu résident · v0.17.1|Capture historique du menu natif Windows de MicCamWatch v0.17.1."
+  ],
+  "platformSetup": [
+    "Pour Windows x64, choisissez le MSI par utilisateur ou extrayez le ZIP complet dans un dossier qui vous appartient.",
+    "Installez le bundle de votre architecture. Il requiert glibc 2.35 ou plus récent, GTK 3, EGL, OpenGL ES et PipeWire. Sous Ubuntu, installez notamment libgles2.",
+    "Montez le DMG adapté, glissez l’app entière dans /Applications et ouvrez-la depuis Finder. Les archives TAR.GZ sont proposées comme autre format de distribution."
+  ],
+  "guides": [
+    "Premiers pas|Téléchargez le paquet de votre système et suivez le guide d’installation. Ouvrez MicCamWatch depuis le menu Démarrer, Finder ou la barre d’état. La vue d’ensemble présente le microphone et la caméra.",
+    "Utilisation quotidienne|Lisez les états et la confiance de l’observation. Utilisez les commandes disponibles sur votre système. L’historique, les profils et les notifications sont accessibles depuis la fenêtre ou selon les options du menu résident.",
+    "Guides par plateforme|Le MSI Windows et le ZIP se maintiennent différemment. Linux utilise le bundle complet et macOS l’app entière. Les guides détaillent les dépendances, les autorisations et les commandes.",
+    "Utilisation avancée|Le CLI permet de consulter les états et les diagnostics. Le moteur Rust gère l’observation et les contrôles, tandis que Flutter affiche les données dans une fenêtre séparée.",
+    "Maintenance et récupération|Identifiez le paquet installé et l’origine de vos téléchargements. Rétablissez les protections détenues et quittez proprement avant une mise à jour ou une désinstallation. Sous Windows, utilisez Windows Installer pour une installation MSI.",
+    "Questions fréquentes|Réponses aux questions courantes."
+  ],
+  "faq": [
+    "Mes conversations sont-elles enregistrées ?|MicCamWatch observe des états et des événements fournis par le système. Il n’enregistre pas le contenu sonore.",
+    "MicCamWatch enregistre-t-il les images de ma caméra ?|Il observe les signaux disponibles sans enregistrer les images.",
+    "Puis-je voir toutes les applications ?|La visibilité et l’attribution varient selon le système, le matériel et les autorisations.",
+    "Quelle différence entre surveillance et protection ?|L’observation décrit une activité. Une commande de protection demande une action spécifique. Une sourdine ne révoque pas l’autorisation d’utiliser le micro.",
+    "Pourquoi un état est-il inconnu ?|Une source peut être absente, indisponible ou trop limitée pour confirmer l’état.",
+    "Pourquoi les protections diffèrent-elles ?|Les systèmes exposent des interfaces différentes et certaines commandes exigent une approbation ou un matériel compatible.",
+    "Que se passe-t-il si je ferme la fenêtre ?|Le moteur Rust et l’icône résidente restent actifs. Le menu permet de rouvrir Flutter.",
+    "Comment vérifier le fichier ?|Comparez son SHA-256 à celui de la page Télécharger et utilisez l’attestation de provenance si vous souhaitez vérifier l’assemblage.",
+    "Comment signaler un problème ?|Ouvrez un ticket GitHub avec votre version, votre système et des étapes de reproduction. Retirez les données personnelles des captures ou journaux."
+  ],
+  "news": [
+    "Flutter depuis Finder et le menu macOS|Correctif Intel et Apple Silicon, lancement depuis le véritable dossier Applications et retour à une version commune aux cinq cibles.",
+    "Correctif Windows|Rétablissement du lancement Flutter depuis le raccourci et l’icône résidente. Complément de traductions du menu natif.",
+    "Première version hybride Flutter|Nouvelle fenêtre de consultation Flutter avec moteur Rust et icône résidente.",
+    "Socle natif multiplateforme|Interfaces de consultation natives et consolidation des parcours d’installation.",
+    "Maintenance et contrôles natifs|Correctifs d’installation et de désinstallation avec limites de sécurité documentées."
+  ]
+}

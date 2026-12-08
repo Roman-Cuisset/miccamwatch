@@ -1,5 +1,19 @@
 {
   "release": "0.17.1",
+  "flutter": {
+    "release": "0.22.2",
+    "source": "https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.2",
+    "package": "miccamwatch-hybrid-windows-x86_64.zip",
+    "sha256": "cc5a5afa1ee49b6d35c1f1a9f9014ba9bff74d7bd2d23d0a94418ff721cd374d",
+    "screens": ["flutter-light.webp", "flutter-dark.webp", "flutter-controls.webp", "flutter-history.webp", "flutter-settings.webp"],
+    "scope": "Windows read-only development session from the unmodified public binary, with isolated settings and empty local history. Captured in French on 2026-12-08. Cropped before app identifiers and re-encoded as WebP. No capture content, control validation, or personal data.",
+    "share": "share-v0222.png combines the official MicCamWatch favicon, text and the two genuine overview captures."
+  },
+  "flutter-tray.webp": {
+    "kind": "WebP export of tray-windows.png",
+    "release": "0.17.1",
+    "scope": "Historical Windows screenshot, identified as such in every gallery."
+  },
   "tray-windows.png": {
     "kind": "actual installed native Windows tray menu",
     "date": "2026-10-12",

@@ -69,12 +69,16 @@ function localizedPath(code, suffix = '') {
   return code === 'en' && suffix === '' ? '/' : `/${code}/${suffix}`;
 }
 
+export const indexablePages = ['index.html', 'features.html', 'download.html',
+  'documentation.html', 'news.html', 'privacy.html', 'reference.html'];
+const pageSuffix = (filename) => filename === 'index.html' ? '' : filename.slice(0, -5);
+
 export function languageLinks(code, filename) {
   return languages.map((language) => {
     const current = language.code === code ? ' aria-current="page"' : '';
     const target = filename === '404.html' ? `/${language.code}/404.html`
-      : localizedPath(language.code, filename === 'privacy.html' ? 'privacy' : '');
-    return `<a href="${target}" lang="${htmlLanguage(language.code)}" hreflang="${htmlLanguage(language.code)}"${current}>${language.name}</a>`;
+      : localizedPath(language.code, pageSuffix(filename));
+    return `<a href="${target}" lang="${htmlLanguage(language.code)}" hreflang="${htmlLanguage(language.code)}" data-language="${language.code}"${current}>${language.name}</a>`;
   }).join('');
 }
 
@@ -94,9 +98,9 @@ export function localizedPage(template, catalog, filename) {
 
 export function pageMetadata(origin, code, filename = 'index.html') {
   if (!origin) return '';
-  const suffix = filename === 'privacy.html' ? 'privacy' : '';
+  const suffix = pageSuffix(filename);
   const canonical = `${origin}${localizedPath(code, suffix)}`;
-  const image = `${origin}/assets/${code === 'fr' ? 'social.png' : `social-${code}.png`}`;
+  const image = `${origin}/assets/share-v0222.png`;
   const links = languages.map((language) => `<link rel="alternate" hreflang="${htmlLanguage(language.code)}" href="${origin}${localizedPath(language.code, suffix)}">`);
   const metadata = [
     `<link rel="canonical" href="${canonical}">`,
@@ -119,10 +123,10 @@ export function pageMetadata(origin, code, filename = 'index.html') {
 }
 
 export function sitemap(origin) {
-  const groups = ['', 'privacy'].flatMap((suffix) => {
+  const groups = indexablePages.map(pageSuffix).flatMap((suffix) => {
     const alternateLinks = [
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeMarkup(`${origin}/${suffix}`)}" />`,
-      ...languages.map(({ code }) => `    <xhtml:link rel="alternate" hreflang="${code}" href="${escapeMarkup(`${origin}${localizedPath(code, suffix)}`)}" />`),
+      ...languages.map(({ code }) => `    <xhtml:link rel="alternate" hreflang="${htmlLanguage(code)}" href="${escapeMarkup(`${origin}${localizedPath(code, suffix)}`)}" />`),
     ].join('\n');
     return [...new Set([`${origin}/${suffix}`, ...languages.map(({ code }) => `${origin}${localizedPath(code, suffix)}`)])].map((url) => [
       '  <url>',

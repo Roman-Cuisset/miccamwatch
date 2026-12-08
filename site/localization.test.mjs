@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { languages, localizedPage, pageMetadata, validateCatalog } from './localization.mjs';
+import { languageLinks, languages, localizedPage, pageMetadata, sitemap, validateCatalog } from './localization.mjs';
 
 const french = {
   language: 'fr', name: 'Français', ogLocale: 'fr_FR',
@@ -98,6 +98,17 @@ test("theme and platform versions are present in all seven catalogs", () => {
   }
 });
 
+test("language switching and search metadata keep the equivalent inner page", () => {
+  const origin = 'https://miccamwatch.pages.dev';
+  const xml = sitemap(origin);
+  for (const page of ['features', 'download', 'documentation', 'news', 'privacy', 'reference']) {
+    const target = `/zh/${page}`;
+    assert.ok(languageLinks('fr', `${page}.html`).includes(`href="${target}" lang="zh-Hans"`));
+    assert.ok(pageMetadata(origin, 'zh', `${page}.html`).includes(`rel="canonical" href="${origin}${target}"`));
+    assert.ok(xml.includes(`<loc>${origin}${target}</loc>`));
+  }
+});
+
 function launchTheme(storage) {
   const root = { dataset: {} };
   const icons = ["system", "light", "dark"].map((themeIcon) => ({
@@ -117,14 +128,14 @@ function launchTheme(storage) {
   return { root, control, icons, ready, click: () => click() };
 }
 
-test("the theme button cycles system, light, dark and back with a single visible icon", () => {
+test("the theme button cycles system, dark, light and back with a single visible icon", () => {
   let saved = null;
   const storage = { getItem: () => saved, setItem(_key, value) { saved = value; }, removeItem() { saved = null; } };
   const page = launchTheme(storage);
   assert.equal(page.control.hidden, true);
   page.ready();
   assert.equal(page.control.hidden, false);
-  for (const mode of ["system", "light", "dark", "system"]) {
+  for (const mode of ["system", "dark", "light", "system"]) {
     assert.equal(page.control.title, mode);
     assert.equal(page.control["aria-label"], mode);
     assert.deepEqual(page.icons.filter((icon) => !icon.hidden).map((icon) => icon.dataset.themeIcon), [mode]);
@@ -142,7 +153,7 @@ test("the theme button remains usable if storage is unavailable", () => {
   const denied = () => { throw new Error("Storage denied"); };
   const page = launchTheme({ getItem: denied, setItem: denied, removeItem: denied });
   page.ready();
-  for (const mode of ["system", "light", "dark", "system"]) {
+  for (const mode of ["system", "dark", "light", "system"]) {
     assert.equal(page.control["aria-label"], mode);
     page.click();
   }

@@ -3,9 +3,9 @@
   "name": "English",
   "ogLocale": "en_US",
   "messages": {
-    "theme.system": "Theme: System. Switch to Light",
-    "theme.light": "Theme: Light. Switch to Dark",
-    "theme.dark": "Theme: Dark. Switch to System",
+    "theme.system": "Theme: System. Switch to dark",
+    "theme.light": "Theme: Light. Follow system",
+    "theme.dark": "Theme: Dark. Switch to light",
     "home.upcoming.title": "v__MCW_VERSION__ · Windows, Linux and macOS",
     "home.upcoming.lead": "The Flutter consultation window has seven languages and two themes. The Rust monitor and native tray keep running when you close the window.",
     "home.upcoming.status": "Choose the complete package for your system. Microphone and camera controls depend on your platform and permissions.",
