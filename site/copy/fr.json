@@ -20,7 +20,7 @@
   "thanks": "Remerciements",
   "allReleases": "Toutes les versions",
   "footer": "Surveillance locale du microphone et de la caméra. Logiciel libre sous licence MIT.",
-  "caption": "MicCamWatch v0.22.2 sur Windows. Captures en français, en lecture seule.",
+  "caption": "MicCamWatch v0.22.2 sur Windows. Captures en anglais, en lecture seule.",
   "platformLine": "Windows, Linux et macOS",
   "openSource": "Gratuit et open source",
   "matrix": "Compatibilité par système",
@@ -82,7 +82,7 @@
     "Contrôles|Page des contrôles du microphone et de la caméra en mode lecture seule.",
     "Historique|Page Flutter de l’historique local.",
     "Réglages|Page Flutter des réglages de langue, de démarrage et d’alertes.",
-    "Menu résident · v0.17.1|Capture historique du menu natif Windows de MicCamWatch v0.17.1."
+    "Menu résident · v0.22.2|Menu natif Windows en français de MicCamWatch v0.22.2."
   ],
   "platformSetup": [
     "Pour Windows x64, choisissez le MSI par utilisateur ou extrayez le ZIP complet dans un dossier qui vous appartient.",

@@ -20,7 +20,7 @@
   "thanks": "Acknowledgements",
   "allReleases": "All releases",
   "footer": "Local microphone and camera monitoring. Open source under the MIT license.",
-  "caption": "MicCamWatch v0.22.2 on Windows. French screenshots from a read-only session.",
+  "caption": "MicCamWatch v0.22.2 on Windows. English screenshots from a read-only session.",
   "platformLine": "Windows, Linux and macOS",
   "openSource": "Free and open source",
   "matrix": "Platform compatibility",
@@ -82,7 +82,7 @@
     "Controls|Microphone and camera controls shown in a read-only session.",
     "History|The Flutter view for local history.",
     "Settings|Flutter settings for language, startup and notifications.",
-    "Native tray · v0.17.1|Historical screenshot of the MicCamWatch v0.17.1 Windows tray menu."
+    "Native tray · v0.22.2|The French Windows tray menu in MicCamWatch v0.22.2."
   ],
   "platformSetup": [
     "On Windows x64, choose the per-user MSI or extract the whole ZIP into a folder you own.",

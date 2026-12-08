@@ -24,6 +24,10 @@ const guideIds = ['first', 'daily', 'systems', 'advanced', 'maintenance', 'faq']
 const platformIds = ['windows', 'linux', 'macos'];
 const platformNames = ['Windows', 'Linux', 'macOS'];
 const screenshotIds = ['light', 'dark', 'controls', 'history', 'settings', 'tray'];
+const screenshotSizes = {
+  light: [1302, 750], dark: [1302, 750], controls: [1302, 914],
+  history: [1302, 690], settings: [1302, 914], tray: [367, 282],
+};
 const route = (lang, page = '') => page ? `/${lang}/${page}` : lang === 'en' ? '/' : `/${lang}/`;
 const releaseLink = (version) => `${repo}/releases/tag/v${version}`;
 const assetLink = (version, name) => `${repo}/releases/download/v${version}/${name}`;
@@ -117,8 +121,8 @@ function shell({ lang, file, title, description, body, t, catalog, legacyIds = [
 
 function shot(t, name, hero = false) {
   const [, alt] = split(t.photos[screenshotIds.indexOf(name)]);
-  const height = name === 'light' || name === 'dark' ? 607 : name === 'tray' ? 262 : 570;
-  return `<img src="${imagePath(name)}" alt="${e(alt)}" width="${name === 'tray' ? 356 : 1042}" height="${height}" ${hero ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+  const [width, height] = screenshotSizes[name];
+  return `<img src="${imagePath(name)}" alt="${e(alt)}" width="${width}" height="${height}" ${hero ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
 }
 
 function featureCard(t, lang, row, index, linked) {

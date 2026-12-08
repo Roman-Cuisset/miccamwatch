@@ -20,7 +20,7 @@
   "thanks": "致谢",
   "allReleases": "所有发行版本",
   "footer": "在本机监测麦克风和摄像头。采用 MIT 许可证的开源软件。",
-  "caption": "Windows 上的 MicCamWatch v0.22.2。截图来自法语只读会话。",
+  "caption": "Windows 上的 MicCamWatch v0.22.2。截图来自英语只读会话。",
   "platformLine": "Windows、Linux 和 macOS",
   "openSource": "免费且开源",
   "matrix": "平台兼容性",
@@ -82,7 +82,7 @@
     "控制|只读会话中的麦克风和摄像头控制页。",
     "历史|Flutter 的本机历史记录页面。",
     "设置|Flutter 的语言、启动和通知设置。",
-    "托盘菜单 · v0.17.1|Windows v0.17.1 托盘菜单的历史截图。"
+    "托盘菜单 · v0.22.2|MicCamWatch v0.22.2 的 Windows 托盘菜单，界面为法语。"
   ],
   "platformSetup": [
     "Windows x64 可使用按用户安装的 MSI，或将完整 ZIP 解压到自己的文件夹。",

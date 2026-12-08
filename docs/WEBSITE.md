@@ -19,9 +19,9 @@ The browser receives HTML, CSS and two small scripts for the theme and navigatio
 - `site/origin.json` records `https://miccamwatch.pages.dev`.
 - [`captures.json`](../site/assets/captures.json) records the source release,
   scope and processing for each screenshot. The Flutter gallery uses the public
-  Windows v0.22.2 package with an isolated read-only session. The historical tray
-  screenshot carries its version in every locale. Preserve original bytes in
-  private evidence and export cropped, metadata-free WebP files for the web.
+  Windows v0.22.2 package with an isolated read-only session. The accompanying
+  French tray menu also shows v0.22.2. Preserve original bytes in private
+  evidence and export cropped, metadata-free WebP files for the web.
 - Privacy content and hosting/download processing are described in the
   [official policy](https://miccamwatch.pages.dev/privacy). Do not infer the
   Cloudflare account's live analytics settings from an old source comment.

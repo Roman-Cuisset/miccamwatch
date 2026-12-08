@@ -20,7 +20,7 @@
   "thanks": "Danksagung",
   "allReleases": "Alle Versionen",
   "footer": "Lokale Überwachung von Mikrofon und Kamera. Open Source unter der MIT-Lizenz.",
-  "caption": "MicCamWatch v0.22.2 unter Windows. Französische Aufnahmen aus einer schreibgeschützten Sitzung.",
+  "caption": "MicCamWatch v0.22.2 unter Windows. Englische Aufnahmen aus einer schreibgeschützten Sitzung.",
   "platformLine": "Windows, Linux und macOS",
   "openSource": "Kostenlos und quelloffen",
   "matrix": "Kompatibilität nach System",
@@ -82,7 +82,7 @@
     "Steuerung|Mikrofon- und Kamerafunktionen in einer schreibgeschützten Sitzung.",
     "Verlauf|Flutter-Ansicht des lokalen Verlaufs.",
     "Einstellungen|Flutter-Einstellungen für Sprache, Start und Hinweise.",
-    "Tray-Menü · v0.17.1|Historische Aufnahme des Windows-Tray-Menüs in v0.17.1."
+    "Tray-Menü · v0.22.2|Das französische Windows-Tray-Menü von MicCamWatch v0.22.2."
   ],
   "platformSetup": [
     "Unter Windows x64 steht das MSI für den aktuellen Benutzer oder ein vollständiges portables ZIP bereit.",

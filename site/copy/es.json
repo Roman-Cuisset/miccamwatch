@@ -20,7 +20,7 @@
   "thanks": "Agradecimientos",
   "allReleases": "Todas las versiones",
   "footer": "Supervisión local del micrófono y la cámara. Código abierto con licencia MIT.",
-  "caption": "MicCamWatch v0.22.2 en Windows. Capturas en francés de una sesión de solo lectura.",
+  "caption": "MicCamWatch v0.22.2 en Windows. Capturas en inglés de una sesión de solo lectura.",
   "platformLine": "Windows, Linux y macOS",
   "openSource": "Gratuito y de código abierto",
   "matrix": "Compatibilidad por sistema",
@@ -82,7 +82,7 @@
     "Controles|Controles del micrófono y la cámara en una sesión de solo lectura.",
     "Historial|Pantalla Flutter del historial local.",
     "Ajustes|Ajustes Flutter de idioma, arranque y alertas.",
-    "Menú residente · v0.17.1|Captura histórica del menú de notificación de Windows en v0.17.1."
+    "Menú residente · v0.22.2|Menú de notificación de Windows en francés de MicCamWatch v0.22.2."
   ],
   "platformSetup": [
     "En Windows x64 usa el MSI por usuario o extrae el ZIP completo en una carpeta propia.",

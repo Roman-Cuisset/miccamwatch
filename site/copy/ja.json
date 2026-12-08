@@ -20,7 +20,7 @@
   "thanks": "謝辞",
   "allReleases": "すべてのリリース",
   "footer": "マイクとカメラを端末上で監視する MIT ライセンスのオープンソースアプリです。",
-  "caption": "Windows 上の MicCamWatch v0.22.2。読み取り専用セッションのフランス語画面です。",
+  "caption": "Windows 上の MicCamWatch v0.22.2。読み取り専用セッションの英語画面です。",
   "platformLine": "Windows、Linux、macOS",
   "openSource": "無料・オープンソース",
   "matrix": "OS 別の対応状況",
@@ -82,7 +82,7 @@
     "制御|読み取り専用セッションのマイクとカメラの制御画面。",
     "履歴|Flutter のローカル履歴ページ。",
     "設定|言語、起動、通知を管理する Flutter の画面。",
-    "常駐メニュー・v0.17.1|Windows 版 v0.17.1 の常駐メニューの参考画像。"
+    "常駐メニュー・v0.22.2|MicCamWatch v0.22.2 の Windows 常駐メニュー（フランス語）。"
   ],
   "platformSetup": [
     "Windows x64 ではユーザー単位の MSI を使うか、ZIP 全体を自分のフォルダーに展開してください。",
