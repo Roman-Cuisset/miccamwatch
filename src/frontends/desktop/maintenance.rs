@@ -47,8 +47,17 @@ fn inspect_at(current: &Path) -> Result<Value> {
     }}))
 }
 pub(super) fn check_release() -> Result<Value> {
-    check_using(crate::updater::check_latest_release)
+    let (release, checked_at) = crate::release_updates::check()?;
+    let tag = release.as_ref().map(|release| release.tag.as_str());
+    Ok(json!({"release_check": {
+        "current_version": env!("CARGO_PKG_VERSION"), "latest_tag": tag,
+        "release_url": tag.map(|tag| format!("{RELEASES}/tag/{tag}")),
+        "update_available": release.as_ref().is_some_and(|release| release.available),
+        "checked_at": checked_at.to_rfc3339(), "scope": "release_metadata_only",
+        "notes": release.map(|release| release.notes),
+    }}))
 }
+#[cfg(test)]
 fn check_using(fetch: impl FnOnce() -> Result<(String, bool)>) -> Result<Value> {
     let (tag, available) = fetch()?;
     ensure!(

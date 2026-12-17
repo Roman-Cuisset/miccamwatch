@@ -2,6 +2,16 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
+  private var themeChannel: FlutterMethodChannel?
+
+  private func applyTheme(_ theme: String) {
+    switch theme {
+    case "dark": appearance = NSAppearance(named: .darkAqua)
+    case "light": appearance = NSAppearance(named: .aqua)
+    default: appearance = nil
+    }
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
@@ -9,6 +19,17 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()
+    applyTheme(ProcessInfo.processInfo.environment["MCW_DESKTOP_THEME"] ?? "system")
+    let channel = FlutterMethodChannel(name: "miccamwatch/window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "setTheme", let theme = call.arguments as? String else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self?.applyTheme(theme)
+      result(nil)
+    }
+    themeChannel = channel
     self.title = "MicCamWatch"
     let frameName = "MicCamWatchDesktopWindow"
     self.setContentSize(NSSize(width: 1040, height: 700))

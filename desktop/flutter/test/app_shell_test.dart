@@ -150,7 +150,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('keyboard activation navigates pages, toggles theme and operational About omits development', (tester) async {
+  testWidgets('keyboard activation navigates pages and operational About omits development', (tester) async {
     tester.view.physicalSize = const Size(1040, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -189,12 +189,6 @@ void main() {
     expect(find.text('MicCamWatch · 0.22.0'), findsOneWidget);
     expect(find.text('MicCamWatch · 0.22.0 · development'), findsNothing);
 
-    // Toggle theme via button key and confirm dark mode updates label.
-    expect(find.text('Dark'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('theme.toggle')));
-    await tester.pump();
-    expect(find.text('Light'), findsOneWidget);
-
     // Closing the transport switches cleanly to disconnected without throwing.
     await controller.close();
     await tester.pump();
@@ -203,6 +197,66 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+
+  testWidgets('first frame follows the dark system and responds to a system change', (tester) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    final input = StreamController<List<int>>();
+    await tester.pumpWidget(MicCamWatchApp(inputStream: input.stream, onTransportDone: () {}));
+    Brightness brightness() => Theme.of(tester.element(find.byType(Scaffold))).brightness;
+    expect(brightness(), Brightness.dark);
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pump();
+    expect(brightness(), Brightness.light);
+    await tester.pumpWidget(const SizedBox.shrink());
+    unawaited(input.close());
+  });
+
+  testWidgets('theme uses native compare-and-set and restores saved values before a snapshot', (tester) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    var saved = <String, Object>{'theme': 'system', 'advanced': false,
+      'last_page': 'overview', 'onboarding_seen': true};
+    Brightness brightness() => Theme.of(tester.element(find.byType(Scaffold))).brightness;
+    for (final theme in ['light', 'dark', 'system']) {
+      final input = StreamController<List<int>>();
+      final sent = <Map<String, dynamic>>[];
+      await tester.pumpWidget(MicCamWatchApp(initialTheme: saved['theme'] as String,
+        inputStream: input.stream, sendCommandOverride: (event) async => sent.add(event),
+        onTransportDone: () {}));
+      expect(brightness(), saved['theme'] == 'light' ? Brightness.light : Brightness.dark);
+      Map<String, dynamic> frame(int seq, [Map<String, dynamic>? outcome]) {
+        final result = liveFrame(sequence: seq);
+        result['preferences']['values']['desktop_appearance'] = saved;
+        result['preferences']['command'] = outcome;
+        return result;
+      }
+      input.add(wireLine(frame(1)));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('theme.toggle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Labels('en')[theme == 'system' ? 'systemTheme' : theme]).last);
+      await tester.pumpAndSettle();
+      final request = sent.singleWhere((event) => event['type'] == 'preferences_command')['request'] as Map;
+      expect(request['expected_value'], saved);
+      expect(request['value']['theme'], theme);
+      saved = Map<String, Object>.from(request['value'] as Map);
+      input.add(wireLine(frame(2, {'id': request['id'], 'key': request['key'],
+        'value': saved, 'state': 'succeeded', 'code': null, 'detail': null})));
+      await tester.pump();
+      await tester.pump();
+      expect(brightness(), theme == 'light' ? Brightness.light : Brightness.dark);
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pump();
+      expect(brightness(), theme == 'dark' ? Brightness.dark : Brightness.light);
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpWidget(const SizedBox.shrink());
+      unawaited(input.close());
+    }
   });
 
   testWidgets('all seven languages fit all six pages at 640x440 and 680x440 with 2x text scale in operational mode', (tester) async {

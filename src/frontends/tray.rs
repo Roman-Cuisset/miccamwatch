@@ -192,6 +192,7 @@ enum IconGlyph {
     Check,
     Ready,
     Active,
+    Partial,
     Error,
 }
 
@@ -307,6 +308,8 @@ struct TrayAppState {
     #[cfg(feature = "flutter-desktop")]
     preference_worker: Option<crate::frontends::desktop::preferences::PreferenceWorker>,
     #[cfg(feature = "flutter-desktop")]
+    update_schedule: crate::release_updates::Schedule,
+    #[cfg(feature = "flutter-desktop")]
     enforcement: crate::watcher::enforcement::Runtime,
     #[cfg(feature = "flutter-desktop")]
     desktop_exit_client: crate::frontends::desktop::exit_owner::Client,
@@ -354,6 +357,7 @@ struct TrayAppState {
     // Amber activity glyph distinguishes partial coverage from Ready pause bars.
     partial_icon: HICON,
     gray_icon: HICON,
+    monochrome_icon: Option<(TrayVisual, HICON)>,
     refreshes: Receiver<TrayRefresh>,
     camera_dirty: Arc<AtomicBool>,
     camera_sequence: Arc<AtomicU64>,
@@ -383,6 +387,9 @@ impl Drop for TrayAppState {
             let _ = DestroyIcon(self.red_icon);
             let _ = DestroyIcon(self.partial_icon);
             let _ = DestroyIcon(self.gray_icon);
+            if let Some((_, icon)) = self.monochrome_icon.take() {
+                let _ = DestroyIcon(icon);
+            }
         }
     }
 }
@@ -698,6 +705,8 @@ pub fn run_tray(
         #[cfg(feature = "flutter-desktop")]
         preference_worker: None,
         #[cfg(feature = "flutter-desktop")]
+        update_schedule: crate::release_updates::Schedule::new(),
+        #[cfg(feature = "flutter-desktop")]
         enforcement,
         #[cfg(feature = "flutter-desktop")]
         desktop_exit_client,
@@ -753,8 +762,9 @@ pub fn run_tray(
         green_icon: create_status_icon((34, 197, 94), IconGlyph::Check, icon_size)?,
         yellow_icon: create_status_icon((245, 158, 11), IconGlyph::Ready, icon_size)?,
         red_icon: create_status_icon((239, 68, 68), IconGlyph::Active, icon_size)?,
-        partial_icon: create_status_icon((245, 158, 11), IconGlyph::Active, icon_size)?,
+        partial_icon: create_status_icon((180, 107, 22), IconGlyph::Partial, icon_size)?,
         gray_icon: create_status_icon((107, 114, 128), IconGlyph::Error, icon_size)?,
+        monochrome_icon: None,
     });
     let state_ptr = Box::into_raw(state);
 
@@ -1235,10 +1245,16 @@ fn refresh_state(hwnd: HWND, state: &mut TrayAppState) {
     // Preferences are read now, never copied from an older queued observation:
     // a pre-click collector frame must not roll back a successful menu update.
     match Settings::load() {
-        Ok(settings) => {
+        Ok(mut settings) => {
             if !settings.history_enabled {
                 state.previous_accesses.clear();
             }
+            match Settings::load_desktop() {
+                Ok(desktop) => settings.desktop = desktop,
+                Err(error) => state.settings_error = Some(format!("{error:#}")),
+            }
+            #[cfg(feature = "flutter-desktop")]
+            state.update_schedule.tick(&settings.desktop, state.lang);
             state.settings = settings;
         }
         Err(error) => state.settings_error = Some(format!("{error:#}")),
@@ -1336,14 +1352,37 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
     state.summary = summary;
     state.mute_state = mute_state;
     state.camera_state = camera_state;
-    let icon = match visual {
+    let color_icon = match visual {
         TrayVisual::Idle => state.green_icon,
         TrayVisual::Ready => state.yellow_icon,
         TrayVisual::Active => state.red_icon,
         TrayVisual::Partial => state.partial_icon,
         TrayVisual::Error => state.gray_icon,
     };
+    let mut old_monochrome = None;
+    if state.settings.desktop.monochrome_icons {
+        if state.monochrome_icon.is_none_or(|(cached, _)| cached != visual) {
+            let glyph = match visual {
+                TrayVisual::Idle => IconGlyph::Check,
+                TrayVisual::Ready => IconGlyph::Ready,
+                TrayVisual::Active => IconGlyph::Active,
+                TrayVisual::Partial => IconGlyph::Partial,
+                TrayVisual::Error => IconGlyph::Error,
+            };
+            let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
+            if let Ok(icon) = create_status_icon((100, 100, 100), glyph, size) {
+                old_monochrome = state.monochrome_icon.replace((visual, icon));
+            }
+        }
+    } else {
+        old_monochrome = state.monochrome_icon.take();
+    }
+    let icon = state.monochrome_icon.filter(|(cached, _)| *cached == visual)
+        .map_or(color_icon, |(_, icon)| icon);
     let nid = notify_icon_data(hwnd, icon, &state.summary);
+    if let Some((_, old_icon)) = old_monochrome {
+        let _ = unsafe { DestroyIcon(old_icon) };
+    }
     if !unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) }.as_bool() {
         state.visual = TrayVisual::Error;
         state
@@ -1440,12 +1479,12 @@ fn refreshed_status(
                     .collectors
                     .iter()
                     .any(|collector| collector.state == CollectorState::Degraded);
-            let visual = if unavailable || protection_failed {
+            let visual = if active != 0 {
+                TrayVisual::Active
+            } else if unavailable || protection_failed {
                 TrayVisual::Error
             } else if partial {
                 TrayVisual::Partial
-            } else if active != 0 {
-                TrayVisual::Active
             } else if ready != 0 {
                 TrayVisual::Ready
             } else {
@@ -2289,7 +2328,10 @@ fn open_flutter_desktop(hwnd: HWND) -> bool {
     supervisor.configure_exit_owner(state.desktop_exit_client.clone());
     // Window activation may synchronously send messages; no tray state reference
     // is used across the native call.
-    let opened = supervisor.open(frame, "light");
+    let theme = frame.preferences.values.map_or("system", |values| {
+        values.desktop_appearance.theme.as_str()
+    });
+    let opened = supervisor.open(frame, theme);
     if let Some(state) = self::state(hwnd) {
         if let Err(error) = &opened {
             eprintln!("mcw: Flutter desktop could not start: {error:#}");
@@ -3034,6 +3076,9 @@ fn glyph_pixel(glyph: IconGlyph, x: f32, y: f32) -> bool {
             (9.0..=22.0).contains(&y) && ((10.0..=12.0).contains(&x) || (19.0..=21.0).contains(&x))
         }
         IconGlyph::Active => {
+            (x - 15.5).powi(2) + (y - 15.5).powi(2) <= 5.0f32.powi(2)
+        }
+        IconGlyph::Partial => {
             ((13.0..=18.0).contains(&x) && (7.0..=19.0).contains(&y))
                 || ((13.0..=18.0).contains(&x) && (23.0..=27.0).contains(&y))
         }

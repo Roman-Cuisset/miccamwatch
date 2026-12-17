@@ -85,16 +85,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+  const bool system_dark = Win32Window::SystemAppsDark();
   const bool dark = [&]() {
     for (size_t i = 0; i < command_line_arguments.size(); ++i) {
-      if (command_line_arguments[i] == "--theme=dark") return true;
-      if (command_line_arguments[i] == "--theme" &&
-          i + 1 < command_line_arguments.size()) {
-        return command_line_arguments[i + 1] == "dark";
-      }
+      if (command_line_arguments[i] == "--theme=dark" ||
+          (command_line_arguments[i] == "--theme" &&
+           i + 1 < command_line_arguments.size() &&
+           command_line_arguments[i + 1] == "dark")) return true;
+      if (command_line_arguments[i] == "--theme=light" ||
+          (command_line_arguments[i] == "--theme" &&
+           i + 1 < command_line_arguments.size() &&
+           command_line_arguments[i + 1] == "light")) return false;
     }
-    return false;
+    return system_dark;
   }();
+  command_line_arguments.emplace_back(system_dark ? "--windows-apps-dark"
+                                                   : "--windows-apps-light");
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 

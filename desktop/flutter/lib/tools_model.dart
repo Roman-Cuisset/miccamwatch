@@ -227,23 +227,28 @@ class MaintenanceView {
 }
 
 class ReleaseCheck {
-  const ReleaseCheck._(this.currentVersion, this.tag, this.url, this.available, this.checkedAt);
-  final String currentVersion, tag, url;
+  const ReleaseCheck._(this.currentVersion, this.tag, this.url, this.available, this.checkedAt, this.notes);
+  final String currentVersion, notes;
+  final String? tag, url;
   final bool available;
   final DateTime checkedAt;
   factory ReleaseCheck.fromJson(dynamic value) {
+    final hasNotes = value is Map<String, dynamic> && value.containsKey('notes');
     final data = _object(value, {'current_version', 'latest_tag', 'release_url',
-      'update_available', 'checked_at', 'scope'});
-    final tag = _text(data['latest_tag'], 128);
-    if (!RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$').hasMatch(tag) ||
-        data['release_url'] != 'https://github.com/Roman-Cuisset/miccamwatch/releases/tag/$tag' ||
+      'update_available', 'checked_at', 'scope', if (hasNotes) 'notes'});
+    final tag = data['latest_tag'] == null ? null : _text(data['latest_tag'], 128);
+    final url = data['release_url'];
+    final available = _bool(data['update_available']);
+    if ((tag == null ? url != null || available :
+        !RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$').hasMatch(tag) ||
+        url != 'https://github.com/Roman-Cuisset/miccamwatch/releases/tag/$tag') ||
         data['scope'] != 'release_metadata_only') {
       throw const FormatException('Invalid public release identity');
     }
     final checkedAt = DateTime.tryParse(_text(data['checked_at'], 64));
     if (checkedAt == null) throw const FormatException('Invalid release check time');
     return ReleaseCheck._(_text(data['current_version'], 128), tag,
-      data['release_url'] as String, _bool(data['update_available']), checkedAt);
+      url as String?, available, checkedAt, data['notes'] == null ? '' : _text(data['notes'], 6000));
   }
 }
 

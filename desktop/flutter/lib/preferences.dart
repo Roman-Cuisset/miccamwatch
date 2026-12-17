@@ -54,6 +54,15 @@ class PreferenceCommandClient extends ChangeNotifier {
         current.values == null) return 'unavailable';
     if (_nextId > 0xffffffff) return 'exhausted';
     if (!current.writable) return 'readOnly';
+    if (key == PreferenceKey.desktopAppearance && current.values!.desktopAppearance == null) {
+      return 'unavailable';
+    }
+    if (key == PreferenceKey.automaticUpdates && current.values!.automaticUpdates == null) {
+      return 'unavailable';
+    }
+    if (key == PreferenceKey.monochromeIcons && current.values!.monochromeIcons == null) {
+      return 'unavailable';
+    }
     if (key == PreferenceKey.profile && !current.profileWritable) {
       return 'profileReadOnly';
     }
@@ -165,8 +174,8 @@ class PreferenceCommandClient extends ChangeNotifier {
         'action': 'set_preference',
         'observed_sequence': _observedSequence,
         'key': key.wireName,
-        'value': value is PauseDirective ? value.toJson() : value,
-        'expected_value': expected,
+        'value': encodePreferenceValue(value),
+        'expected_value': encodePreferenceValue(expected),
       },
     };
     operation.timer = Timer(_timeout, () {

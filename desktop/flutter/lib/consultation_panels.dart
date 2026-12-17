@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'consultation.dart';
@@ -5,10 +7,21 @@ import 'consultation_model.dart';
 import 'labels.dart';
 import 'tools_panels.dart';
 
-class HistoryPanel extends StatelessWidget {
+class HistoryPanel extends StatefulWidget {
   const HistoryPanel({super.key, required this.client, required this.locale});
   final ConsultationClient client;
   final String locale;
+
+  @override
+  State<HistoryPanel> createState() => _HistoryPanelState();
+}
+
+class _HistoryPanelState extends State<HistoryPanel> {
+  String search = '';
+  String resource = 'all';
+  bool confirmedOnly = false;
+  ConsultationClient get client => widget.client;
+  String get locale => widget.locale;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -16,6 +29,12 @@ class HistoryPanel extends StatelessWidget {
     builder: (context, _) {
       final l = Labels(locale);
       final theme = Theme.of(context);
+      final query = search.trim().toLowerCase();
+      final entries = client.entries.where((entry) =>
+        (resource == 'all' || entry.resource == resource) &&
+        (!confirmedOnly || entry.activity == 'active') &&
+        (query.isEmpty || (entry.application ?? '').toLowerCase().contains(query) ||
+          (entry.pid?.toString() ?? '').contains(query))).toList(growable: false);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -64,28 +83,38 @@ class HistoryPanel extends StatelessWidget {
               ),
             ),
           if (client.historyLoaded) ...[
+            TextField(decoration: InputDecoration(labelText: l['historySearch'], prefixIcon: const Icon(Icons.search)),
+              onChanged: (value) => setState(() => search = value)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final value in ['all', 'microphone', 'camera'])
+                ChoiceChip(label: Text(l[value == 'all' ? 'viewAllResources' : value]), selected: resource == value,
+                  onSelected: (_) => setState(() => resource = value)),
+              FilterChip(label: Text(l['active']), selected: confirmedOnly,
+                onSelected: (value) => setState(() => confirmedOnly = value)),
+            ]),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                '${l['historyLoaded']}: ${client.entries.length}',
+                '${l['historyLoaded']}: ${entries.length} / ${client.entries.length}',
                 style: theme.textTheme.bodySmall,
               ),
             ),
-            if (client.entries.isEmpty)
+            if (entries.isEmpty)
               _Card(
                 key: const ValueKey('history.empty'),
-                children: [Text(l['historyEmpty'])],
+                children: [Text(l[client.entries.isEmpty ? 'historyEmpty' : 'viewNoMatchingRows'])],
               ),
             Column(
               key: const ValueKey('history.records'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var i = 0; i < client.entries.length; i++)
+                for (var i = 0; i < entries.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _HistoryRecord(
                       key: ValueKey('history.entry.$i'),
-                      entry: client.entries[i],
+                      entry: entries[i],
                       labels: l,
                     ),
                   ),
@@ -296,6 +325,12 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
                             _ => 'macosNotificationsUnknown',
                           }]),
                           SelectableText(l['macosBannerUnverified']),
+                          if (Platform.isMacOS && !client.diagnosticsStale &&
+                              (check.detail.contains('macos_authorization=denied') ||
+                               check.detail.contains('macos_authorization=authorized_without_alerts')))
+                            OutlinedButton.icon(icon: const Icon(Icons.settings_outlined),
+                              onPressed: () => _openNotificationSettings(context, l),
+                              label: Text(l['openNotificationSettings'])),
                         ],
                         SelectableText(check.detail),
                         if (check.remedy != null)
@@ -327,6 +362,18 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
       );
     },
   );
+}
+
+Future<void> _openNotificationSettings(BuildContext context, Labels labels) async {
+  const modern = '/System/Applications/System Settings.app';
+  const legacy = '/System/Applications/System Preferences.app';
+  final application = await Directory(modern).exists() ? modern : legacy;
+  try {
+    await Process.start('/usr/bin/open', [application], mode: ProcessStartMode.detached);
+  } on ProcessException {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(labels['macosNotificationsDenied'])));
+  }
 }
 
 class AutostartPanel extends StatefulWidget {

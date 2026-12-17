@@ -910,16 +910,6 @@ fn latest_tag_with_timeout(timeout: &str, skip_user_config: bool) -> Result<Stri
     Ok(tag.to_owned())
 }
 
-/// Read-only public metadata; never enter installation/update orchestration.
-#[cfg(feature = "flutter-desktop")]
-pub(crate) fn check_latest_release() -> Result<(String, bool)> {
-    let tag = latest_tag_with_timeout("8", true)?;
-    let latest = Version::parse(&tag[1..])?;
-    let current = Version::parse(env!("CARGO_PKG_VERSION"))?;
-    let available = current.compare(&latest) == Ordering::Less;
-    Ok((tag, available))
-}
-
 struct Staging {
     path: PathBuf,
     name: String,

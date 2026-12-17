@@ -38,6 +38,8 @@ bool FlutterWindow::OnCreate() {
             std::holds_alternative<bool>(*call.arguments())) {
           SetFrameTheme(std::get<bool>(*call.arguments()));
           result->Success();
+        } else if (call.method_name() == "systemAppsDark") {
+          result->Success(flutter::EncodableValue(SystemAppsDark()));
         } else {
           result->NotImplemented();
         }
@@ -70,6 +72,11 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if ((message == WM_SETTINGCHANGE || message == WM_THEMECHANGED) &&
+      window_channel_) {
+    window_channel_->InvokeMethod("systemAppsDark",
+        std::make_unique<flutter::EncodableValue>(SystemAppsDark()));
+  }
   if (message == WM_GETMINMAXINFO) {
     const UINT window_dpi = GetDpiForWindow(hwnd);
     const UINT dpi = window_dpi == 0 ? 96 : window_dpi;

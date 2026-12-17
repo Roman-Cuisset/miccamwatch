@@ -11,7 +11,7 @@ use windows::{
     core::{PCSTR, PCWSTR},
 };
 
-pub(super) fn system_directory() -> Result<PathBuf> {
+pub(crate) fn system_directory() -> Result<PathBuf> {
     let mut buffer = [0u16; 32768];
     let length = unsafe { GetSystemDirectoryW(Some(&mut buffer)) } as usize;
     ensure!(

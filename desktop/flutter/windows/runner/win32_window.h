@@ -54,6 +54,7 @@ class Win32Window {
 
   // Style only this owned window; unsupported DWM versions safely ignore it.
   void SetFrameTheme(bool dark);
+  static bool SystemAppsDark();
 
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();

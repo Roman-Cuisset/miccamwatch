@@ -6,6 +6,9 @@ enum PreferenceKey {
   notificationPause,
   soundEnabled,
   historyEnabled,
+  desktopAppearance,
+  automaticUpdates,
+  monochromeIcons,
   profile;
 
   String get wireName => switch (this) {
@@ -13,6 +16,9 @@ enum PreferenceKey {
     notificationPause => 'notification_pause',
     soundEnabled => 'sound_enabled',
     historyEnabled => 'history_enabled',
+    desktopAppearance => 'desktop_appearance',
+    automaticUpdates => 'automatic_updates',
+    monochromeIcons => 'monochrome_icons',
     profile => 'profile',
   };
 }
@@ -23,8 +29,35 @@ bool isPreferenceValue(PreferenceKey key, Object? value) => switch (key) {
   PreferenceKey.profile =>
     value is String && assessmentProfiles.contains(value),
   PreferenceKey.notificationPause => value is PauseDirective,
+  PreferenceKey.desktopAppearance => value is DesktopAppearance,
   _ => value is bool,
 };
+
+typedef DesktopAppearance = ({String theme, bool advanced, String lastPage,
+  bool onboardingSeen});
+
+const defaultAppearance = (theme: 'system', advanced: false,
+  lastPage: 'overview', onboardingSeen: false);
+const desktopThemes = ['system', 'light', 'dark'];
+const desktopPages = ['overview', 'controls', 'history', 'settings', 'diagnostics', 'about'];
+
+DesktopAppearance _appearance(Object? value) {
+  final data = _object(value, const ['theme', 'advanced', 'last_page', 'onboarding_seen']);
+  if (!desktopThemes.contains(data['theme']) || !desktopPages.contains(data['last_page'])) {
+    throw const FormatException('Invalid desktop appearance');
+  }
+  return (theme: data['theme'] as String, advanced: _boolean(data['advanced']),
+    lastPage: data['last_page'] as String, onboardingSeen: _boolean(data['onboarding_seen']));
+}
+
+Object? encodePreferenceValue(Object? value) {
+  if (value is PauseDirective) return value.toJson();
+  if (value is DesktopAppearance) {
+    return {'theme': value.theme, 'advanced': value.advanced,
+      'last_page': value.lastPage, 'onboarding_seen': value.onboardingSeen};
+  }
+  return value;
+}
 
 /// A bounded duration, not a timestamp supplied by the presentation clock.
 class PauseDirective {
@@ -120,12 +153,17 @@ class PreferenceView {
 class PreferenceValues {
   const PreferenceValues._(this.notificationsEnabled, this.soundEnabled,
       this.historyEnabled, this.profile, this.pauseNotificationsUntil,
-      this.notificationsPaused);
+      this.notificationsPaused, this.desktopAppearance, this.automaticUpdates, this.monochromeIcons,
+      this.lastAutomaticCheck);
 
   final bool notificationsEnabled;
   final bool soundEnabled;
   final bool historyEnabled;
   final String profile;
+  final DesktopAppearance? desktopAppearance;
+  final bool? automaticUpdates;
+  final bool? monochromeIcons;
+  final DateTime? lastAutomaticCheck;
 
   /// Exact native text is retained for compare-and-set, never reformatted.
   final String? pauseNotificationsUntil;
@@ -134,10 +172,19 @@ class PreferenceValues {
   final bool notificationsPaused;
 
   factory PreferenceValues._decode(Object? value) {
-    final values = _object(value, const [
+    final hasAppearance = value is Map<String, dynamic> && value.containsKey('desktop_appearance');
+    final hasAutomaticUpdates = value is Map<String, dynamic> && value.containsKey('automatic_updates');
+    final hasMonochromeIcons = value is Map<String, dynamic> && value.containsKey('monochrome_icons');
+    final hasLastCheck = value is Map<String, dynamic> && value.containsKey('last_automatic_check');
+    final values = _object(value, [
       'notifications_enabled', 'sound_enabled', 'history_enabled', 'profile',
       'pause_notifications_until', 'notifications_paused',
+      if (hasAppearance) 'desktop_appearance',
+      if (hasAutomaticUpdates) 'automatic_updates',
+      if (hasMonochromeIcons) 'monochrome_icons',
+      if (hasLastCheck) 'last_automatic_check',
     ]);
+    final lastCheck = _pauseDeadline(values['last_automatic_check']);
     return PreferenceValues._(
       _boolean(values['notifications_enabled']),
       _boolean(values['sound_enabled']),
@@ -145,6 +192,10 @@ class PreferenceValues {
       _profile(values['profile']),
       _pauseDeadline(values['pause_notifications_until']),
       _boolean(values['notifications_paused']),
+      hasAppearance ? _appearance(values['desktop_appearance']) : null,
+      hasAutomaticUpdates ? _boolean(values['automatic_updates']) : null,
+      hasMonochromeIcons ? _boolean(values['monochrome_icons']) : null,
+      lastCheck == null ? null : DateTime.parse(lastCheck),
     );
   }
 
@@ -154,6 +205,9 @@ class PreferenceValues {
     PreferenceKey.soundEnabled => soundEnabled,
     PreferenceKey.historyEnabled => historyEnabled,
     PreferenceKey.profile => profile,
+    PreferenceKey.desktopAppearance => desktopAppearance,
+    PreferenceKey.automaticUpdates => automaticUpdates,
+    PreferenceKey.monochromeIcons => monochromeIcons,
   };
 }
 
@@ -209,8 +263,11 @@ class PreferenceOutcome {
         (key) => key.wireName == result['key']);
     if (keys.isEmpty) throw const FormatException('Unknown preference key');
     final key = keys.single;
-    final requested = key == PreferenceKey.notificationPause
-        ? PauseDirective.fromJson(result['value']) : result['value'];
+    final requested = switch (key) {
+      PreferenceKey.notificationPause => PauseDirective.fromJson(result['value']),
+      PreferenceKey.desktopAppearance => _appearance(result['value']),
+      _ => result['value'],
+    };
     if (!isPreferenceValue(key, requested)) {
       throw const FormatException('Invalid preference command value');
     }

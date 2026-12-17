@@ -37,7 +37,57 @@ impl PrivacyProfile {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DesktopTheme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl DesktopTheme {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DesktopPage {
+    #[default]
+    Overview,
+    Controls,
+    History,
+    Settings,
+    Diagnostics,
+    About,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DesktopAppearance {
+    pub theme: DesktopTheme,
+    pub advanced: bool,
+    pub last_page: DesktopPage,
+    pub onboarding_seen: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DesktopSettings {
+    pub appearance: DesktopAppearance,
+    pub automatic_updates: bool,
+    pub monochrome_icons: bool,
+    pub last_automatic_check: Option<DateTime<Utc>>,
+    pub last_update_notification: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub notifications_enabled: bool,
@@ -49,6 +99,8 @@ pub struct Settings {
     pub mute_on_lock: bool,
     pub block_camera_on_lock: bool,
     pub restore_on_unlock: bool,
+    #[serde(skip)]
+    pub desktop: DesktopSettings,
 }
 
 impl Default for Settings {
@@ -63,13 +115,25 @@ impl Default for Settings {
             mute_on_lock: false,
             block_camera_on_lock: false,
             restore_on_unlock: true,
+            desktop: DesktopSettings::default(),
         }
     }
 }
 
 impl Settings {
     pub fn load() -> Result<Self> {
-        load_at(&settings_path()?)
+        read_toml(&settings_path()?)
+    }
+
+    pub fn load_desktop() -> Result<DesktopSettings> {
+        read_toml(&desktop_path(&settings_path()?))
+    }
+
+    pub fn load_all() -> Result<Self> {
+        let path = settings_path()?;
+        let mut settings: Self = read_toml(&path)?;
+        settings.desktop = read_toml(&desktop_path(&path))?;
+        Ok(settings)
     }
 
     /// Merge one change with the latest preferences under a stable process lock.
@@ -83,17 +147,34 @@ impl Settings {
         update_checked_at(&settings_path()?, change)
     }
 
+    pub fn update_desktop_checked(
+        change: impl FnOnce(&mut DesktopSettings) -> Result<()>,
+    ) -> Result<DesktopSettings> {
+        let path = settings_path()?;
+        update_saved(&path, &desktop_path(&path), change)
+    }
+
     pub fn notifications_paused(&self) -> bool {
         self.pause_notifications_until
             .is_some_and(|until| until > Utc::now())
     }
 }
 
+#[cfg(test)]
 fn load_at(path: &std::path::Path) -> Result<Settings> {
+    read_toml(path)
+}
+
+fn desktop_path(path: &std::path::Path) -> PathBuf {
+    // Keep a stable-format settings.toml readable by v0.22.2 after MSI recovery.
+    path.with_file_name("desktop-settings.toml")
+}
+
+fn read_toml<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> Result<T> {
     match fs::read_to_string(path) {
         Ok(contents) => toml::from_str(&contents)
             .with_context(|| format!("invalid settings {}", path.display())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
         Err(error) => {
             Err(error).with_context(|| format!("failed to read settings {}", path.display()))
         }
@@ -111,7 +192,15 @@ fn update_checked_at(
     path: &std::path::Path,
     change: impl FnOnce(&mut Settings) -> Result<()>,
 ) -> Result<Settings> {
-    fs::create_dir_all(path.parent().context("settings path has no parent")?)?;
+    update_saved(path, path, change)
+}
+
+fn update_saved<T: serde::de::DeserializeOwned + Default + Serialize>(
+    lock_path: &std::path::Path,
+    path: &std::path::Path,
+    change: impl FnOnce(&mut T) -> Result<()>,
+) -> Result<T> {
+    fs::create_dir_all(lock_path.parent().context("settings path has no parent")?)?;
     let mut options = fs::OpenOptions::new();
     options.read(true).write(true).create(true).truncate(false);
     #[cfg(unix)]
@@ -124,16 +213,16 @@ fn update_checked_at(
     // Never remove or atomically replace this file: all writers must lock the
     // same inode, even while the adjacent settings file is replaced.
     let lock = options
-        .open(path.with_extension("lock"))
+        .open(lock_path.with_extension("lock"))
         .context("cannot open settings lock")?;
     lock.lock().context("cannot lock settings")?;
-    let mut settings = load_at(path)?;
+    let mut settings = read_toml(path)?;
     change(&mut settings)?;
     save_at(&settings, path)?;
     Ok(settings)
 }
 
-fn save_at(settings: &Settings, path: &std::path::Path) -> Result<()> {
+fn save_at(settings: &impl Serialize, path: &std::path::Path) -> Result<()> {
     let parent = path.parent().context("settings path has no parent")?;
     fs::create_dir_all(parent)?;
     static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
@@ -295,6 +384,32 @@ mod tests {
         assert!(!saved.history_enabled);
         fs::remove_file(&path).unwrap();
         fs::remove_file(path.with_extension("lock")).unwrap();
+    }
+
+    #[test]
+    fn desktop_appearance_migrates_a_stable_settings_file_and_survives_reloads() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.toml");
+        fs::write(&path, "sound_enabled = true\nprofile = 'meeting'\n").unwrap();
+        let initial = load_at(&path).unwrap();
+        assert_eq!(initial.desktop.appearance, DesktopAppearance::default());
+        let desktop_path = desktop_path(&path);
+        for theme in [DesktopTheme::Dark, DesktopTheme::Light, DesktopTheme::System] {
+            update_saved(&path, &desktop_path, |settings: &mut DesktopSettings| {
+                settings.appearance = DesktopAppearance {
+                    theme, advanced: true, last_page: DesktopPage::History, onboarding_seen: true,
+                };
+                Ok(())
+            }).unwrap();
+            let reloaded = load_at(&path).unwrap();
+            let desktop: DesktopSettings = read_toml(&desktop_path).unwrap();
+            assert_eq!(desktop.appearance.theme, theme);
+            assert_eq!(desktop.appearance.last_page, DesktopPage::History);
+            assert!(desktop.appearance.advanced && desktop.appearance.onboarding_seen);
+            assert!(reloaded.sound_enabled);
+            assert_eq!(reloaded.profile, PrivacyProfile::Meeting);
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), "sound_enabled = true\nprofile = 'meeting'\n");
     }
 
     fn isolated_path(label: &str) -> PathBuf {

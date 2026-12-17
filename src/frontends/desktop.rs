@@ -625,7 +625,7 @@ pub fn observe_preferences(
     effects: preferences::PreferenceEffects,
     worker: Option<&preferences::PreferenceWorker>,
 ) -> preferences::PreferencesSnapshot {
-    let settings = crate::settings::Settings::load().map_err(|error| format!("{error:#}"));
+    let settings = crate::settings::Settings::load_all().map_err(|error| format!("{error:#}"));
     let mut view = preferences::PreferencesSnapshot::observed(
         settings.as_ref().map_err(String::as_str),
         writable,

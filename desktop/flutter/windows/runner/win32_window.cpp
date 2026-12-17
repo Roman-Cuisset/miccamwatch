@@ -355,6 +355,15 @@ void Win32Window::SetFrameTheme(bool dark) {
   if (window_handle_) UpdateTheme(window_handle_);
 }
 
+bool Win32Window::SystemAppsDark() {
+  DWORD light = 1;
+  DWORD bytes = sizeof(light);
+  return RegGetValueW(HKEY_CURRENT_USER,
+                      L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr,
+                      &light, &bytes) == ERROR_SUCCESS && light == 0;
+}
+
 void Win32Window::UpdateTheme(HWND const window) {
   BOOL enabled = dark_frame_ ? TRUE : FALSE;
   // DWM styling is per-window and never writes system/user theme state.

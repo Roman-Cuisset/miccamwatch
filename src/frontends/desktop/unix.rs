@@ -1023,6 +1023,7 @@ fn spawn(path: &Path, initial: DesktopSnapshot, theme: &str) -> Result<Child> {
     let mut command = Command::new(path);
     command
         .arg(format!("--theme={theme}"))
+        .env("MCW_DESKTOP_THEME", theme)
         .current_dir(path.parent().context("desktop has no bundle directory")?)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

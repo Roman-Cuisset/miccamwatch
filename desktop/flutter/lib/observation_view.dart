@@ -6,11 +6,13 @@ import 'snapshot.dart' show riskNames;
 class ObservationView extends StatelessWidget {
   const ObservationView({super.key, required this.accesses, required this.locale,
     required this.resource, required this.minimumRisk, required this.includeReady,
-    required this.onResource, required this.onMinimumRisk, required this.onIncludeReady});
+    required this.onResource, required this.onMinimumRisk, required this.onIncludeReady,
+    this.advanced = true});
   final List<Map<String, dynamic>> accesses;
   final String locale, resource;
   final int minimumRisk;
   final bool includeReady;
+  final bool advanced;
   final ValueChanged<String> onResource;
   final ValueChanged<int> onMinimumRisk;
   final ValueChanged<bool> onIncludeReady;
@@ -25,8 +27,8 @@ class ObservationView extends StatelessWidget {
       final kind = access['resource'] as String;
       final activity = access['activity'] as String;
       final risk = access['risk'] as String;
-      if ((resource != 'all' && kind != resource) || (!includeReady && activity == 'ready') ||
-          riskNames.indexOf(risk) < minimumRisk) continue;
+      if (advanced && ((resource != 'all' && kind != resource) ||
+          (!includeReady && activity == 'ready') || riskNames.indexOf(risk) < minimumRisk)) continue;
       rows.add(Semantics(identifier: 'observations.row.$kind.$activity.$risk.$i',
         child: Padding(padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -35,11 +37,13 @@ class ObservationView extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(access['application'] as String, style: theme.textTheme.titleSmall),
-              Text('${l[kind]} · PID ${access['pid'] ?? '—'} · ${l[activity]}', style: theme.textTheme.bodySmall),
+              Text('${l[kind]} · ${l[activity]}${advanced ? ' · PID ${access['pid'] ?? '—'}' : ''}', style: theme.textTheme.bodySmall),
+              if (advanced) ...[
               Text('${l['confidence']}: ${l[access['confidence'] as String? ?? 'unknown']}', style: theme.textTheme.bodySmall),
               Text('${l['riskAssessment']}: ${l['risk_$risk']}', style: theme.textTheme.bodySmall),
               if (access['device'] != null) Text(access['device'] as String, style: theme.textTheme.bodySmall),
               if (access['started_at'] != null) Text(access['started_at'] as String, style: theme.textTheme.bodySmall),
+              ],
             ])),
           ]))));
     }
@@ -47,6 +51,7 @@ class ObservationView extends StatelessWidget {
       identifier: id, child: ChoiceChip(key: ValueKey(id), label: Text(label), selected: selected,
         onSelected: (value) { if (value) select(); }));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (advanced) ...[
       Text(l['viewFilterScope'], style: theme.textTheme.bodySmall),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 6, children: [
@@ -66,6 +71,7 @@ class ObservationView extends StatelessWidget {
         title: Text(l['viewIncludeReady']), value: includeReady, onChanged: onIncludeReady)),
       Text(l['applicationPolicyScope'], style: theme.textTheme.bodySmall),
       const Divider(height: 24),
+      ],
       if (rows.isEmpty) Text(l['viewNoMatchingRows'], style: theme.textTheme.bodySmall) else ...rows,
     ]);
   }

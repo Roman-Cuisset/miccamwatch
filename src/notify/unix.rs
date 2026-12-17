@@ -58,9 +58,9 @@ pub fn notify_message(title: &str, detail: &str) -> Result<()> {
             .call(
                 "Notify",
                 &(
-                    "miccamwatch",
+                    "MicCamWatch",
                     0u32,
-                    "",
+                    "miccamwatch",
                     title,
                     body.as_ref(),
                     Vec::<&str>::new(),

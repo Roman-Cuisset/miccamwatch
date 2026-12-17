@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::commands::{
     CommandEnvelope, CommandState, authorize_envelope, deserialize_request_id, deserialize_sequence,
 };
-use crate::settings::{PrivacyProfile, Settings};
+use crate::settings::{DesktopAppearance, PrivacyProfile, Settings};
 
 const MAX_TEXT_BYTES: usize = 1024;
 const MAX_CODE_BYTES: usize = 64;
@@ -20,6 +20,9 @@ pub enum PreferenceKey {
     HistoryEnabled,
     Profile,
     NotificationPause,
+    DesktopAppearance,
+    AutomaticUpdates,
+    MonochromeIcons,
 }
 
 impl PreferenceKey {
@@ -32,6 +35,9 @@ impl PreferenceKey {
             Self::NotificationPause => {
                 PreferenceValue::PauseUntil(settings.pause_notifications_until)
             }
+            Self::DesktopAppearance => PreferenceValue::Appearance(settings.desktop.appearance),
+            Self::AutomaticUpdates => PreferenceValue::Bool(settings.desktop.automatic_updates),
+            Self::MonochromeIcons => PreferenceValue::Bool(settings.desktop.monochrome_icons),
         }
     }
 
@@ -43,6 +49,9 @@ impl PreferenceKey {
                 | (Self::SoundEnabled, PreferenceValue::Bool(_))
                 | (Self::HistoryEnabled, PreferenceValue::Bool(_))
                 | (Self::NotificationPause, PreferenceValue::PauseAction(_))
+                | (Self::DesktopAppearance, PreferenceValue::Appearance(_))
+                | (Self::AutomaticUpdates, PreferenceValue::Bool(_))
+                | (Self::MonochromeIcons, PreferenceValue::Bool(_))
         )
     }
 
@@ -61,6 +70,7 @@ pub enum PreferenceValue {
     Bool(bool),
     Profile(PrivacyProfile),
     PauseAction(NotificationPauseAction),
+    Appearance(DesktopAppearance),
     PauseUntil(Option<DateTime<Utc>>),
 }
 
@@ -166,6 +176,15 @@ impl PreferenceRequest {
             (PreferenceKey::Profile, PreferenceValue::Profile(value)) => {
                 settings.profile = value;
             }
+            (PreferenceKey::DesktopAppearance, PreferenceValue::Appearance(value)) => {
+                settings.desktop.appearance = value;
+            }
+            (PreferenceKey::AutomaticUpdates, PreferenceValue::Bool(value)) => {
+                settings.desktop.automatic_updates = value;
+            }
+            (PreferenceKey::MonochromeIcons, PreferenceValue::Bool(value)) => {
+                settings.desktop.monochrome_icons = value;
+            }
             (PreferenceKey::NotificationPause, PreferenceValue::PauseAction(action)) => {
                 settings.pause_notifications_until = match action {
                     NotificationPauseAction::Pause { minutes } => Some(
@@ -191,6 +210,14 @@ pub struct PreferenceValues {
     pub profile: PrivacyProfile,
     pub pause_notifications_until: Option<DateTime<Utc>>,
     pub notifications_paused: bool,
+    #[serde(default)]
+    pub desktop_appearance: DesktopAppearance,
+    #[serde(default)]
+    pub automatic_updates: bool,
+    #[serde(default)]
+    pub monochrome_icons: bool,
+    #[serde(default)]
+    pub last_automatic_check: Option<DateTime<Utc>>,
 }
 
 impl PreferenceValues {
@@ -202,6 +229,10 @@ impl PreferenceValues {
             profile: settings.profile,
             pause_notifications_until: settings.pause_notifications_until,
             notifications_paused: settings.notifications_paused(),
+            desktop_appearance: settings.desktop.appearance,
+            automatic_updates: settings.desktop.automatic_updates,
+            monochrome_icons: settings.desktop.monochrome_icons,
+            last_automatic_check: settings.desktop.last_automatic_check,
         }
     }
 
@@ -213,6 +244,9 @@ impl PreferenceValues {
             PreferenceKey::SoundEnabled => PreferenceValue::Bool(self.sound_enabled),
             PreferenceKey::HistoryEnabled => PreferenceValue::Bool(self.history_enabled),
             PreferenceKey::Profile => PreferenceValue::Profile(self.profile),
+            PreferenceKey::DesktopAppearance => PreferenceValue::Appearance(self.desktop_appearance),
+            PreferenceKey::AutomaticUpdates => PreferenceValue::Bool(self.automatic_updates),
+            PreferenceKey::MonochromeIcons => PreferenceValue::Bool(self.monochrome_icons),
             PreferenceKey::NotificationPause => {
                 PreferenceValue::PauseUntil(self.pause_notifications_until)
             }
@@ -433,8 +467,22 @@ pub fn apply_preference(request: &PreferenceRequest, profile_writable: bool) -> 
         request.key != PreferenceKey::Profile || profile_writable,
         "assessment profile is managed by configuration"
     );
-    let saved = Settings::update_checked(|settings| request.apply_to(settings))?;
-    let confirmed = Settings::load().context("saved preference could not be read back")?;
+    let (saved, confirmed) = if matches!(request.key,
+        PreferenceKey::DesktopAppearance | PreferenceKey::AutomaticUpdates | PreferenceKey::MonochromeIcons) {
+        let desktop = Settings::update_desktop_checked(|desktop| {
+            let mut settings = Settings { desktop: desktop.clone(), ..Settings::default() };
+            request.apply_to(&mut settings)?;
+            *desktop = settings.desktop;
+            Ok(())
+        })?;
+        let confirmed = Settings::load_all().context("desktop preference could not be read back")?;
+        (Settings { desktop, ..confirmed.clone() }, confirmed)
+    } else {
+        let saved = Settings::update_checked(|settings| request.apply_to(settings))?;
+        let mut confirmed = Settings::load().context("saved preference could not be read back")?;
+        confirmed.desktop = Settings::load_desktop().unwrap_or_default();
+        (saved, confirmed)
+    };
     ensure!(
         request.key.current_value(&confirmed) == request.key.current_value(&saved),
         "saved preference changed before readback; requested value is not confirmed"

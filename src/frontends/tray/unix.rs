@@ -108,6 +108,7 @@ struct View {
     kind: &'static str,
     summary: String,
     visual: &'static str,
+    monochrome: bool,
     items: Vec<MenuEntry>,
     diagnostics: String,
     limited: bool,
@@ -1341,12 +1342,12 @@ fn observation_status(snapshot: &Snapshot, lang: Language) -> (String, &'static 
         .accesses
         .iter()
         .any(|access| access.activity == Activity::Ready);
-    let visual = if unavailable {
+    let visual = if active {
+        "active"
+    } else if unavailable {
         "error"
     } else if partial {
         "partial"
-    } else if active {
-        "active"
     } else if ready {
         "ready"
     } else {
@@ -1574,7 +1575,7 @@ fn make_view(
     };
     let (camera_blocked, camera_error) = camera;
     let text = words(lang);
-    let visual = if camera_error.is_some() && visual != "error" {
+    let visual = if camera_error.is_some() && !matches!(visual, "error" | "active") {
         "partial"
     } else {
         visual
@@ -1730,6 +1731,7 @@ fn make_view(
         diagnostics,
         limited: feedback_limited,
         visual,
+        monochrome: settings.desktop.monochrome_icons,
         language: lang.code(),
         version: env!("CARGO_PKG_VERSION"),
         protection: DesktopProtection {
@@ -1909,7 +1911,7 @@ impl FlutterFrontend {
         }
         Ok(())
     }
-    fn open(&mut self, theme: &str) -> Result<()> {
+    fn open(&mut self, theme_override: Option<&str>) -> Result<()> {
         if self.ui.is_none() {
             self.ui = Some(crate::frontends::desktop::unix::Supervisor::new()?);
         }
@@ -1922,6 +1924,11 @@ impl FlutterFrontend {
             }
         }
         let frame = self.frame();
+        let theme = theme_override.unwrap_or_else(|| {
+            frame.preferences.values.map_or("system", |values| {
+                values.desktop_appearance.theme.as_str()
+            })
+        });
         self.ui
             .as_mut()
             .expect("initialized UI")
@@ -2053,7 +2060,7 @@ fn show_desktop(
     native: &mut DesktopHost,
     feedback: &mut Option<String>,
 ) -> Result<()> {
-    match flutter.open("system") {
+    match flutter.open(None) {
         Ok(()) => Ok(()),
         Err(error) => {
             // A synchronous failure is handled here, not again on the next poll.
@@ -2213,6 +2220,7 @@ fn qualification_view(lang: Language, snapshot: Option<&Snapshot>, writable: boo
         kind: "state",
         summary: summary.clone(),
         visual,
+        monochrome: settings.desktop.monochrome_icons,
         items: vec![
             entry("header", "MicCamWatch — isolated qualification", false),
             entry("status", &summary, true),
@@ -2477,7 +2485,7 @@ fn run_flutter_development(
                         .as_mut()
                         .expect("required native host")
                         .show_window()?;
-                } else if let Err(error) = frontend.open(theme) {
+                } else if let Err(error) = frontend.open(Some(theme)) {
                     if let Some(host) = native.as_mut() {
                         eprintln!(
                             "MicCamWatch qualification Flutter unavailable; opening native fallback: {error:#}"
@@ -2489,7 +2497,7 @@ fn run_flutter_development(
                     }
                 }
                 #[cfg(target_os = "macos")]
-                frontend.open(theme)?;
+                frontend.open(Some(theme))?;
             }
             if let Some(reading) = pending.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 #[cfg(target_os = "macos")]
@@ -2618,6 +2626,8 @@ pub fn run_tray(
     let mut summary = words(lang).degraded.to_owned();
     let mut visual = "error";
     let mut next_poll = Instant::now();
+    #[cfg(feature = "flutter-desktop")]
+    let mut update_schedule = crate::release_updates::Schedule::new();
     let mut mute = MicrophoneMuteState::Unavailable;
     let mut camera_blocked = false;
     #[cfg(target_os = "macos")]
@@ -2684,9 +2694,15 @@ pub fn run_tray(
             }
             if Instant::now() >= next_poll {
                 let settings_error = match Settings::load() {
-                    Ok(current) => {
+                    Ok(mut current) => {
+                        let desktop_error = match Settings::load_desktop() {
+                            Ok(desktop) => { current.desktop = desktop; None }
+                            Err(error) => Some(format!("{error:#}")),
+                        };
+                        #[cfg(feature = "flutter-desktop")]
+                        update_schedule.tick(&current.desktop, lang);
                         settings = current;
-                        None
+                        desktop_error
                     }
                     Err(error) => Some(format!("{error:#}")),
                 };
@@ -3197,11 +3213,12 @@ impl ksni::Tray for LinuxTray {
         .into()
     }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let color: [u8; 3] = match self.view.visual {
-            "idle" => [35, 180, 90],
-            "ready" => [235, 185, 25],
-            "active" => [230, 55, 65],
-            "partial" => [235, 145, 25],
+        let color: [u8; 3] = match (self.view.monochrome, self.view.visual) {
+            (true, _) => [105, 105, 105],
+            (_, "idle") => [35, 180, 90],
+            (_, "ready") => [175, 118, 14],
+            (_, "active") => [210, 42, 54],
+            (_, "partial") => [181, 105, 18],
             _ => [110, 110, 110],
         };
         let mut pixels = Vec::with_capacity(32 * 32 * 4);
@@ -3209,9 +3226,10 @@ impl ksni::Tray for LinuxTray {
             for x in 0i32..32 {
                 let inside = (x - 16).pow(2) + (y - 16).pow(2) <= 13 * 13;
                 let glyph = match self.view.visual {
-                    "error" | "partial" => {
+                    "partial" => {
                         (14..=17).contains(&x) && ((8..=19).contains(&y) || (23..=25).contains(&y))
                     }
+                    "error" => (10..=22).contains(&x) && ((x - y).abs() <= 1 || (x + y - 32).abs() <= 1),
                     "ready" => {
                         ((11..=13).contains(&x) || (19..=21).contains(&x)) && (9..=23).contains(&y)
                     }

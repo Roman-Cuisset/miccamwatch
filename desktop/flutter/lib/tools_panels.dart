@@ -331,10 +331,12 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
             Semantics(liveRegion: true, child: Text(l[detailReport!.releaseCheck!.available
               ? 'releaseAvailable' : 'releaseNotNewer'], style: Theme.of(context).textTheme.titleSmall)),
             Text('${l['reportVersion']}: ${detailReport!.releaseCheck!.currentVersion}'),
-            Text('${l['latestPublicRelease']}: ${detailReport!.releaseCheck!.tag}'),
+            Text('${l['latestCompatible']}: ${detailReport!.releaseCheck!.tag ?? l['noCompatibleRelease']}'),
             Text('${l['releaseCheckedAt']}: ${detailReport!.releaseCheck!.checkedAt.toUtc().toIso8601String()}'),
             Text(l['releaseMetadataOnly']),
-            SelectableText(detailReport!.releaseCheck!.url),
+            if (detailReport!.releaseCheck!.url case final url?) SelectableText(url),
+            if (detailReport!.releaseCheck!.notes.isNotEmpty)
+              SelectableText(detailReport!.releaseCheck!.notes),
           ],
         ]),
         _ToolCard(title: l['quit_engine'], children: [
@@ -398,10 +400,8 @@ Future<void> copyNativeDiagnostics(BuildContext context, ConsultationClient clie
     ..writeln('${l['reportPlatform']}: ${report.platform}')
     ..writeln(client.diagnosticsStale ? l['reportPrevious'] : l['reportScope']);
   for (final check in report.checks) {
-    text.writeln('${check.name}: ${check.status.name}\n${check.detail}');
-    if (check.remedy != null) text.writeln(check.remedy);
+    text.writeln('${check.name}: ${check.status.name}');
   }
-  for (final limit in report.limitations) { text.writeln(limit); }
   try {
     await Clipboard.setData(ClipboardData(text: text.toString()));
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l['diagnosticsCopied'])));

@@ -15,6 +15,7 @@ import 'consultation_model.dart';
 import 'consultation_panels.dart';
 import 'ui_qualification.dart';
 import 'tools_panels.dart';
+import 'tools_model.dart';
 import 'session_panel.dart';
 import 'observation_view.dart';
 
@@ -41,7 +42,7 @@ void timing(String stage) => emit({'type': 'timing', 'stage': stage, 'elapsed_ms
 void main(List<String> arguments) {
   timing('dart_started');
   WidgetsFlutterBinding.ensureInitialized();
-  var theme = 'system';
+  var theme = Platform.environment['MCW_DESKTOP_THEME'] ?? 'system';
   for (var i = 0; i < arguments.length; i++) {
     if (arguments[i].startsWith('--theme=')) {
       theme = arguments[i].substring('--theme='.length);
@@ -49,9 +50,9 @@ void main(List<String> arguments) {
       theme = arguments[++i];
     }
   }
-  final dark = theme == 'dark' || (theme == 'system' &&
-      WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
-  runApp(MicCamWatchApp(dark: dark));
+  runApp(MicCamWatchApp(initialTheme: desktopThemes.contains(theme) ? theme : 'system',
+    windowsAppsDark: arguments.contains('--windows-apps-dark') ? true
+      : arguments.contains('--windows-apps-light') ? false : null));
   WidgetsBinding.instance.addPostFrameCallback((_) => timing('first_frame'));
 }
 
@@ -87,12 +88,16 @@ enum AppPage {
 class MicCamWatchApp extends StatefulWidget {
   const MicCamWatchApp({
     super.key,
-    required this.dark,
+    this.dark,
+    this.initialTheme = 'system',
+    this.windowsAppsDark,
     this.inputStream,
     this.sendCommandOverride,
     this.onTransportDone,
   });
-  final bool dark;
+  final bool? dark;
+  final String initialTheme;
+  final bool? windowsAppsDark;
   final Stream<List<int>>? inputStream;
   final Future<void> Function(Map<String, dynamic>)? sendCommandOverride;
   final VoidCallback? onTransportDone;
@@ -100,7 +105,7 @@ class MicCamWatchApp extends StatefulWidget {
   State<MicCamWatchApp> createState() => _MicCamWatchAppState();
 }
 
-class _MicCamWatchAppState extends State<MicCamWatchApp> {
+class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObserver {
   final session = wire.SnapshotSession(onInvalidFrame: UiQualification.enabled
     ? (error) => stderr.writeln('MCW_FLUTTER_FRAME_REJECTED ${jsonEncode({
         'reason': error is FormatException ? error.message : error.runtimeType.toString(),
@@ -111,7 +116,14 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
   late final ConsultationClient consultation;
   late final Timer clock;
   UiQualification? qualification;
-  late bool dark = widget.dark;
+  late String themeMode = widget.dark == null ? widget.initialTheme : widget.dark! ? 'dark' : 'light';
+  late bool? windowsAppsDark = widget.windowsAppsDark;
+  bool get dark => themeMode == 'dark' || (themeMode == 'system' &&
+      (windowsAppsDark ?? (WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark)));
+  bool advanced = false;
+  bool restoredPage = false;
+  AppPage? pendingPage;
+  String settingsSearch = '';
   String? languageOverride;
   String viewResource = 'all';
   int viewMinimumRisk = 0;
@@ -145,6 +157,14 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (Platform.isWindows && widget.windowsAppsDark != null) {
+      window.setMethodCallHandler((call) async {
+        if (call.method == 'systemAppsDark' && call.arguments is bool) {
+          _systemThemeChanged(call.arguments as bool);
+        }
+      });
+    }
     final sender = widget.sendCommandOverride ?? sendCommand;
     microphoneCommands = MicrophoneCommandClient(send: sender);
     preferenceCommands = PreferenceCommandClient(send: sender);
@@ -198,6 +218,26 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
         session.snapshot?.controls['session'] as String? ?? '',
         session.sequence ?? 0, session.transportLive,
         operational: session.snapshot?.engine['mode'] == 'operational');
+    final values = preferenceCommands.view?.values;
+    final appearance = values?.desktopAppearance;
+    if (values != null && appearance == null) advanced = true;
+    if (appearance != null) {
+      final previouslyDark = dark;
+      if (session.snapshot?.engine['mode'] == 'operational' || widget.initialTheme == 'system' ||
+          preferenceCommands.view?.command?.key == PreferenceKey.desktopAppearance) {
+        themeMode = appearance.theme;
+      }
+      advanced = appearance.advanced;
+      if (!restoredPage) {
+        restoredPage = true;
+        final savedPage = AppPage.values.byName(appearance.lastPage);
+        page = pendingPage ?? (savedPage == AppPage.diagnostics && !advanced
+            ? AppPage.overview : savedPage);
+      }
+      if (previouslyDark != dark || (Platform.isMacOS && _frameMode != themeMode)) unawaited(_frameTheme());
+      _savePage();
+      _loadCurrentPage();
+    }
     setState(() {});
   }
   Future<void> _close() async {
@@ -212,6 +252,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (Platform.isWindows && widget.windowsAppsDark != null) window.setMethodCallHandler(null);
     qualification?.dispose();
     clock.cancel();
     input.close();
@@ -223,29 +265,70 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
     super.dispose();
   }
 
-  Future<void> _theme() async {
-    setState(() => dark = !dark);
-    await _frameTheme();
+  @override
+  void didChangePlatformBrightness() {
+    if (themeMode == 'system' && windowsAppsDark == null) {
+      setState(() {});
+      unawaited(_frameTheme());
+    }
+  }
+
+  void _systemThemeChanged(bool value) {
+    if (!mounted || windowsAppsDark == value) return;
+    windowsAppsDark = value;
+    if (themeMode == 'system') {
+      setState(() {});
+      unawaited(_frameTheme());
+    }
   }
 
   Future<void> _frameTheme() async {
-    if (Platform.isWindows) {
-      try { await window.invokeMethod<void>('setTheme', dark); }
+    _frameMode = themeMode;
+    if (Platform.isWindows || Platform.isMacOS) {
+      try { await window.invokeMethod<void>('setTheme', Platform.isMacOS ? themeMode : dark); }
       on PlatformException { /* Unsupported frame styling is non-fatal. */ }
       on MissingPluginException { /* Other runners keep their native frame. */ }
     }
   }
 
+  String? _frameMode;
+
   void _selectPage(AppPage destination) {
     if (page == destination) return;
-    setState(() => page = destination);
-    if (destination == AppPage.history && consultation.canRequest) {
+    setState(() { page = destination; pendingPage = destination; });
+    _savePage();
+    _loadCurrentPage();
+  }
+
+  bool historyVisited = false;
+
+  void _loadCurrentPage() {
+    if (!consultation.canRequest) return;
+    if (page != AppPage.history) historyVisited = false;
+    if (page == AppPage.history && !historyVisited) {
+      historyVisited = true;
       consultation.refreshHistory();
     }
-    if (destination == AppPage.settings && !autostartVisited) {
+    if (page == AppPage.settings && !autostartVisited) {
       autostartVisited = true;
-      if (consultation.canRequest) consultation.refreshAutostart();
+      consultation.refreshAutostart();
     }
+  }
+
+  void _savePage() {
+    final destination = pendingPage;
+    if (destination == null || !preferenceCommands.canChange(PreferenceKey.desktopAppearance)) return;
+    pendingPage = null;
+    _setAppearance(lastPage: destination.name);
+  }
+
+  void _setAppearance({String? theme, bool? showAdvanced, String? lastPage, bool? onboardingSeen}) {
+    final known = preferenceCommands.view?.values?.desktopAppearance;
+    if (known == null || !preferenceCommands.canChange(PreferenceKey.desktopAppearance)) return;
+    final next = (theme: theme ?? known.theme, advanced: showAdvanced ?? known.advanced,
+      lastPage: lastPage ?? known.lastPage, onboardingSeen: onboardingSeen ?? known.onboardingSeen);
+    unawaited(preferenceCommands.request(PreferenceKey.desktopAppearance, next));
+    setState(() {});
   }
 
   @override
@@ -274,11 +357,19 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
       });
     }
     final titles = {for (final destination in AppPage.values) destination: l[destination.name]};
+    final pages = AppPage.values.where((destination) => advanced || destination != AppPage.diagnostics);
+    final canChangeAppearance = preferenceCommands.canChange(PreferenceKey.desktopAppearance);
+    final welcome = preferenceCommands.view?.values?.desktopAppearance?.onboardingSeen == false;
     return MaterialApp(
       title: 'MicCamWatch', debugShowCheckedModeBanner: false,
       themeAnimationDuration: Duration.zero,
       theme: dark ? _darkTheme : _lightTheme,
-      home: Scaffold(body: LayoutBuilder(builder: (context, constraints) {
+      home: CallbackShortcuts(bindings: {
+        const SingleActivator(LogicalKeyboardKey.home, alt: true): () => _selectPage(AppPage.overview),
+        const SingleActivator(LogicalKeyboardKey.keyH, alt: true): () => _selectPage(AppPage.history),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true): () => _selectPage(AppPage.settings),
+        const SingleActivator(LogicalKeyboardKey.comma, meta: true): () => _selectPage(AppPage.settings),
+      }, child: Focus(autofocus: true, child: Scaffold(body: LayoutBuilder(builder: (context, constraints) {
         final compact = constraints.maxWidth < 680;
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final sidebarWidth = compact
@@ -299,7 +390,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
               ],
             ])),
             const SizedBox(height: 26),
-            for (final destination in AppPage.values) Padding(
+            for (final destination in pages) Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Tooltip(message: titles[destination]!, excludeFromSemantics: true, child: Semantics(
                 identifier: 'navigation.${destination.name}',
@@ -323,47 +414,58 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
             SizedBox(width: double.infinity, child: Wrap(
               alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 16, runSpacing: 8, children: [Text(titles[page]!, style: c.type(27, bold: true)),
-              Semantics(identifier: 'theme.toggle', child: TextButton.icon(
-                key: const ValueKey('theme.toggle'), onPressed: _theme,
-                icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 18),
-                label: Text(l[dark ? 'light' : 'dark']))),
+              Wrap(spacing: 6, children: [
+                TextButton.icon(onPressed: canChangeAppearance ? () {
+                  if (advanced && page == AppPage.diagnostics) {
+                    setState(() => page = AppPage.overview);
+                    _setAppearance(showAdvanced: false, lastPage: AppPage.overview.name);
+                  } else {
+                    _setAppearance(showAdvanced: !advanced);
+                  }
+                } : null, icon: const Icon(Icons.tune, size: 18),
+                  label: Text(l[advanced ? 'simpleMode' : 'advancedMode'])),
+                Semantics(identifier: 'theme.toggle', child: PopupMenuButton<String>(
+                  key: const ValueKey('theme.toggle'), enabled: canChangeAppearance,
+                  tooltip: l['appearanceTheme'], initialValue: themeMode,
+                  icon: Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
+                  onSelected: (value) => _setAppearance(theme: value),
+                  itemBuilder: (_) => [for (final value in desktopThemes)
+                    PopupMenuItem(value: value, child: Text(l[value == 'system' ? 'systemTheme' : value]))],
+                )),
+              ]),
             ])),
             const SizedBox(height: 10),
-            _panel(c, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (welcome && page == AppPage.overview) Align(alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(onPressed: () => _welcome(context, l),
+                icon: const Icon(Icons.help_outline), label: Text(l['firstRun']))),
+            if (advanced || !session.isLive || sequence == 0) _panel(c, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (advanced) ...[
               Text(l[snapshot?.engine['mode'] == 'read_only_development' ? 'readOnly'
                   : snapshot?.engine['mode'] == 'controlled_development' ? 'controlled'
                   : snapshot?.engine['mode'] == 'settings_development' ? 'settingsDevelopment' : 'hybrid'],
                 style: c.type(14, bold: true)),
               const SizedBox(height: 4),
+              ],
               Text(l[sequence == 0 ? 'connecting' : session.state.name],
                 style: c.type(13).copyWith(color: session.isLive && sequence != 0 ? c.accent : c.warning)),
-              if (session.error != null) Text(session.error!, style: c.type(12, muted: true)),
-              if (snapshot != null) Text('${l['reportVersion']} ${snapshot.engine['version']} · ${snapshot.engine['platform']} · ${l[snapshot.engine['state'] as String]}', style: c.type(12, muted: true)),
-              if (snapshot?.engine['detail'] != null) Text(snapshot!.engine['detail'] as String, style: c.type(12, muted: true)),
+              if (advanced && session.error != null) Text(session.error!, style: c.type(12, muted: true)),
+              if (advanced && snapshot != null) Text('${l['reportVersion']} ${snapshot.engine['version']} · ${snapshot.engine['platform']} · ${l[snapshot.engine['state'] as String]}', style: c.type(12, muted: true)),
+              if (advanced && snapshot?.engine['detail'] != null) Text(snapshot!.engine['detail'] as String, style: c.type(12, muted: true)),
             ])),
             const SizedBox(height: 14),
             if (page == AppPage.overview) ..._overview(c, l, snapshot),
             if (page == AppPage.controls) ...[
-              if (snapshot != null) ...[
+              if (advanced && snapshot != null) ...[
                 ObservationSessionPanel(client: consultation, locale: locale,
                   status: snapshot.observationSession),
                 const SizedBox(height: 16),
               ],
               NativeToolsPanel(client: consultation,
-                locale: locale, accesses: snapshot?.accesses ?? const []),
+                locale: locale, accesses: advanced ? snapshot?.accesses ?? const [] : const []),
             ],
             if (page == AppPage.history) HistoryPanel(client: consultation, locale: locale),
             if (page == AppPage.settings) ...[
-              InterfaceLanguagePicker(value: languageOverride, nativeLocale: snapshot?.locale ?? 'en',
-                onChanged: (value) => setState(() => languageOverride = value)),
-              const SizedBox(height: 16),
-              AutostartPanel(client: consultation, locale: locale),
-              const SizedBox(height: 16),
-              PreferencesPanel(
-                client: preferenceCommands,
-                locale: locale,
-                nativePlatform: snapshot?.engine['platform'] as String?,
-              ),
+              ..._settings(context, l, locale, snapshot, canChangeAppearance),
             ],
             if (page == AppPage.diagnostics) ...[
               DetailedDiagnosticsPanel(client: consultation, locale: locale),
@@ -374,16 +476,134 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
             ],
             if (page == AppPage.about) ..._about(c, l, snapshot),
             const SizedBox(height: 14),
-            Text(l['limits'], style: c.type(12, muted: true)),
+            if (advanced) Text(l['limits'], style: c.type(12, muted: true)),
             const SizedBox(height: 12),
             Wrap(spacing: 18, runSpacing: 5, children: [
-              _LocalClockText(label: l['clock'], style: c.type(11, muted: true)),
+              if (advanced) _LocalClockText(label: l['clock'], style: c.type(11, muted: true)),
               Text('${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}', style: c.type(11, muted: true)),
-              if (snapshot != null) Text('${l['observedAt']}: ${snapshot.data['observed_at']} · #${snapshot.sequence}', style: c.type(11, muted: true)),
+              if (advanced && snapshot != null) Text('${l['observedAt']}: ${snapshot.data['observed_at']} · #${snapshot.sequence}', style: c.type(11, muted: true)),
             ]),
           ]))),
-      ]); })),
+      ]); })))),
     );
+  }
+
+  List<Widget> _settings(BuildContext context, Labels l, String locale,
+      wire.Snapshot? snapshot, bool editable) {
+    final search = settingsSearch.trim().toLowerCase();
+    bool matches(List<String> keys) => search.isEmpty || keys.any((key) => l[key].toLowerCase().contains(search));
+    return [
+      TextFormField(initialValue: settingsSearch,
+        decoration: InputDecoration(labelText: l['settingsSearch'], prefixIcon: const Icon(Icons.search)),
+        onChanged: (value) => setState(() => settingsSearch = value)),
+      const SizedBox(height: 16),
+      if (matches(['appearanceTheme', 'interfaceLanguage', 'simpleMode', 'advancedMode', 'firstRun', 'resetAppearance', 'monochromeIcons'])) ...[
+        InterfaceLanguagePicker(value: languageOverride, nativeLocale: snapshot?.locale ?? 'en',
+          onChanged: (value) => setState(() => languageOverride = value)),
+        if (preferenceCommands.view?.values?.monochromeIcons case final monochrome?)
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(l['monochromeIcons']),
+            value: monochrome, onChanged: preferenceCommands.canChange(PreferenceKey.monochromeIcons)
+              ? (value) => preferenceCommands.request(PreferenceKey.monochromeIcons, value) : null),
+        Wrap(spacing: 8, children: [
+          OutlinedButton(onPressed: () => _welcome(context, l), child: Text(l['firstRun'])),
+          OutlinedButton(onPressed: editable ? () async {
+            if (await _confirm(context, l, 'resetAppearance') && mounted) {
+              _setAppearance(theme: 'system', showAdvanced: false, lastPage: 'overview', onboardingSeen: false);
+              setState(() => languageOverride = null);
+            }
+          } : null, child: Text(l['resetAppearance'])),
+        ]),
+        const SizedBox(height: 16),
+      ],
+      if (matches(['autostartTitle'])) AutostartPanel(client: consultation, locale: locale),
+      if (matches(['checkUpdates', 'automaticUpdates', 'latestCompatible'])) ...[
+        const SizedBox(height: 16),
+        _updates(context, l, snapshot?.engine['version'] as String?),
+      ],
+      if (matches(['notifications', 'history', 'profile', 'sound', 'protection'])) ...[
+        const SizedBox(height: 16),
+        PreferencesPanel(client: preferenceCommands, locale: locale,
+          nativePlatform: snapshot?.engine['platform'] as String?),
+      ],
+    ];
+  }
+
+  Widget _updates(BuildContext context, Labels l, String? version) => ListenableBuilder(
+    listenable: Listenable.merge([consultation, preferenceCommands]), builder: (context, _) {
+      final result = consultation.toolsReport?.releaseCheck;
+      final preferences = preferenceCommands.view?.values;
+      final automatic = preferences?.automaticUpdates;
+      final lastAuto = preferences?.lastAutomaticCheck;
+      final lastCheck = result == null || (lastAuto?.isAfter(result.checkedAt) ?? false)
+        ? lastAuto : result.checkedAt;
+      final previous = result != null && (consultation.toolsStatus.busy || consultation.toolsStale);
+      return Card.outlined(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${l['reportVersion']}: ${version ?? '—'}'),
+          if (automatic != null) SwitchListTile(contentPadding: EdgeInsets.zero,
+            title: Text(l['automaticUpdates']), value: automatic,
+            onChanged: preferenceCommands.canChange(PreferenceKey.automaticUpdates)
+              ? (value) => preferenceCommands.request(PreferenceKey.automaticUpdates, value) : null),
+          OutlinedButton.icon(icon: const Icon(Icons.sync), label: Text(l['checkUpdates']),
+            onPressed: consultation.canRequest ? () => _checkUpdates() : null),
+          if (consultation.toolsStatus.busy) const LinearProgressIndicator(),
+          if (updateCheckFailed) Text(l['updateCheckFailed']),
+          if (previous) Text(l['reportPrevious']),
+          if (lastCheck != null) Text('${l['releaseCheckedAt']}: ${lastCheck.toUtc().toIso8601String()}'),
+          if (result != null) ...[
+            Text('${l['latestCompatible']}: ${result.tag ?? l['noCompatibleRelease']}'),
+            if (result.notes.isNotEmpty) ExpansionTile(title: Text(l['whatsNew']),
+              children: [SelectableText(result.notes)]),
+            if (result.available && !previous && result.url != null)
+              FilledButton(onPressed: () => _openRelease(context, l, result.url!),
+                child: Text(l['openOfficialRelease'])),
+          ],
+        ],
+      )));
+    },
+  );
+
+  bool updateCheckFailed = false;
+
+  Future<void> _checkUpdates() async {
+    setState(() => updateCheckFailed = false);
+    try {
+      await consultation.requestTools(const ToolsRequest.checkUpdates());
+    } catch (_) {
+      if (mounted) setState(() => updateCheckFailed = true);
+    }
+  }
+
+  Future<void> _openRelease(BuildContext context, Labels l, String url) async {
+    if (!await _confirm(context, l, 'openOfficialRelease') || !context.mounted) return;
+    try {
+      final windows = Platform.environment['SystemRoot'];
+      final program = Platform.isWindows && windows != null ? '$windows\\explorer.exe'
+        : Platform.isMacOS ? '/usr/bin/open' : '/usr/bin/xdg-open';
+      await Process.start(program, [url], mode: ProcessStartMode.detached);
+    } on ProcessException {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: SelectableText(url)));
+    }
+  }
+
+  Future<bool> _confirm(BuildContext context, Labels l, String prompt) async =>
+    await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(l[prompt]), actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l['no'])),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l['yes'])),
+      ],
+    )) ?? false;
+
+  Future<void> _welcome(BuildContext context, Labels l) async {
+    final done = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(l['firstRun']), content: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+        children: [for (final key in ['welcomeObservation', 'welcomeProtection', 'welcomeBackground'])
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(l[key]))],
+      )), actions: [FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l['done']))],
+    ));
+    if (done == true && mounted) _setAppearance(onboardingSeen: true);
   }
 
   Widget _panel(Palette c, Widget child) => Material(
@@ -417,7 +637,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
     const SizedBox(height: 18),
     Text(l['applications'], style: c.type(17, bold: true)),
     const SizedBox(height: 9),
-    _panel(c, ObservationView(accesses: snapshot?.accesses ?? const [], locale: languageOverride ?? snapshot?.locale ?? 'en',
+    _panel(c, ObservationView(accesses: session.isLive || advanced ? snapshot?.accesses ?? const [] : const [],
+      advanced: advanced, locale: languageOverride ?? snapshot?.locale ?? 'en',
       resource: viewResource, minimumRisk: viewMinimumRisk, includeReady: viewIncludeReady,
       onResource: (value) => setState(() => viewResource = value),
       onMinimumRisk: (value) => setState(() => viewMinimumRisk = value),
@@ -439,8 +660,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
       Text(l[activity], style: c.type(21, bold: true).copyWith(color: activity == 'active' ? c.accent : c.text)),
       const SizedBox(height: 7),
       Text('${l['coverage']}: ${l[resource?['coverage'] as String? ?? 'unavailable']}', style: c.type(12, muted: true)),
-      Text('${l['confidence']}: ${l[resource?['confidence'] as String? ?? 'unknown']}', style: c.type(12, muted: true)),
-      if (resource != null) Text('${l['active']}: ${resource['active_count']} · ${l['ready']}: ${resource['ready_count']}', style: c.type(12, muted: true)),
+      if (advanced) Text('${l['confidence']}: ${l[resource?['confidence'] as String? ?? 'unknown']}', style: c.type(12, muted: true)),
+      if (advanced && resource != null) Text('${l['active']}: ${resource['active_count']} · ${l['ready']}: ${resource['ready_count']}', style: c.type(12, muted: true)),
       const SizedBox(height: 10),
       Divider(color: c.border, height: 1),
       const SizedBox(height: 10),
@@ -509,6 +730,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> {
       Text(l['hybrid'], style: c.type(14, bold: true)),
       const SizedBox(height: 8),
       Text(l['aboutArchitecture'], style: c.type(14, muted: true)),
+      if (snapshot?.engine['version'] == '0.23.0') ExpansionTile(
+        title: Text(l['whatsNew']), children: [Text(l['whatsNew0230'])]),
       const SizedBox(height: 12),
       Text('IPC ${wire.protocolVersion} · ${l['aboutBoundary']}', style: c.type(12, muted: true)),
       if (snapshot != null) Text('${l['reportVersion']}: ${snapshot.engine['version']} · ${snapshot.engine['mode']}', style: c.type(12, muted: true)),
