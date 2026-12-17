@@ -84,6 +84,23 @@ def paths(root, expected):
     return result
 
 
+def flutter_payload(target, root):
+    expected = flutter_files(target)
+    metadata = root / "native_assets.json"
+    if target != "windows-x86_64" or not (metadata.exists() or metadata.is_symlink()):
+        return paths(root, expected)
+    frontend = paths(root, expected | {metadata.name})
+    empty_manifest = b'{"format-version":[1,0,0],"native-assets":{}}'
+    # Flutter can emit a second manifest at the Windows bundle root. Omit it
+    # only when it declares no native dependencies. Keep the shipped layout
+    # and verification of every other file identical to the public MSI.
+    with frontend.pop(metadata.name).open("rb") as stream:
+        contents = stream.read(256)
+    check(len(contents) < 256 and contents.strip() == empty_manifest,
+          "unexpected Windows native assets manifest")
+    return frontend
+
+
 def release_metadata():
     cargo = (REPO / "Cargo.toml").read_text(encoding="utf-8")
     flutter = (REPO / "desktop/flutter/pubspec.yaml").read_text(encoding="utf-8")
@@ -110,7 +127,7 @@ def check_executable_version(path, expected):
 def assemble(target, native, flutter, root, revision):
     check(re.fullmatch(r"[0-9a-f]{40}", revision), "full Git SHA required")
     version, protocol = release_metadata()
-    frontend = paths(flutter, flutter_files(target))
+    frontend = flutter_payload(target, flutter)
     is_windows = target.startswith("windows")
     engine = native / ("mcw.exe" if is_windows else "mcw")
     check_stat(engine.lstat(), engine, stat.S_ISREG, allow_hardlink=True)
