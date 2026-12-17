@@ -112,6 +112,7 @@ struct DesktopFrame: Decodable {
     let limited: Bool?
     let visual: String?
     let monochrome: Bool?
+    let confirmed_capture: Bool?
     let items: [DesktopItem]?
     let language: String?
     let version: String?
@@ -120,18 +121,18 @@ struct DesktopFrame: Decodable {
     let preferences: DesktopPreferences?
     let feedback: String?
     private enum CodingKeys: String, CodingKey {
-        case kind, summary, diagnostics, limited, visual, items, language, version, protection, overview, preferences, feedback, monochrome
+        case kind, summary, diagnostics, limited, visual, items, language, version, protection, overview, preferences, feedback, monochrome, confirmed_capture
     }
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         kind = try fields.decode(String.self, forKey: .kind)
         let keys = ["kind", "summary", "diagnostics", "limited", "visual", "items", "language", "version", "protection", "overview", "preferences", "feedback"]
-        try desktopFields(decoder, allowed: kind == "state" ? keys + ["monochrome"] : ["kind"])
+        try desktopFields(decoder, allowed: kind == "state" ? keys + ["monochrome", "confirmed_capture"] : ["kind"])
         guard ["state", "show", "qualify_open", "stop"].contains(kind) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "unknown desktop frame kind"))
         }
         if kind == "state" {
-            guard fields.allKeys.filter({ $0 != .monochrome }).count == keys.count else {
+            guard fields.allKeys.filter({ $0 != .monochrome && $0 != .confirmed_capture }).count == keys.count else {
                 throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "missing desktop state field"))
             }
         }
@@ -140,6 +141,7 @@ struct DesktopFrame: Decodable {
         limited = try fields.decodeIfPresent(Bool.self, forKey: .limited)
         visual = try fields.decodeIfPresent(String.self, forKey: .visual)
         monochrome = try fields.decodeIfPresent(Bool.self, forKey: .monochrome)
+        confirmed_capture = try fields.decodeIfPresent(Bool.self, forKey: .confirmed_capture)
         items = try fields.decodeIfPresent([DesktopItem].self, forKey: .items)
         language = try fields.decodeIfPresent(String.self, forKey: .language)
         version = try fields.decodeIfPresent(String.self, forKey: .version)
@@ -279,7 +281,7 @@ func validDesktopState(_ frame: DesktopFrame) -> Bool {
 
 // Vector/template rendering is resolved by AppKit at the current backing scale
 // and appearance. Badge shape (not color alone) distinguishes each state.
-func desktopStatusImage(_ visual: String, monochrome: Bool = false) -> NSImage {
+func desktopStatusImage(_ visual: String, monochrome: Bool = false, confirmedCapture: Bool = false) -> NSImage {
     let brand = mcwBrandImage(size: 20, menuBar: monochrome)
     let image = NSImage(size: NSSize(width: 26, height: 20), flipped: false) { _ in
         brand.draw(in: NSRect(x: 0, y: 0, width: 20, height: 20))
@@ -288,7 +290,7 @@ func desktopStatusImage(_ visual: String, monochrome: Bool = false) -> NSImage {
         NSColor.clear.setFill()
         badge.insetBy(dx: -1, dy: -1).fill(using: .copy)
         let badgeColor: NSColor = monochrome ? .black :
-            visual == "active" ? .systemRed : visual == "error" ? .systemGray : .systemOrange
+            (confirmedCapture || visual == "active") ? .systemRed : visual == "error" ? .systemGray : .systemOrange
         badgeColor.setFill()
         badgeColor.setStroke()
         if visual == "active" {
@@ -1205,7 +1207,8 @@ private final class DesktopDelegate: NSObject, NSApplicationDelegate {
             desktopEmit(DesktopEvent(kind: "error", error: "invalid desktop state frame")); stop(); return
         }
         item?.button?.toolTip = summary.components(separatedBy: .newlines).first ?? summary
-        item?.button?.image = desktopStatusImage(visual, monochrome: frame.monochrome ?? false)
+        item?.button?.image = desktopStatusImage(visual, monochrome: frame.monochrome ?? false,
+                                                 confirmedCapture: frame.confirmed_capture ?? false)
         let content = DesktopMenu(frame: frame, consultation: consultation)
         menuContent = content
         if !initialized {

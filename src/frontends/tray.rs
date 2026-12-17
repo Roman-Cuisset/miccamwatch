@@ -354,10 +354,10 @@ struct TrayAppState {
     green_icon: HICON,
     yellow_icon: HICON,
     red_icon: HICON,
-    // Amber activity glyph distinguishes partial coverage from Ready pause bars.
     partial_icon: HICON,
     gray_icon: HICON,
-    monochrome_icon: Option<(TrayVisual, HICON)>,
+    styled_icon: Option<((TrayVisual, bool, bool), HICON)>,
+    presented_icon: Option<(TrayVisual, bool, bool)>,
     refreshes: Receiver<TrayRefresh>,
     camera_dirty: Arc<AtomicBool>,
     camera_sequence: Arc<AtomicU64>,
@@ -387,7 +387,7 @@ impl Drop for TrayAppState {
             let _ = DestroyIcon(self.red_icon);
             let _ = DestroyIcon(self.partial_icon);
             let _ = DestroyIcon(self.gray_icon);
-            if let Some((_, icon)) = self.monochrome_icon.take() {
+            if let Some((_, icon)) = self.styled_icon.take() {
                 let _ = DestroyIcon(icon);
             }
         }
@@ -764,7 +764,8 @@ pub fn run_tray(
         red_icon: create_status_icon((239, 68, 68), IconGlyph::Active, icon_size)?,
         partial_icon: create_status_icon((180, 107, 22), IconGlyph::Partial, icon_size)?,
         gray_icon: create_status_icon((107, 114, 128), IconGlyph::Error, icon_size)?,
-        monochrome_icon: None,
+        styled_icon: None,
+        presented_icon: None,
     });
     let state_ptr = Box::into_raw(state);
 
@@ -1330,6 +1331,12 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
             notifications: &state.notifications.health,
         },
     );
+    let active = refresh.snapshot.as_ref().is_ok_and(|snapshot| {
+        snapshot.accesses.iter().any(|access| access.activity == Activity::Active)
+    });
+    let monochrome = state.settings.desktop.monochrome_icons;
+    let red_warning = active && matches!(visual, TrayVisual::Partial | TrayVisual::Error);
+    let icon_style = (visual, monochrome, red_warning && !monochrome);
     #[cfg(feature = "flutter-desktop")]
     {
         // Retain the owned observation, not a second serialized/rendered copy.
@@ -1341,7 +1348,7 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
         state.presentation.observed();
     }
     let mute_state = state.mute_state;
-    if visual == state.visual
+    if state.presented_icon == Some(icon_style)
         && summary == state.summary
         && mute_state == state.mute_state
         && camera_state == old_camera_state
@@ -1359,9 +1366,10 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
         TrayVisual::Partial => state.partial_icon,
         TrayVisual::Error => state.gray_icon,
     };
-    let mut old_monochrome = None;
-    if state.settings.desktop.monochrome_icons {
-        if state.monochrome_icon.is_none_or(|(cached, _)| cached != visual) {
+    let mut old_style = None;
+    let custom = monochrome || red_warning;
+    if custom {
+        if state.styled_icon.is_none_or(|(cached, _)| cached != icon_style) {
             let glyph = match visual {
                 TrayVisual::Idle => IconGlyph::Check,
                 TrayVisual::Ready => IconGlyph::Ready,
@@ -1370,24 +1378,29 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
                 TrayVisual::Error => IconGlyph::Error,
             };
             let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
-            if let Ok(icon) = create_status_icon((100, 100, 100), glyph, size) {
-                old_monochrome = state.monochrome_icon.replace((visual, icon));
+            let color = if monochrome { (100, 100, 100) } else { (210, 42, 54) };
+            if let Ok(icon) = create_status_icon(color, glyph, size) {
+                old_style = state.styled_icon.replace((icon_style, icon));
             }
         }
     } else {
-        old_monochrome = state.monochrome_icon.take();
+        old_style = state.styled_icon.take();
     }
-    let icon = state.monochrome_icon.filter(|(cached, _)| *cached == visual)
+    let matching_icon = state.styled_icon.filter(|(cached, _)| *cached == icon_style);
+    let icon = matching_icon
         .map_or(color_icon, |(_, icon)| icon);
     let nid = notify_icon_data(hwnd, icon, &state.summary);
-    if let Some((_, old_icon)) = old_monochrome {
-        let _ = unsafe { DestroyIcon(old_icon) };
-    }
-    if !unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) }.as_bool() {
+    if unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) }.as_bool() {
+        state.presented_icon = (!custom || matching_icon.is_some()).then_some(icon_style);
+    } else {
+        state.presented_icon = None;
         state.visual = TrayVisual::Error;
         state
             .summary
             .insert_str(0, "miccamwatch: failed to update tray icon\n");
+    }
+    if let Some((_, old_icon)) = old_style {
+        let _ = unsafe { DestroyIcon(old_icon) };
     }
 }
 
@@ -1479,12 +1492,12 @@ fn refreshed_status(
                     .collectors
                     .iter()
                     .any(|collector| collector.state == CollectorState::Degraded);
-            let visual = if active != 0 {
-                TrayVisual::Active
-            } else if unavailable || protection_failed {
+            let visual = if unavailable || protection_failed {
                 TrayVisual::Error
             } else if partial {
                 TrayVisual::Partial
+            } else if active != 0 {
+                TrayVisual::Active
             } else if ready != 0 {
                 TrayVisual::Ready
             } else {

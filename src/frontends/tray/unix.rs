@@ -109,6 +109,7 @@ struct View {
     summary: String,
     visual: &'static str,
     monochrome: bool,
+    confirmed_capture: bool,
     items: Vec<MenuEntry>,
     diagnostics: String,
     limited: bool,
@@ -120,6 +121,13 @@ struct View {
     feedback: Option<String>,
     #[cfg(target_os = "linux")]
     details_label: &'static str,
+}
+
+impl View {
+    fn with_confirmed_capture(mut self, confirmed_capture: bool) -> Self {
+        self.confirmed_capture = confirmed_capture;
+        self
+    }
 }
 #[derive(Clone, Serialize)]
 struct DesktopProtection {
@@ -1342,12 +1350,12 @@ fn observation_status(snapshot: &Snapshot, lang: Language) -> (String, &'static 
         .accesses
         .iter()
         .any(|access| access.activity == Activity::Ready);
-    let visual = if active {
-        "active"
-    } else if unavailable {
+    let visual = if unavailable {
         "error"
     } else if partial {
         "partial"
+    } else if active {
+        "active"
     } else if ready {
         "ready"
     } else {
@@ -1575,7 +1583,7 @@ fn make_view(
     };
     let (camera_blocked, camera_error) = camera;
     let text = words(lang);
-    let visual = if camera_error.is_some() && !matches!(visual, "error" | "active") {
+    let visual = if camera_error.is_some() && visual != "error" {
         "partial"
     } else {
         visual
@@ -1732,6 +1740,7 @@ fn make_view(
         limited: feedback_limited,
         visual,
         monochrome: settings.desktop.monochrome_icons,
+        confirmed_capture: visual == "active",
         language: lang.code(),
         version: env!("CARGO_PKG_VERSION"),
         protection: DesktopProtection {
@@ -2221,6 +2230,7 @@ fn qualification_view(lang: Language, snapshot: Option<&Snapshot>, writable: boo
         summary: summary.clone(),
         visual,
         monochrome: settings.desktop.monochrome_icons,
+        confirmed_capture: visual == "active",
         items: vec![
             entry("header", "MicCamWatch — isolated qualification", false),
             entry("status", &summary, true),
@@ -2625,6 +2635,7 @@ pub fn run_tray(
     let mut action_error = false;
     let mut summary = words(lang).degraded.to_owned();
     let mut visual = "error";
+    let mut confirmed_capture = false;
     let mut next_poll = Instant::now();
     #[cfg(feature = "flutter-desktop")]
     let mut update_schedule = crate::release_updates::Schedule::new();
@@ -2776,6 +2787,7 @@ pub fn run_tray(
                             dispatcher.dispatch(access, action)
                         })?;
                         (summary, visual) = observation_status(&snapshot, lang);
+                        confirmed_capture = snapshot.accesses.iter().any(|access| access.activity == Activity::Active);
                         #[cfg(feature = "flutter-desktop")]
                         flutter.observe(Ok(snapshot), observed_at);
                     }
@@ -2792,6 +2804,7 @@ pub fn run_tray(
                         host.observe(None);
                         tracker.observation_gap();
                         visual = "error";
+                        confirmed_capture = false;
                         summary = format!("{}: {error:#}", words(lang).degraded);
                     }
                 }
@@ -2875,7 +2888,7 @@ pub fn run_tray(
                         #[cfg(target_os = "macos")]
                         overview: &overview,
                     },
-                ))?;
+                ).with_confirmed_capture(confirmed_capture))?;
                 #[cfg(all(target_os = "linux", not(feature = "flutter-desktop")))]
                 if show_initial_window {
                     if let Err(error) = host.show_window() {
@@ -3036,7 +3049,7 @@ pub fn run_tray(
                             #[cfg(target_os = "macos")]
                             overview: &overview,
                         },
-                    ))?;
+                    ).with_confirmed_capture(confirmed_capture))?;
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -3213,12 +3226,12 @@ impl ksni::Tray for LinuxTray {
         .into()
     }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let color: [u8; 3] = match (self.view.monochrome, self.view.visual) {
-            (true, _) => [105, 105, 105],
-            (_, "idle") => [35, 180, 90],
-            (_, "ready") => [175, 118, 14],
-            (_, "active") => [210, 42, 54],
-            (_, "partial") => [181, 105, 18],
+        let color: [u8; 3] = match (self.view.monochrome, self.view.confirmed_capture, self.view.visual) {
+            (true, _, _) => [105, 105, 105],
+            (false, true, _) => [210, 42, 54],
+            (_, _, "idle") => [35, 180, 90],
+            (_, _, "ready") => [175, 118, 14],
+            (_, _, "partial") => [181, 105, 18],
             _ => [110, 110, 110],
         };
         let mut pixels = Vec::with_capacity(32 * 32 * 4);
