@@ -41,6 +41,12 @@ on:
       macos-replay-build-run:
         type: string
         default: ''
+      linux-replay-build-run:
+        type: string
+        default: ''
+      installed-replay:
+        type: boolean
+        default: false
       intel-only:
         type: boolean
         default: false
@@ -132,7 +138,7 @@ jobs:
           test "$(rustc --version | cut -d ' ' -f 2)" = 1.98.1
           python3 -B desktop/qualification/replay_products.py --platform macos \
             --root "$RUNNER_TEMP/mcw-flutter-macos"
-      - name: Restore exact Intel products from the explicitly chosen construction run
+      - name: Restore exact macOS products from the explicitly chosen construction run
         if: ${{ inputs.macos-replay-build-run != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,16 +146,14 @@ jobs:
         run: |
           set -euo pipefail
           test "${{ inputs.runtime-replay }}" = true
-          test "${{ inputs.intel-only }}" = true
-          test "$EXPECTED_ARCH" = x86_64
           test "$(rustc --version | cut -d ' ' -f 2)" = 1.98.1
           [[ "$MCW_MACOS_BUILD_RUN" =~ ^[0-9]+$ ]]
           root="$RUNNER_TEMP/mcw-flutter-macos"
           gh run view "$MCW_MACOS_BUILD_RUN" --repo "$GITHUB_REPOSITORY" --json headBranch,headSha,status,jobs > "$root/replay-source.json"
           source="$(jq -er '.headSha | select(test("^[a-f0-9]{40}$"))' "$root/replay-source.json")"
-          jq -e --arg branch "$GITHUB_REF_NAME" '
+          jq -e --arg branch "$GITHUB_REF_NAME" --arg arch "$EXPECTED_ARCH" '
             .headBranch == $branch and .status == "completed" and
-            ([.jobs[] | select(.name | endswith("macOS 15 x86_64 owned qualification"))
+            ([.jobs[] | select(.name | endswith("macOS 15 " + $arch + " owned qualification"))
              | .steps[] | select(.name == "Upload frozen build proof before any graphical process can fail"
                                  and .conclusion == "success")] | length == 1)
           ' "$root/replay-source.json" >/dev/null
@@ -158,7 +162,7 @@ jobs:
           download="$root/build-download"
           mkdir -m 700 "$download"
           gh run download "$MCW_MACOS_BUILD_RUN" --repo "$GITHUB_REPOSITORY" \
-            --name "flutter-macos-x86_64-$source-built-products" --dir "$download"
+            --name "flutter-macos-$EXPECTED_ARCH-$source-built-products" --dir "$download"
           cp "$download/built-products.tar.gz" "$download/built-products.SHA256SUMS" "$root/"
           read -r expected _ < "$root/built-products.SHA256SUMS"
           [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
@@ -177,7 +181,15 @@ jobs:
           for variant in release instrumented quit; do
             codesign --verify --deep --strict "$built/$variant/MicCamWatch.app"
           done
+          if [[ "${{ inputs.installed-replay }}" == true ]]; then
+            distribution_download="$root/distribution-download"
+            gh run download "$MCW_MACOS_BUILD_RUN" --repo "$GITHUB_REPOSITORY" \
+              --name "miccamwatch-hybrid-macos-$EXPECTED_ARCH-$source" --dir "$distribution_download"
+            mv "$distribution_download/distribution" "$root/distribution"
+            (cd "$root/distribution" && shasum -a 256 -c SHA256SUMS)
+          fi
           {
+            printf 'MCW_FROZEN_SOURCE=%s\n' "$source"
             printf 'MCW_FROZEN_RELEASE_APP=%s\n' "$built/release/MicCamWatch.app"
             printf 'MCW_FROZEN_INSTRUMENTED_APP=%s\n' "$built/instrumented/MicCamWatch.app"
             printf 'MCW_FROZEN_QUIT_APP=%s\n' "$built/quit/MicCamWatch.app"
@@ -310,7 +322,7 @@ jobs:
             --flutter "$root/release/MicCamWatch.app" --revision "$GITHUB_SHA" --output "$root/distribution" \
             2>&1 | tee "$root/distribution-build.log"
       - name: Exercise the installed hybrid app, whole-app rollback and removal
-        if: ${{ !inputs.startup-only && !inputs.runtime-replay }}
+        if: ${{ !inputs.startup-only && (!inputs.runtime-replay || inputs.installed-replay) }}
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/mcw-flutter-macos"
@@ -318,9 +330,9 @@ jobs:
           if [[ "$arch" == arm64 ]]; then arch=aarch64; fi
           python3 -B installer/tests/macos-hybrid-installed.py "$root/distribution/miccamwatch-hybrid-macos-$arch.dmg" \
             --direct-engine target/release/mcw \
-            --proof "$root/distribution/installed-lifecycle"
+            --source "${MCW_FROZEN_SOURCE:-$GITHUB_SHA}" --proof "$root/installed-lifecycle"
       - name: Open the installed release app from LaunchServices and its operational menu
-        if: ${{ inputs.startup-only }}
+        if: ${{ !cancelled() && (inputs.startup-only || (inputs.installed-replay && env.MCW_FROZEN_SOURCE != '')) }}
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/mcw-flutter-macos"
@@ -329,7 +341,7 @@ jobs:
           swiftc desktop/qualification/macos_entrypoint.swift -o "$root/entrypoint"
           python3 -B installer/tests/macos-hybrid-installed.py "$root/distribution/miccamwatch-hybrid-macos-$arch.dmg" \
             --system-open-only --window-probe "$root/entrypoint" \
-            --proof "$root/distribution/system-open"
+            --source "${MCW_FROZEN_SOURCE:-$GITHUB_SHA}" --proof "$root/distribution/system-open"
       - name: Preserve exact macOS hybrid distribution artifacts
         if: ${{ always() && !inputs.runtime-replay }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -339,6 +351,7 @@ jobs:
           retention-days: 14
           path: |
             ${{ runner.temp }}/mcw-flutter-macos/distribution/**
+            ${{ runner.temp }}/mcw-flutter-macos/installed-lifecycle/**
             ${{ runner.temp }}/mcw-flutter-macos/distribution-build.log
       - name: Inspect bundle seals architectures ACLs and run owned Aqua smoke when available
         if: ${{ !inputs.startup-only }}
@@ -415,6 +428,8 @@ jobs:
             ${{ runner.temp }}/mcw-flutter-macos/built-products.tar.gz
             ${{ runner.temp }}/mcw-flutter-macos/built-products.SHA256SUMS
             ${{ runner.temp }}/mcw-flutter-macos/replay/artifact.json
+            ${{ runner.temp }}/mcw-flutter-macos/installed-lifecycle/**
+            ${{ runner.temp }}/mcw-flutter-macos/distribution/system-open/**
 
   linux-x64-baseline:
     name: Ubuntu 22.04 x64 Mint-baseline development bundle
@@ -520,12 +535,23 @@ jobs:
         if: ${{ inputs.runtime-replay }}
         env:
           GH_TOKEN: ${{ github.token }}
+          MCW_LINUX_BUILD_RUN: ${{ inputs.linux-replay-build-run }}
         run: |
           set -euo pipefail
           extra=()
           if [ "${{ inputs.linux-renderer-probe }}" = "true" ]; then extra+=(--linux-renderer-probe); fi
+          if [[ -n "$MCW_LINUX_BUILD_RUN" ]]; then
+            [[ "$MCW_LINUX_BUILD_RUN" =~ ^[0-9]+$ ]]
+            extra+=(--linux-build-run "$MCW_LINUX_BUILD_RUN")
+          fi
           python3 -B desktop/qualification/replay_products.py --platform linux \
             --root "$MCW_LINUX_OUTPUT" "${extra[@]}"
+          if [[ -n "$MCW_LINUX_BUILD_RUN" ]]; then
+            source="$(jq -er .product_source "$MCW_LINUX_OUTPUT/replay-products.json")"
+            gh run download "$MCW_LINUX_BUILD_RUN" --repo "$GITHUB_REPOSITORY" \
+              --name "miccamwatch-hybrid-linux-x86_64-$source" --dir "$MCW_LINUX_OUTPUT/distribution"
+            (cd "$MCW_LINUX_OUTPUT/distribution" && sha256sum -c SHA256SUMS)
+          fi
       - name: Exercise owned X11 lifecycle native SNI and safe preferences in private virtual desktop
         if: ${{ !inputs.startup-only }}
         run: |
@@ -564,7 +590,7 @@ jobs:
             "$MCW_LINUX_OUTPUT/distribution/miccamwatch-hybrid-linux-x86_64.tar.gz" \
             "$MCW_LINUX_OUTPUT/distribution/installed-lifecycle.json"
       - name: Open the installed x86_64 release from the real SNI menu
-        if: ${{ inputs.startup-only }}
+        if: ${{ !cancelled() && (inputs.startup-only || (inputs.linux-replay-build-run != '' && env.MCW_FROZEN_LINUX_SOURCE != '')) }}
         run: |
           set -euo pipefail
           if [[ "$(uname -m)" == aarch64 ]]; then
@@ -573,7 +599,7 @@ jobs:
           distribution="$MCW_LINUX_OUTPUT/distribution"
           dbus-run-session -- xvfb-run -a -s '-screen 0 1280x1000x24' \
             bash desktop/qualification/linux_candidate_smoke.sh \
-            "$distribution/miccamwatch-hybrid-linux-x86_64.tar.gz" "$GITHUB_SHA" "$distribution/startup"
+            "$distribution/miccamwatch-hybrid-linux-x86_64.tar.gz" "${MCW_FROZEN_LINUX_SOURCE:-$GITHUB_SHA}" "$distribution/startup"
       - name: Preserve complete Linux distribution and ABI evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

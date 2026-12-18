@@ -15,9 +15,10 @@ import subprocess
 import tempfile
 import time
 
+STABLE_VERSION = "0.22.2"
 STABLE = {
-    "aarch64": "a378bb386452112679fe4a3be896d5a1c216fe9bb7d754c4a390ca33cc39d6b3",
-    "x86_64": "34c9ad2f4c113810f3ef3d695eed554b0bb220385676124427dab8dfcc548969",
+    "aarch64": "7d60717e10a8de35b4a917f6cb9fe51ccedf95b54f7986b09679bd52e09072da",
+    "x86_64": "c43d7ccfa7b65d55ac537473806b67bddb34dddbaa9abec287010fd7f43fe272",
 }
 APP = "MicCamWatch.app"
 
@@ -60,18 +61,12 @@ def version(app):
 def inspect_embedded_helper(app, direct):
     engine = app / "Contents/MacOS/mcw"
     parts = ("Info.plist", "MacOS/MicCamWatchHelper", "_CodeSignature/CodeResources")
-    image = engine.read_bytes()
-    build = direct.parent / "build"
-    candidates = set(build.glob("miccamwatch-*/out/MicCamWatchHelper.app")) | set(
-        build.glob("miccamwatch/*/out/MicCamWatchHelper.app"))
-    matching = [helper for helper in candidates
-                if all((helper / "Contents" / part).read_bytes() in image for part in parts)]
-    require(len(matching) == 1, "could not identify the exact signed Swift helper embedded in the packaged engine")
-    embedded, = matching
     helper = app / "Contents/Helpers/MicCamWatchHelper.app"
-    require(all((helper / "Contents" / part).read_bytes() ==
-                (embedded / "Contents" / part).read_bytes() for part in parts),
-            "installed notification helper differs from the exact embedded signed helper")
+    chunks = [(helper / "Contents" / part).read_bytes() for part in parts]
+    for binary_image in (engine, direct):
+        image = binary_image.read_bytes()
+        require(all(chunk and chunk in image for chunk in chunks),
+                f"installed notification helper differs from the signed helper in {binary_image}")
     binary = helper / "Contents/MacOS/MicCamWatchHelper"
     plist = plistlib.loads((helper / "Contents/Info.plist").read_bytes())
     identity = "com.roman-cuisset.miccamwatch.helper"
@@ -269,6 +264,7 @@ def main():
     parser.add_argument("dmg", type=Path)
     parser.add_argument("--direct-engine", type=Path)
     parser.add_argument("--proof", type=Path, required=True)
+    parser.add_argument("--source")
     parser.add_argument("--system-open-only", action="store_true")
     parser.add_argument("--window-probe", type=Path)
     args = parser.parse_args()
@@ -284,7 +280,10 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="mcw-hybrid-", dir=Path.home())).resolve()
     stable = work / "stable.dmg"
     candidate = args.dmg.resolve(strict=True)
-    source = os.environ["GITHUB_SHA"]
+    source = args.source or os.environ["GITHUB_SHA"]
+    require(re.fullmatch(r"[a-f0-9]{40}", source), "expected complete package source revision")
+    cargo = Path(__file__).resolve().parents[2] / "Cargo.toml"
+    candidate_version = re.search(r'^version = "([0-9]+\.[0-9]+\.[0-9]+)"$', cargo.read_text(), re.M)[1]
     report = {"status": "failed", "source": source, "target": arch}
     try:
         applications = Path("/Applications")
@@ -301,7 +300,7 @@ def main():
             report.update(status="passed", scenario="system-applications-finder-and-menu")
             return
         command("/usr/bin/curl", "--fail", "--location", "--silent", "--show-error", "--output", stable,
-                f"https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.21.0/miccamwatch-macos-{arch}.dmg")
+                f"https://github.com/Roman-Cuisset/miccamwatch/releases/download/v{STABLE_VERSION}/miccamwatch-hybrid-macos-{arch}.dmg")
         require(digest(stable) == STABLE[arch], "public stable disk image checksum mismatch")
         report.update(baseline_sha256=STABLE[arch], candidate_sha256=digest(candidate))
         installed = work / "Applications" / APP
@@ -312,18 +311,19 @@ def main():
             command("/usr/bin/ditto", app, installed)
         with attached(candidate, work / "candidate-mount") as app:
             command("/usr/bin/ditto", app, staged)
-        require(version(installed) == "0.21.0" and version(staged) == "0.22.0", "wrong upgrade fixtures")
+        require(version(installed) == STABLE_VERSION and version(staged) == candidate_version, "wrong upgrade fixtures")
         altered = work / "altered" / APP
         altered.parent.mkdir()
         command("/usr/bin/ditto", staged, altered)
         (altered / "Contents/Resources/LICENSE").write_text("deliberately altered in fixture")
         bad_seal = subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(altered)],
                                   capture_output=True, timeout=30)
-        require(bad_seal.returncode != 0 and version(installed) == "0.21.0",
+        require(bad_seal.returncode != 0 and version(installed) == STABLE_VERSION,
                 "altered app was admitted before the update")
         report["altered_seal_refused"] = True
         metadata = json.loads((staged / "Contents/Resources/miccamwatch-bundle.json").read_bytes())
-        require(metadata["revision"] == source and metadata["ipc"] == 10, "unexpected package revision or IPC")
+        require((metadata["revision"], metadata["version"], metadata["ipc"]) == (source, candidate_version, 10),
+                "unexpected package revision, version or IPC")
         env = isolated_profile(work)
         profile = work / "home"
         config = profile / "config/MicCamWatch/settings.toml"
@@ -334,7 +334,7 @@ def main():
         history.write_text('{"fixture":"persistent history"}\n')
         data = {file: digest(file) for file in (config, history)}
         exchange(installed, staged)
-        require(version(installed) == "0.22.0" and version(staged) == "0.21.0", "whole-app update failed")
+        require(version(installed) == candidate_version and version(staged) == STABLE_VERSION, "whole-app update failed")
         report["notification_capture_helper"] = inspect_embedded_helper(installed, args.direct_engine)
         report["direct_collectors"] = inspect_collectors(args.direct_engine.resolve(strict=True), env)
         report["installed_collectors"] = inspect_collectors(installed / "Contents/MacOS/mcw", env)
@@ -344,9 +344,9 @@ def main():
         report["native_notification_delivery"] = "not exercised"
         first = run_app(installed, env, proof / "installed-first.log")
         exchange(installed, staged)
-        require(version(installed) == "0.21.0", "whole-app rollback lost the stable app")
+        require(version(installed) == STABLE_VERSION, "whole-app rollback lost the stable app")
         exchange(installed, staged)
-        require(version(installed) == "0.22.0", "whole-app opt-in reinstall failed")
+        require(version(installed) == candidate_version, "whole-app opt-in reinstall failed")
         second = run_app(installed, env, proof / "installed-reopen.log")
         require(first["owner"] != second["owner"] and first["flutter"] != second["flutter"],
                 "new launch did not establish a new owned engine and Flutter child")

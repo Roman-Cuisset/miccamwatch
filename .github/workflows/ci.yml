@@ -37,9 +37,17 @@ on:
         type: boolean
         default: false
       flutter-macos-replay-build-run:
-        description: With flutter-runtime-replay and flutter-intel-only, replay the exact built Intel products of this branch's named run
+        description: With flutter-runtime-replay, replay the exact macOS products of this branch's named run
         type: string
         default: ''
+      flutter-linux-replay-build-run:
+        description: With flutter-runtime-replay, replay the exact Linux x64 products of this branch's named run
+        type: string
+        default: ''
+      flutter-installed-replay:
+        description: Also open the exact installed macOS distribution retained by the named build
+        type: boolean
+        default: false
       windows-msi-test-run:
         description: Requalify exact already-built MSI bytes from this branch's named Windows CI run
         type: string
@@ -131,6 +139,8 @@ jobs:
       startup-only: ${{ inputs.native-platform == 'release-candidate-focused' }}
       runtime-replay: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-runtime-replay)) || false }}
       macos-replay-build-run: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-macos-replay-build-run)) || '' }}
+      linux-replay-build-run: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-linux-replay-build-run)) || '' }}
+      installed-replay: ${{ (inputs.native-platform == 'flutter' && inputs.flutter-installed-replay) || false }}
       intel-only: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-intel-only)) || false }}
       arm-only: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-arm-only)) || false }}
       intel-bootstrap-controls: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-intel-bootstrap-controls)) || false }}

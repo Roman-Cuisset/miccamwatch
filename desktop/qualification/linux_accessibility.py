@@ -177,6 +177,10 @@ class GError(C.Structure):
 
 
 class OwnedAccessibility:
+    CHECKED = 4
+    ENABLED = 8
+    SENSITIVE = 24
+
     def __init__(self, pid, start_ticks, owner_pid, owner_start_ticks, executable):
         self.pid = pid
         self.birth = Path(f'/proc/{pid}/stat').read_text().rsplit(')',1)[1].split()[19]
@@ -206,6 +210,8 @@ class OwnedAccessibility:
             'atspi_accessible_get_child_count': (C.c_int,[C.c_void_p,C.c_void_p]),
             'atspi_accessible_get_child_at_index': (C.c_void_p,[C.c_void_p,C.c_int,C.c_void_p]),
             'atspi_accessible_get_name': (C.c_void_p,[C.c_void_p,C.c_void_p]),
+            'atspi_accessible_get_state_set': (C.c_void_p,[C.c_void_p]),
+            'atspi_state_set_contains': (C.c_int,[C.c_void_p,C.c_int]),
             'atspi_accessible_get_action_iface': (C.c_void_p,[C.c_void_p]),
             'atspi_action_get_n_actions': (C.c_int,[C.c_void_p,C.c_void_p]),
             'atspi_action_do_action': (C.c_int,[C.c_void_p,C.c_int,C.c_void_p]),
@@ -272,13 +278,24 @@ class OwnedAccessibility:
             self.obj.g_object_unref(desktop)
         return result
 
-    def walk(self, node, output, action=None, depth=0):
+    def actionable(self, node, checked):
+        states = self.lib.atspi_accessible_get_state_set(node)
+        if not states:
+            return False
+        try:
+            contains = self.lib.atspi_state_set_contains
+            return (contains(states, self.ENABLED) and contains(states, self.SENSITIVE)
+                    and (checked is None or bool(contains(states, self.CHECKED)) == checked))
+        finally:
+            self.obj.g_object_unref(states)
+
+    def walk(self, node, output, action=None, depth=0, checked=None):
         if depth>32 or len(output)>4096:
             raise RuntimeError('Owned accessibility tree exceeds bounds')
         name=self.name(node)
         output.append(name)
         # Actions occur only inside an application whose root PID was matched.
-        if action and name==action:
+        if action and name==action and (checked is None or self.actionable(node, checked)):
             self.same()
             iface=self.lib.atspi_accessible_get_action_iface(node)
             if iface:
@@ -294,13 +311,13 @@ class OwnedAccessibility:
             child=self.call('atspi_accessible_get_child_at_index', node, index)
             if child:
                 try:
-                    if self.walk(child,output,action,depth+1):
+                    if self.walk(child,output,action,depth+1,checked):
                         return True
                 finally:
                     self.obj.g_object_unref(child)
         return False
 
-    def inspect(self, action=None):
+    def inspect(self, action=None, checked=None):
         # Dispatch bounded pending registry/cache events; never a blocking loop.
         for _ in range(256):
             if not self.glib.g_main_context_iteration(None, False):
@@ -310,7 +327,7 @@ class OwnedAccessibility:
         self.last_root_count = len(roots)
         try:
             for root in roots:
-                if self.walk(root,names,action):
+                if self.walk(root,names,action,checked=checked):
                     performed=True; break
         finally:
             for root in roots:
@@ -318,9 +335,9 @@ class OwnedAccessibility:
         self.last_names = names
         return performed if action else names
 
-    def click(self, label):
+    def click(self, label, *, checked=None):
         try:
-            wait(lambda:self.inspect(label), f'Owned accessible action unavailable: {label}')
+            wait(lambda:self.inspect(label, checked), f'Owned accessible action unavailable: {label} (checked={checked})')
         except BaseException as error:
             raise RuntimeError(f'{error}; owned_pid={self.pid}, start_ticks={self.birth}, '
                                f'owned_roots={self.last_root_count}, names={self.last_names!r}. '
@@ -359,13 +376,14 @@ def exercise(pid, root, output, start_ticks, owner_pid, owner_start_ticks, execu
         match=re.search(r'^sound_enabled\s*=\s*(true|false)',content(),re.M)
         return match.group(1) if match else None
     before=sound()
-    ui.click('Capture sounds')
+    ui.click('Capture sounds', checked=before == 'true')
     wait(lambda:sound() is not None and sound()!=before,'No native saved sound change')
     wait(lambda:any('Saved by native.' in n for n in ui.inspect()),'No native UI success')
     changed=sound()
     record({'case':'sound_write','before':before,'after':changed,'settings':content(),'ui':ui.inspect()})
-    ui.click('Capture sounds')
-    wait(lambda:sound()!=changed,'No native restore readback')
+    ui.click('Capture sounds', checked=changed == 'true')
+    restored = before if before is not None else 'false'
+    wait(lambda:sound() == restored,'No native restore readback')
     wait(lambda:any('Saved by native.' in n for n in ui.inspect()),'No restore success')
     record({'case':'sound_restore','settings':content()})
     ui.click('Pause 30 min')
@@ -389,7 +407,7 @@ def exercise(pid, root, output, start_ticks, owner_pid, owner_start_ticks, execu
         moved=False
         try:
             try:
-                ui.click('Capture sounds')
+                ui.click('Capture sounds', checked=restored == 'true')
                 wait(lambda:any('Accepted by native' in n for n in ui.inspect()),'No native admission before failure fixture')
                 path.rename(backup); moved=True; path.mkdir(mode=0o700)
             finally:

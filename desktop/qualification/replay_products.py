@@ -9,6 +9,7 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import posixpath
+import re
 import shutil
 import subprocess
 import tarfile
@@ -55,6 +56,28 @@ def api(route):
     return json.loads(result.stdout)
 
 
+def named_linux_build(run):
+    build = api(f'actions/runs/{run}')
+    require(build['status'] == 'completed' and build['head_branch'] == os.environ['GITHUB_REF_NAME'],
+            'Named build must be completed on this development branch')
+    source = build['head_sha']
+    require(re.fullmatch('[a-f0-9]{40}', source) is not None, 'Malformed native build SHA')
+    jobs = api(f'actions/runs/{run}/jobs?per_page=100')['jobs']
+    require(any(job['name'].endswith('Ubuntu 22.04 x64 Mint-baseline development bundle')
+                and any(step['name'] == 'Build package and audit actual Ubuntu 22.04 symbol floors'
+                        and step['conclusion'] == 'success' for step in job['steps']) for job in jobs),
+            'Named Linux product has no successful build and ABI audit')
+    name = 'flutter-linux-x64-ubuntu2204-baseline-' + source
+    matches = [artifact for artifact in api(f'actions/runs/{run}/artifacts?per_page=100')['artifacts']
+               if artifact['name'] == name and not artifact['expired']]
+    require(len(matches) == 1, 'Named Linux bundle must have one available evidence archive')
+    artifact, = matches
+    digest = artifact.get('digest', '')
+    require(re.fullmatch('sha256:[a-f0-9]{64}', digest) is not None, 'Missing artifact SHA-256')
+    return dict(run=run, source=source, artifact=artifact['id'],
+                zip_sha256=digest.removeprefix('sha256:'), native_sha256=None)
+
+
 def validate_prefix(prefix, target, mode, source):
     manifest = json.loads((prefix/'qualification-manifest.json').read_text())
     require(manifest['feature'] == 'flutter-desktop', 'Wrong frozen feature')
@@ -90,6 +113,7 @@ def main():
     parser.add_argument('--platform', choices=['macos', 'linux'], required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--linux-renderer-probe', action='store_true')
+    parser.add_argument('--linux-build-run', type=int)
     args = parser.parse_args()
     require(os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted' and os.geteuid() != 0,
             'Disposable non-root GitHub-hosted replay only')
@@ -107,7 +131,12 @@ def main():
         require(args.platform == 'linux' and architecture == 'x86_64',
                 'Renderer comparison requires the pinned Linux x64 product')
     require((args.platform, architecture) in PINS, 'No audited B5 replay artifact for this platform/architecture')
-    pin = LINUX_RENDERER_PIN if args.linux_renderer_probe else PINS[(args.platform, architecture)]
+    if args.linux_build_run is not None:
+        require(args.linux_build_run > 0 and args.platform == 'linux' and not args.linux_renderer_probe,
+                'Named construction replay is for Linux x64 only')
+        pin = named_linux_build(args.linux_build_run)
+    else:
+        pin = LINUX_RENDERER_PIN if args.linux_renderer_probe else PINS[(args.platform, architecture)]
     product_source, run, artifact_id = pin['source'], pin['run'], pin['artifact']
     zip_digest, native_digest = pin['zip_sha256'], pin['native_sha256']
     expected_name = ('flutter-macos-'+architecture if args.platform == 'macos'
@@ -127,6 +156,9 @@ def main():
         # This Apple-only plist cannot affect the frozen Linux native/Dart payload.
         # Do not exempt it for a Mac replay: the renderer is product configuration.
         allowed_exact.add('desktop/flutter/macos/Runner/Info.plist')
+    if args.linux_build_run is not None:
+        # Packaging/fixtures can change while replaying the original, hashed Linux package.
+        allowed_exact.update({'installer/hybrid_payload.py', 'installer/tests/macos-hybrid-installed.py'})
     changed = [row['filename'] for row in comparison['files']]
     # The renderer probe repeats a measurement from the exact archived source.
     # Its results describe that product alone, even when the harness is newer.
@@ -146,13 +178,22 @@ def main():
         require(len(matches) == 1, 'Missing/duplicate native archive')
         with package.open(matches[0]) as source, native.open('xb') as output:
             shutil.copyfileobj(source, output, 1024*1024)
+        if args.linux_build_run is not None:
+            checksums = [item for item in package.infolist()
+                         if PurePosixPath(item.filename).name == 'archive.SHA256SUMS']
+            require(len(checksums) == 1 and checksums[0].file_size <= 4096, 'Missing native TAR receipt')
+            expected = re.fullmatch(r'([a-f0-9]{64})  [^\r\n]*/' + re.escape(basename) + r'\n?',
+                                    package.read(checksums[0]).decode('utf-8'))
+            require(expected is not None, 'Malformed native TAR receipt')
+            native_digest = expected[1]
         if args.platform == 'linux':
             helpers = [item for item in package.infolist() if PurePosixPath(item.filename).name == 'linux_xwindow']
             require(len(helpers) == 1, 'Missing/duplicate owned-window helper')
             helper = root/'linux_xwindow'
             with package.open(helpers[0]) as source, helper.open('xb') as output:
                 shutil.copyfileobj(source, output)
-            require(sha(helper) == '55ce40fa80ade032c9b6557fe9bf47597d93c73c957f76e305183ffdf8a590ac',
+            require(args.linux_build_run is not None or
+                    sha(helper) == '55ce40fa80ade032c9b6557fe9bf47597d93c73c957f76e305183ffdf8a590ac',
                     'Owned-window helper SHA256 mismatch')
             helper.chmod(0o700)  # only this verified new fixture; ZIP loses executable modes
     require(sha(native) == native_digest, 'Native TAR SHA256 mismatch')
@@ -186,6 +227,8 @@ def main():
                        'MCW_FROZEN_INSTRUMENTED_APP': str(evidence/'instrumented-prefix/desktop/MicCamWatch.app')}
     else:
         validate_prefix(root/'bundle', 'linux', 'settings_development', product_source)
+        if args.linux_build_run is not None:
+            environment = {'MCW_FROZEN_LINUX_SOURCE': product_source}
     with open(os.environ['GITHUB_ENV'], 'a') as output:
         for key, value in environment.items():
             require('\n' not in value and '\r' not in value, 'Invalid environment path')
