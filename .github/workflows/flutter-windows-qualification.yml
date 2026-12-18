@@ -6,6 +6,9 @@ on:
       startup-only:
         type: boolean
         default: false
+      current-stable-startup:
+        type: boolean
+        default: false
       msi-test-run:
         type: string
         default: ''
@@ -253,11 +256,18 @@ jobs:
         if: ${{ inputs.standard-user-in-lab }}
         run: |
           'Run this exact candidate SHA-256 under a genuine standard account in the isolated Windows x64 lab before approval. The hosted runner has previously refused this transaction under DisableMsi=1.' >> $env:GITHUB_STEP_SUMMARY
-      - name: Upgrade from public v0.22.1 and open Flutter via the original installed shortcut
+      - name: Upgrade from the pinned public MSI and open Flutter via the original installed shortcut
         if: ${{ inputs.startup-only }}
         run: |
           $output = Join-Path $env:MCW_B5_PROOF 'hybrid-distribution'
-          & installer/tests/windows-hybrid-shortcut.ps1 -PackageDirectory $output -Proof (Join-Path $output 'startup')
+          $versions = @{}
+          if ('${{ inputs.current-stable-startup }}' -eq 'true') {
+            $cargo = cargo metadata --locked --no-deps --format-version 1
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot read candidate version from Cargo.' }
+            $current = ($cargo | ConvertFrom-Json).packages[0].version
+            $versions = @{ BaselineVersion = '0.22.2'; CandidateVersion = $current }
+          }
+          & installer/tests/windows-hybrid-shortcut.ps1 -PackageDirectory $output -Proof (Join-Path $output 'startup') @versions
       - name: Preserve exact hybrid Windows distribution and installation receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

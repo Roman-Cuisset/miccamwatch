@@ -20,6 +20,7 @@ on:
           - windows
           - flutter
           - flutter-windows
+          - flutter-windows-startup
           - release-candidate
           - release-candidate-focused
           - release-candidate-arm-runtime
@@ -151,13 +152,14 @@ jobs:
       linux-renderer-probe: ${{ (inputs.native-platform == 'flutter' && (inputs.flutter-linux-renderer-probe)) || false }}
 
   flutter-windows-qualification:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native-platform == 'flutter-windows' || inputs.native-platform == 'release-candidate' || inputs.native-platform == 'release-candidate-focused') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native-platform == 'flutter-windows' || inputs.native-platform == 'flutter-windows-startup' || inputs.native-platform == 'release-candidate' || inputs.native-platform == 'release-candidate-focused') }}
     uses: ./.github/workflows/flutter-windows-qualification.yml
     permissions:
       contents: read
       actions: read
     with:
-      startup-only: ${{ inputs.native-platform == 'release-candidate-focused' }}
+      startup-only: ${{ inputs.native-platform == 'release-candidate-focused' || inputs.native-platform == 'flutter-windows-startup' }}
+      current-stable-startup: ${{ inputs.native-platform == 'flutter-windows-startup' }}
       msi-test-run: ${{ (inputs.native-platform == 'flutter-windows' && (inputs.windows-msi-test-run)) || '' }}
       msi-test-source: ${{ (inputs.native-platform == 'flutter-windows' && (inputs.windows-msi-test-source)) || '' }}
       msi-resource-replay: ${{ (inputs.native-platform == 'flutter-windows' && (inputs.windows-msi-resource-replay)) || false }}
@@ -370,7 +372,7 @@ jobs:
           path: ${{ runner.temp }}/native-windows-profiles
 
   windows:
-    if: ${{ !inputs.native-only && !inputs.windows-native-profiles-only && inputs.native-platform != 'flutter' && inputs.native-platform != 'flutter-windows' && inputs.native-platform != 'release-candidate' && inputs.native-platform != 'release-candidate-focused' && inputs.native-platform != 'release-candidate-arm-runtime' && inputs.native-platform != 'release-candidate-windows-startup' }}
+    if: ${{ !inputs.native-only && !inputs.windows-native-profiles-only && inputs.native-platform != 'flutter' && inputs.native-platform != 'flutter-windows' && inputs.native-platform != 'flutter-windows-startup' && inputs.native-platform != 'release-candidate' && inputs.native-platform != 'release-candidate-focused' && inputs.native-platform != 'release-candidate-arm-runtime' && inputs.native-platform != 'release-candidate-windows-startup' }}
     runs-on: windows-latest
     permissions:
       contents: read
@@ -526,7 +528,7 @@ jobs:
           path: ${{ runner.temp }}/windows-application-proof
 
   portable:
-    if: ${{ inputs.native-platform != 'windows' && inputs.native-platform != 'flutter' && inputs.native-platform != 'flutter-windows' && inputs.native-platform != 'release-candidate' && inputs.native-platform != 'release-candidate-focused' && inputs.native-platform != 'release-candidate-arm-runtime' && inputs.native-platform != 'release-candidate-windows-startup' }}
+    if: ${{ inputs.native-platform != 'windows' && inputs.native-platform != 'flutter' && inputs.native-platform != 'flutter-windows' && inputs.native-platform != 'flutter-windows-startup' && inputs.native-platform != 'release-candidate' && inputs.native-platform != 'release-candidate-focused' && inputs.native-platform != 'release-candidate-arm-runtime' && inputs.native-platform != 'release-candidate-windows-startup' }}
     strategy:
       fail-fast: false
       matrix:

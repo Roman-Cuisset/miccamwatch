@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$PackageDirectory,
-    [Parameter(Mandatory)][string]$Proof
+    [Parameter(Mandatory)][string]$Proof,
+    [ValidateSet('0.22.1', '0.22.2')][string]$BaselineVersion = '0.22.1',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$CandidateVersion = '0.22.2'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -8,6 +10,11 @@ Set-StrictMode -Version Latest
 $null = Assert-McwDisposableFixtureHost
 if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or -not [Environment]::UserInteractive) {
     throw 'An interactive GitHub-hosted Windows desktop is required.'
+}
+if ([version]$CandidateVersion -le [version]$BaselineVersion) { throw 'Expected a newer MSI candidate.' }
+$baselineHashes = @{
+    '0.22.1' = 'ef9ca1371ef803e36ab08acde7659d811d7cb531c5e0c025db783ea4b1e2f2e0'
+    '0.22.2' = 'aa7242c4f9c0297001635e33e3e39ff726fbbd22d159093970fd9a0fc9599f50'
 }
 
 $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
@@ -51,18 +58,24 @@ function Find-OwnedProcess([string]$Name, [string]$Path) {
     @(Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object Path -EQ $Path)
 }
 
-$receipt = [ordered]@{status='failed'; msi_sha256=(Get-FileHash -LiteralPath $msi).Hash.ToLowerInvariant(); windows=@()}
+$receipt = [ordered]@{
+    status='failed'; baseline_version=$BaselineVersion; candidate_version=$CandidateVersion;
+    source=$env:GITHUB_SHA; baseline_sha256=$baselineHashes[$BaselineVersion];
+    msi_sha256=(Get-FileHash -LiteralPath $msi).Hash.ToLowerInvariant(); windows=@()
+}
 try {
-    $baseline = Join-Path $proofRoot 'baseline-0.22.1.msi'
-    Invoke-WebRequest 'https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.1/miccamwatch-hybrid-windows-x86_64.msi' -OutFile $baseline
-    if ((Get-FileHash -LiteralPath $baseline).Hash -ine 'ef9ca1371ef803e36ab08acde7659d811d7cb531c5e0c025db783ea4b1e2f2e0') {
-        throw 'Wrong public v0.22.1 baseline digest.'
+    $baseline = Join-Path $proofRoot "baseline-$BaselineVersion.msi"
+    Invoke-WebRequest "https://github.com/Roman-Cuisset/miccamwatch/releases/download/v$BaselineVersion/miccamwatch-hybrid-windows-x86_64.msi" -OutFile $baseline
+    if ((Get-FileHash -LiteralPath $baseline).Hash -ine $baselineHashes[$BaselineVersion]) {
+        throw "Wrong public v$BaselineVersion baseline digest."
     }
-    Install-McwFixture $baseline 'install-0.22.1'
+    Install-McwFixture $baseline "install-$BaselineVersion"
+    $baselineManifest = Get-Content -LiteralPath (Join-Path $install 'miccamwatch-bundle.json') -Raw | ConvertFrom-Json -AsHashtable
+    if ($baselineManifest.version -cne $BaselineVersion) { throw 'Wrong installed baseline version.' }
     Install-McwFixture $msi 'upgrade-candidate'
     $installed = Get-Content -LiteralPath (Join-Path $install 'miccamwatch-bundle.json') -Raw | ConvertFrom-Json -AsHashtable
     $expected = Get-Content -LiteralPath (Join-Path $package 'bundle/miccamwatch-bundle.json') -Raw | ConvertFrom-Json -AsHashtable
-    if ($installed.version -ne '0.22.2' -or $installed.revision -cne $env:GITHUB_SHA -or $installed.ipc -ne 10 -or
+    if ($installed.version -cne $CandidateVersion -or $installed.revision -cne $env:GITHUB_SHA -or $installed.ipc -ne 10 -or
         (Get-FileHash -LiteralPath (Join-Path $install 'miccamwatch-bundle.json')).Hash -ne
         (Get-FileHash -LiteralPath (Join-Path $package 'bundle/miccamwatch-bundle.json')).Hash) {
         throw 'Wrong installed manifest identity.'
