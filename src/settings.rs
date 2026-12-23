@@ -394,13 +394,21 @@ mod tests {
         let initial = load_at(&path).unwrap();
         assert_eq!(initial.desktop.appearance, DesktopAppearance::default());
         let desktop_path = desktop_path(&path);
-        for theme in [DesktopTheme::Dark, DesktopTheme::Light, DesktopTheme::System] {
+        for theme in [
+            DesktopTheme::Dark,
+            DesktopTheme::Light,
+            DesktopTheme::System,
+        ] {
             update_saved(&path, &desktop_path, |settings: &mut DesktopSettings| {
                 settings.appearance = DesktopAppearance {
-                    theme, advanced: true, last_page: DesktopPage::History, onboarding_seen: true,
+                    theme,
+                    advanced: true,
+                    last_page: DesktopPage::History,
+                    onboarding_seen: true,
                 };
                 Ok(())
-            }).unwrap();
+            })
+            .unwrap();
             let reloaded = load_at(&path).unwrap();
             let desktop: DesktopSettings = read_toml(&desktop_path).unwrap();
             assert_eq!(desktop.appearance.theme, theme);
@@ -409,7 +417,10 @@ mod tests {
             assert!(reloaded.sound_enabled);
             assert_eq!(reloaded.profile, PrivacyProfile::Meeting);
         }
-        assert_eq!(fs::read_to_string(&path).unwrap(), "sound_enabled = true\nprofile = 'meeting'\n");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "sound_enabled = true\nprofile = 'meeting'\n"
+        );
     }
 
     fn isolated_path(label: &str) -> PathBuf {

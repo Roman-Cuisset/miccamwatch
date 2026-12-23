@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$PackageDirectory,
     [Parameter(Mandatory)][string]$Proof,
     [ValidateSet('0.22.1', '0.22.2')][string]$BaselineVersion = '0.22.1',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$CandidateVersion = '0.22.2'
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$CandidateVersion = '0.22.2',
+    [switch]$UpgradeRunningTray
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -58,6 +59,23 @@ function Find-OwnedProcess([string]$Name, [string]$Path) {
     @(Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object Path -EQ $Path)
 }
 
+function Invoke-InstalledShortcut {
+    # ShellExecute uses the original per-user .lnk without stdio redirection.
+    $info = [Diagnostics.ProcessStartInfo]::new($shortcut)
+    $info.UseShellExecute = $true
+    $null = [Diagnostics.Process]::Start($info)
+}
+
+function Wait-InstalledTray {
+    $end = [DateTime]::UtcNow.AddSeconds(20)
+    do {
+        $owners = @(Find-OwnedProcess 'mcw-tray' $tray)
+        if ($owners.Count -eq 1) { return $owners[0] }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $end)
+    throw 'Expected exactly one installed resident tray.'
+}
+
 $receipt = [ordered]@{
     status='failed'; baseline_version=$BaselineVersion; candidate_version=$CandidateVersion;
     source=$env:GITHUB_SHA; baseline_sha256=$baselineHashes[$BaselineVersion];
@@ -72,7 +90,37 @@ try {
     Install-McwFixture $baseline "install-$BaselineVersion"
     $baselineManifest = Get-Content -LiteralPath (Join-Path $install 'miccamwatch-bundle.json') -Raw | ConvertFrom-Json -AsHashtable
     if ($baselineManifest.version -cne $BaselineVersion) { throw 'Wrong installed baseline version.' }
+    if ($UpgradeRunningTray) {
+        Invoke-InstalledShortcut
+        $originalOwner = Wait-InstalledTray
+        $receipt.original_tray_pid = $originalOwner.Id
+        $originalSession = $originalOwner.SessionId
+        # Waiting for the baseline window ensures this is a real interactive
+        # owner. Keep its window open to exercise the installed shutdown path.
+        $end = [DateTime]::UtcNow.AddSeconds(35)
+        do {
+            $baselineWindows = @(Find-OwnedProcess 'miccamwatch_desktop' $frontend |
+                Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.Responding })
+            if ($baselineWindows.Count -eq 1) { break }
+            Start-Sleep -Milliseconds 250
+        } while ([DateTime]::UtcNow -lt $end)
+        if ($baselineWindows.Count -ne 1) { throw 'The installed baseline window never became ready.' }
+    }
     Install-McwFixture $msi 'upgrade-candidate'
+    if ($UpgradeRunningTray) {
+        if (!$originalOwner.WaitForExit(5000) -or !$baselineWindows[0].WaitForExit(5000)) {
+            throw 'The baseline tray or desktop survived the MSI upgrade.'
+        }
+        # Establish automatic restart before anything opens the shortcut.
+        $newOwner = Wait-InstalledTray
+        if ($newOwner.Id -eq $originalOwner.Id -or $newOwner.SessionId -ne $originalSession) {
+            throw 'The MSI did not replace the tray in its original session.'
+        }
+        $receipt.automatic_restart_tray_pid = $newOwner.Id
+        $receipt.tray_session = $newOwner.SessionId
+    } elseif (@(Find-OwnedProcess 'mcw-tray' $tray).Count -ne 0) {
+        throw 'Upgrade started a deliberately stopped tray.'
+    }
     $installed = Get-Content -LiteralPath (Join-Path $install 'miccamwatch-bundle.json') -Raw | ConvertFrom-Json -AsHashtable
     $expected = Get-Content -LiteralPath (Join-Path $package 'bundle/miccamwatch-bundle.json') -Raw | ConvertFrom-Json -AsHashtable
     if ($installed.version -cne $CandidateVersion -or $installed.revision -cne $env:GITHUB_SHA -or $installed.ipc -ne 10 -or
@@ -90,10 +138,7 @@ try {
     $link = $shell.CreateShortcut($shortcut)
     if ($link.TargetPath -ine $tray -or $link.Arguments -cne '--open') { throw 'Wrong installed shortcut.' }
     for ($cycle = 1; $cycle -le 2; $cycle++) {
-        # ShellExecute uses the original per-user .lnk without stdio redirection.
-        $info = [Diagnostics.ProcessStartInfo]::new($shortcut)
-        $info.UseShellExecute = $true
-        $null = [Diagnostics.Process]::Start($info)
+        Invoke-InstalledShortcut
         $end = [DateTime]::UtcNow.AddSeconds(40)
         do {
             $owners = @(Find-OwnedProcess 'mcw-tray' $tray)
@@ -107,6 +152,9 @@ try {
         $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($windows[0].Id)"
         if ($parent.ParentProcessId -ne $owners[0].Id) { throw 'Unexpected owner of the Flutter window.' }
         if ($cycle -eq 2 -and $owners[0].Id -ne $receipt.windows[0].tray_pid) { throw 'Resident tray was replaced.' }
+        if ($UpgradeRunningTray -and $owners[0].Id -ne $receipt.automatic_restart_tray_pid) {
+            throw 'Opening the shortcut replaced the MSI-restarted tray.'
+        }
         $receipt.windows += @{cycle=$cycle; tray_pid=$owners[0].Id; flutter_pid=$windows[0].Id; visible=$true}
         if (!$windows[0].CloseMainWindow() -or !$windows[0].WaitForExit(10000)) { throw 'Flutter did not close normally.' }
     }

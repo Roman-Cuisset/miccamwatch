@@ -27,6 +27,7 @@ class ObservationView extends StatelessWidget {
       final kind = access['resource'] as String;
       final activity = access['activity'] as String;
       final risk = access['risk'] as String;
+      if (!advanced && activity != 'active') continue;
       if (advanced && ((resource != 'all' && kind != resource) ||
           (!includeReady && activity == 'ready') || riskNames.indexOf(risk) < minimumRisk)) continue;
       rows.add(Semantics(identifier: 'observations.row.$kind.$activity.$risk.$i',
@@ -37,7 +38,7 @@ class ObservationView extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(access['application'] as String, style: theme.textTheme.titleSmall),
-              Text('${l[kind]} · ${l[activity]}${advanced ? ' · PID ${access['pid'] ?? '—'}' : ''}', style: theme.textTheme.bodySmall),
+              Text('${l[kind]} · ${l[activity == 'ready' ? 'readyUnconfirmed' : activity]}${advanced ? ' · PID ${access['pid'] ?? '—'}' : ''}', style: theme.textTheme.bodySmall),
               if (advanced) ...[
               Text('${l['confidence']}: ${l[access['confidence'] as String? ?? 'unknown']}', style: theme.textTheme.bodySmall),
               Text('${l['riskAssessment']}: ${l['risk_$risk']}', style: theme.textTheme.bodySmall),

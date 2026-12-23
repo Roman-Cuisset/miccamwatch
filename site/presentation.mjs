@@ -9,7 +9,7 @@ const iconPaths = {
   camera: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
   shield: '<path d="M12 22c5-2.5 8-5.8 8-10V5l-8-3-8 3v7c0 4.2 3 7.5 8 10Z"/><path d="m8 12 3 3 5-6"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0"/>',
-  history: '<path d="M3 11a9 9 0 1 1 2.5 7m-2.5-2v-5h5m4-4v5l3 2"/>',
+  history: '<path d="M4 12a8 8 0 1 1 2.34 5.66M1 9l3 3 3-3m5-2v5l3 2"/>',
   window: '<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 8h18m-14-2h1m2 0h1m1 13v3m-4 0h8"/>',
   terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
@@ -28,7 +28,7 @@ const screenshotSizes = {
   light: [1302, 750], dark: [1302, 750], controls: [1302, 914],
   history: [1302, 690], settings: [1302, 914], tray: [367, 282],
 };
-const route = (lang, page = '') => page ? `/${lang}/${page}` : lang === 'en' ? '/' : `/${lang}/`;
+const route = (lang, page = '') => `/${lang}/${page}`;
 const releaseLink = (version) => `${repo}/releases/tag/v${version}`;
 const assetLink = (version, name) => `${repo}/releases/download/v${version}/${name}`;
 const button = (href, label, kind = 'primary', graphic = '') =>

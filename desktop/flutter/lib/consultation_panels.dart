@@ -8,9 +8,10 @@ import 'labels.dart';
 import 'tools_panels.dart';
 
 class HistoryPanel extends StatefulWidget {
-  const HistoryPanel({super.key, required this.client, required this.locale});
+  const HistoryPanel({super.key, required this.client, required this.locale, this.advanced = true});
   final ConsultationClient client;
   final String locale;
+  final bool advanced;
 
   @override
   State<HistoryPanel> createState() => _HistoryPanelState();
@@ -30,23 +31,23 @@ class _HistoryPanelState extends State<HistoryPanel> {
       final l = Labels(locale);
       final theme = Theme.of(context);
       final query = search.trim().toLowerCase();
+      final advanced = widget.advanced;
       final entries = client.entries.where((entry) =>
         (resource == 'all' || entry.resource == resource) &&
         (!confirmedOnly || entry.activity == 'active') &&
         (query.isEmpty || (entry.application ?? '').toLowerCase().contains(query) ||
-          (entry.pid?.toString() ?? '').contains(query))).toList(growable: false);
+          (advanced && (entry.pid?.toString() ?? '').contains(query)))).toList(growable: false);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Card(
             children: [
-              Text(l['historyScope'], style: theme.textTheme.bodyMedium),
+              Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: theme.textTheme.bodyMedium),
               const SizedBox(height: 8),
-              Text(l['historyOrdering'], style: theme.textTheme.bodySmall),
+              if (advanced) Text(l['historyOrdering'], style: theme.textTheme.bodySmall),
               const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(identifier: 'history.refresh', enabled: client.canRequest,
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                Semantics(identifier: 'history.refresh', enabled: client.canRequest,
                   child: OutlinedButton.icon(
                   key: const ValueKey('history.refresh'),
                   onPressed: client.canRequest
@@ -55,14 +56,12 @@ class _HistoryPanelState extends State<HistoryPanel> {
                   icon: const Icon(Icons.refresh, size: 18),
                   label: Text(l['queryRefresh']),
                 )),
-              ),
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: Semantics(
-                identifier: 'history.clear', enabled: client.canRequest, child: OutlinedButton.icon(
+                Semantics(identifier: 'history.clear', enabled: client.canRequest, child: TextButton.icon(
                   key: const ValueKey('history.clear'),
                   onPressed: client.canRequest ? () => clearRecordedHistory(context, client, l) : null,
                   icon: const Icon(Icons.delete_outline, size: 18),
-                  label: Text(l['clearHistory'])))),
+                  label: Text(l['clearHistory']))),
+              ]),
               _Availability(client: client, labels: l),
               _Status(status: client.historyStatus, labels: l, name: 'history'),
             ],
@@ -73,7 +72,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
               text: l['historyPrevious'],
             ),
           if (client.historyIncomplete) _Warning(text: l['historyPartial']),
-          for (final issue in client.historyIssues) _Warning(text: issue),
+          if (advanced) for (final issue in client.historyIssues) _Warning(text: issue),
           if (!client.historyLoaded && !client.historyStatus.busy)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -83,7 +82,9 @@ class _HistoryPanelState extends State<HistoryPanel> {
               ),
             ),
           if (client.historyLoaded) ...[
-            TextField(decoration: InputDecoration(labelText: l['historySearch'], prefixIcon: const Icon(Icons.search)),
+            TextField(key: const ValueKey('history.search'),
+              decoration: InputDecoration(labelText: l[advanced ? 'historySearch' : 'historySearchApp'],
+                prefixIcon: const Icon(Icons.search)),
               onChanged: (value) => setState(() => search = value)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 4, children: [
@@ -116,6 +117,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
                       key: ValueKey('history.entry.$i'),
                       entry: entries[i],
                       labels: l,
+                      advanced: advanced,
                     ),
                   ),
               ],
@@ -147,13 +149,39 @@ class _HistoryPanelState extends State<HistoryPanel> {
 }
 
 class _HistoryRecord extends StatelessWidget {
-  const _HistoryRecord({super.key, required this.entry, required this.labels});
+  const _HistoryRecord({super.key, required this.entry, required this.labels, required this.advanced});
   final HistoryEntry entry;
   final Labels labels;
+  final bool advanced;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final material = MaterialLocalizations.of(context);
+    final localTime = DateTime.parse(entry.observedAt).toLocal();
+    final date = material.formatCompactDate(localTime);
+    final time = material.formatTimeOfDay(TimeOfDay.fromDateTime(localTime),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+    final action = switch (entry.activity) {
+      'active' when const ['start', 'update', 'stop'].contains(entry.action) => labels[entry.action],
+      'active' => labels['active'],
+      'ready' => labels['readyUnconfirmed'],
+      _ => labels['unknown'],
+    };
+    final application = entry.application;
+    final showApplication = application != null &&
+        !RegExp(r'[/\\]|\.(exe|bin|app)$', caseSensitive: false).hasMatch(application);
+    final details = Wrap(
+      spacing: 18,
+      runSpacing: 5,
+      children: [
+        if (application != null) SelectableText(application),
+        SelectableText(entry.observedAt),
+        Text('${labels['historyActivity']}: ${labels[entry.activity]}'),
+        Text('${labels['confidence']}: ${labels[entry.confidence]}'),
+        Text('${labels['historyPid']}: ${entry.pid ?? labels['unknown']}'),
+      ],
+    );
     return _Card(
       children: [
         Row(
@@ -171,29 +199,21 @@ class _HistoryRecord extends StatelessWidget {
             const SizedBox(width: 9),
             Expanded(
               child: SelectableText(
-                '${labels['historyApplication']}: ${entry.application ?? labels['unknown']}',
+                '${labels[entry.resource]} · $action',
                 style: theme.textTheme.titleSmall,
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        SelectableText(
-          '${labels['observedAt']}: ${entry.observedAt}',
+        if (showApplication) Text(application),
+        Text(
+          '$date · $time',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 18,
-          runSpacing: 5,
-          children: [
-            Text('${labels['historyAction']}: ${labels[entry.action]}'),
-            Text('${labels['historyResource']}: ${labels[entry.resource]}'),
-            Text('${labels['historyActivity']}: ${labels[entry.activity]}'),
-            Text('${labels['confidence']}: ${labels[entry.confidence]}'),
-            Text('${labels['historyPid']}: ${entry.pid ?? labels['unknown']}'),
-          ],
-        ),
+        if (advanced) details else ExpansionTile(
+          tilePadding: EdgeInsets.zero, title: Text(labels['details']), children: [details]),
       ],
     );
   }

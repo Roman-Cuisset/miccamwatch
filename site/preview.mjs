@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../site-dist/', import.meta.url));
 const port = Number(process.argv[2] || 8767);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid preview port.');
-await stat(path.join(root, 'index.html'));
+await stat(path.join(root, 'en/index.html'));
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -14,6 +14,11 @@ const types = {
   '.png': 'image/png', '.webp': 'image/webp', '.xml': 'application/xml; charset=utf-8',
 };
 const config = await readFile(path.join(root, '_headers'), 'utf8');
+const redirects = new Map((await readFile(path.join(root, '_redirects'), 'utf8'))
+  .split(/\r?\n/).filter(line => line.startsWith('/')).map(line => {
+    const [from, to, status] = line.trim().split(/\s+/);
+    return [from, { to, status: Number(status) }];
+  }));
 const headers = Object.fromEntries([...config.split(/\r?\n\S/)[0].matchAll(/^\s+([^:\n]+): (.+)$/gm)]
   .map(([, name, value]) => [name, value.replace(/; upgrade-insecure-requests$/, '')]));
 
@@ -24,6 +29,11 @@ createServer(async (request, response) => {
   }
   const url = new URL(request.url, 'http://127.0.0.1');
   const route = url.pathname;
+  const redirect = redirects.get(route);
+  if (redirect) {
+    response.writeHead(redirect.status, { Location: redirect.to + url.search }).end();
+    return;
+  }
   const allowed = /^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]*(?:\.[a-z0-9]+)?$/i.test(route);
   let name = route.slice(1);
   if (route.endsWith('/')) name += 'index.html';

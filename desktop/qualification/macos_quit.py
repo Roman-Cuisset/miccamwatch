@@ -32,6 +32,11 @@ def qualify(prefix, proof, theme):
         config, data, temporary = (scope / name for name in ('config', 'data', 'tmp'))
         for path in (config, data, temporary):
             path.mkdir(mode=0o700)
+        profile = config / 'MicCamWatch'
+        profile.mkdir(mode=0o700)
+        (profile / 'desktop-settings.toml').write_text(
+            '[appearance]\ntheme = "system"\nadvanced = true\nlast_page = "overview"\nonboarding_seen = true\n',
+            encoding='utf-8')
         env = dict(os.environ, XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(data),
                    TMPDIR=str(temporary) + '/', MCW_MACOS_QUALIFICATION_TRAY='1',
                    MCW_DESKTOP_QUALIFICATION='1')

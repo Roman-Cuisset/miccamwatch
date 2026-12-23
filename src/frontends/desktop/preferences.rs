@@ -244,7 +244,9 @@ impl PreferenceValues {
             PreferenceKey::SoundEnabled => PreferenceValue::Bool(self.sound_enabled),
             PreferenceKey::HistoryEnabled => PreferenceValue::Bool(self.history_enabled),
             PreferenceKey::Profile => PreferenceValue::Profile(self.profile),
-            PreferenceKey::DesktopAppearance => PreferenceValue::Appearance(self.desktop_appearance),
+            PreferenceKey::DesktopAppearance => {
+                PreferenceValue::Appearance(self.desktop_appearance)
+            }
             PreferenceKey::AutomaticUpdates => PreferenceValue::Bool(self.automatic_updates),
             PreferenceKey::MonochromeIcons => PreferenceValue::Bool(self.monochrome_icons),
             PreferenceKey::NotificationPause => {
@@ -467,16 +469,30 @@ pub fn apply_preference(request: &PreferenceRequest, profile_writable: bool) -> 
         request.key != PreferenceKey::Profile || profile_writable,
         "assessment profile is managed by configuration"
     );
-    let (saved, confirmed) = if matches!(request.key,
-        PreferenceKey::DesktopAppearance | PreferenceKey::AutomaticUpdates | PreferenceKey::MonochromeIcons) {
+    let (saved, confirmed) = if matches!(
+        request.key,
+        PreferenceKey::DesktopAppearance
+            | PreferenceKey::AutomaticUpdates
+            | PreferenceKey::MonochromeIcons
+    ) {
         let desktop = Settings::update_desktop_checked(|desktop| {
-            let mut settings = Settings { desktop: desktop.clone(), ..Settings::default() };
+            let mut settings = Settings {
+                desktop: desktop.clone(),
+                ..Settings::default()
+            };
             request.apply_to(&mut settings)?;
             *desktop = settings.desktop;
             Ok(())
         })?;
-        let confirmed = Settings::load_all().context("desktop preference could not be read back")?;
-        (Settings { desktop, ..confirmed.clone() }, confirmed)
+        let confirmed =
+            Settings::load_all().context("desktop preference could not be read back")?;
+        (
+            Settings {
+                desktop,
+                ..confirmed.clone()
+            },
+            confirmed,
+        )
     } else {
         let saved = Settings::update_checked(|settings| request.apply_to(settings))?;
         let mut confirmed = Settings::load().context("saved preference could not be read back")?;

@@ -68,6 +68,9 @@ def environment(path):
     settings.write_text('notifications_enabled = false\nsound_enabled = false\nshow_ready = false\n'
                         'history_enabled = true\nprofile = "development"\nmute_on_lock = false\n'
                         'block_camera_on_lock = false\nrestore_on_unlock = true\n', encoding='utf-8')
+    settings.with_name('desktop-settings.toml').write_text(
+        '[appearance]\ntheme = "system"\nadvanced = true\nlast_page = "overview"\nonboarding_seen = true\n',
+        encoding='utf-8')
     return dict(os.environ, APPDATA=str(roaming), LOCALAPPDATA=str(local)), settings
 
 

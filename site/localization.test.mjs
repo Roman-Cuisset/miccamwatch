@@ -59,15 +59,15 @@ test('translation cannot break the markup nesting of a safety warning', () => {
   assert.throws(() => validateCatalog(value, en, master), Error);
 });
 
-test('pageMetadata declares canonical root and Schema WebSite structured data on homepages only', () => {
+test('homepage metadata uses canonical localized URLs and includes WebSite structured data', () => {
   const origin = 'https://miccamwatch.pages.dev';
   const enMeta = pageMetadata(origin, 'en', 'index.html');
-  assert.match(enMeta, /<link rel="canonical" href="https:\/\/miccamwatch\.pages\.dev\/">/);
-  assert.match(enMeta, /<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"WebSite","name":"MicCamWatch","alternateName":"MCW","url":"https:\/\/miccamwatch\.pages\.dev\/"\}<\/script>/);
+  assert.ok(enMeta.includes(`<link rel="canonical" href="${origin}/en/">`));
+  assert.ok(enMeta.includes(`"alternateName":"MCW","url":"${origin}/en/"`));
 
   const frMeta = pageMetadata(origin, 'fr', 'index.html');
   assert.match(frMeta, /<link rel="canonical" href="https:\/\/miccamwatch\.pages\.dev\/fr\/">/);
-  assert.match(frMeta, /<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"WebSite","name":"MicCamWatch","alternateName":"MCW","url":"https:\/\/miccamwatch\.pages\.dev\/"\}<\/script>/);
+  assert.ok(frMeta.includes(`"alternateName":"MCW","url":"${origin}/fr/"`));
 
   const privacyMeta = pageMetadata(origin, 'en', 'privacy.html');
   assert.match(privacyMeta, /<link rel="canonical" href="https:\/\/miccamwatch\.pages\.dev\/en\/privacy">/);
@@ -101,11 +101,16 @@ test("theme and platform versions are present in all seven catalogs", () => {
 test("language switching and search metadata keep the equivalent inner page", () => {
   const origin = 'https://miccamwatch.pages.dev';
   const xml = sitemap(origin);
+  const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
+  assert.equal(locations.length, 49);
+  assert.equal(new Set(locations).size, locations.length);
+  assert.ok(locations.every(url => /^\/(en|fr|de|es|ru|ja|zh)\//.test(new URL(url).pathname)));
   for (const page of ['features', 'download', 'documentation', 'news', 'privacy', 'reference']) {
     const target = `/zh/${page}`;
     assert.ok(languageLinks('fr', `${page}.html`).includes(`href="${target}" lang="zh-Hans"`));
     assert.ok(pageMetadata(origin, 'zh', `${page}.html`).includes(`rel="canonical" href="${origin}${target}"`));
     assert.ok(xml.includes(`<loc>${origin}${target}</loc>`));
+    assert.ok(xml.includes(`hreflang="x-default" href="${origin}/en/${page}"`));
   }
 });
 

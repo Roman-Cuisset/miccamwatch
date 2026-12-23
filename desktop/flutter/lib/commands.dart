@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'labels.dart';
 import 'snapshot.dart' show Snapshot, protocolVersion;
 
 /// Keep one client above navigation and call [update] for every snapshot and
@@ -231,10 +232,12 @@ class MicrophoneCommandPanel extends StatefulWidget {
     required this.client,
     required this.locale,
     required this.snapshot,
+    this.compact = false,
   });
   final MicrophoneCommandClient client;
   final String locale;
   final Snapshot? snapshot;
+  final bool compact;
 
   @override
   State<MicrophoneCommandPanel> createState() => _MicrophoneCommandPanelState();
@@ -253,6 +256,7 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
     final generation = client.generation;
     final currentRequested = client.currentRequested;
     final labels = _CommandLabels(widget.locale);
+    final ordinary = Labels(widget.locale);
     setState(() {
       _confirming = true;
       _confirmationChanged = false;
@@ -262,13 +266,15 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
       builder: (context) => AlertDialog(
         constraints: const BoxConstraints(maxWidth: 560),
         scrollable: true,
-        title: Text(labels[requested ? 'confirmMuteTitle' : 'confirmReleaseTitle']),
-        content: Text(labels[requested ? 'confirmMuteBody' : 'confirmReleaseBody']),
+        title: Text(widget.compact ? ordinary['muteMicrophone']
+            : labels[requested ? 'confirmMuteTitle' : 'confirmReleaseTitle']),
+        content: Text(widget.compact ? ordinary['soundOnly']
+            : labels[requested ? 'confirmMuteBody' : 'confirmReleaseBody']),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false),
             child: Text(labels['cancel'])),
           FilledButton(onPressed: () => Navigator.pop(context, true),
-            child: Text(labels[requested ? 'mute' : 'release'])),
+            child: Text(widget.compact ? ordinary['muteMicrophone'] : labels[requested ? 'mute' : 'release'])),
         ],
       ),
     );
@@ -288,6 +294,7 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final labels = _CommandLabels(widget.locale);
+    final ordinary = Labels(widget.locale);
     return AnimatedBuilder(
       animation: widget.client,
       builder: (context, _) {
@@ -313,6 +320,19 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
             : labels[state == 'uncertain' && client.code == 'client_timeout'
                 ? 'timeout' : state];
         final warning = const ['failed', 'rejected', 'uncertain'].contains(state);
+        if (widget.compact) {
+          final requested = client.currentRequested == true;
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (!requested) FilledButton.tonalIcon(
+              onPressed: _windowsEngine && !_confirming && client.canEnable ? () => _confirm(true) : null,
+              icon: const Icon(Icons.mic_off_outlined), label: Text(ordinary['muteMicrophone'])),
+            if (requested) Text(ordinary['microphoneRecoveryAdvanced']),
+            if (!requested && disabledReason != null && !client.pending)
+              Text(ordinary['deviceCommandUnavailable']),
+            if (feedback != null) Semantics(liveRegion: true, child: Text(feedback)),
+            if (_confirmationChanged) Text(labels['changed']),
+          ]);
+        }
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),

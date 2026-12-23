@@ -184,6 +184,11 @@ fn same_target(image: &Path, target: &Path) -> Result<bool> {
 }
 
 impl RunningTray {
+    #[cfg(feature = "msi-actions")]
+    pub(crate) fn require_installer_user(&self) -> Result<()> {
+        crate::windows_control::require_same_interactive_user(self.process.0, self.pid)
+    }
+
     pub(crate) fn open_window(&self) -> Result<()> {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(self.window, Some(&mut pid)) };
@@ -280,6 +285,38 @@ impl RunningTray {
             ),
             _ => bail!("failed waiting on the tray process handle; installation unchanged"),
         }
+    }
+}
+
+#[cfg(feature = "msi-actions")]
+pub(crate) fn restart_installed_tray_for_msi(target: &Path) -> Result<()> {
+    use std::time::{Duration, Instant};
+
+    let directory = target
+        .parent()
+        .context("missing installed tray directory")?;
+    let launch = LaunchContext {
+        target: target.to_owned(),
+        command: [b'"' as u16]
+            .into_iter()
+            .chain(target.as_os_str().encode_wide())
+            .chain([b'"' as u16])
+            .collect(),
+        directory: Some(directory.to_owned()),
+        environment: None,
+    };
+    launch.restart()?;
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        if let Some(tray) = owned_running_tray(target)? {
+            tray.require_installer_user()?;
+            return Ok(());
+        }
+        anyhow::ensure!(
+            Instant::now() < deadline,
+            "the restarted tray did not become ready"
+        );
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
 

@@ -61,11 +61,11 @@
     "Geräteschutz|Nutzen Sie unterstützte Befehle und stellen Sie über die zugehörigen Funktionen den früheren Zustand wieder her. Stummschalten und Zugriffsverbot wirken unterschiedlich.",
     "Benachrichtigungen|Erhalten Sie Hinweise, wenn diese aktiviert sind und das System sie erlaubt.",
     "Lokaler Verlauf|Lesen Sie die beobachteten Ereignisse, sofern der Verlauf aktiviert ist.",
-    "Flutter-Oberfläche|Nutzen Sie Übersicht, Steuerung, Verlauf, Einstellungen und Diagnose in sieben Sprachen.",
+    "Übersichtliche Oberfläche|Prüfen Sie Mikrofon, Kamera, Verlauf und Einstellungen in sieben Sprachen.",
     "Live-Beobachtung|Die Anzeige folgt den Signalen des Systems. Eine bereite Kamera allein belegt keine Aufnahme.",
     "Erkannte Apps|Der App-Name erscheint bei gesicherter Zuordnung. Unter macOS wird Kameraaktivität keiner App zugeordnet.",
     "Profile|Ausgewogen, Privat, Besprechung und Entwicklung beeinflussen die Bewertung. Sie vermitteln keine zusätzlichen Rechte.",
-    "Hintergrundbetrieb|Rust-Motor und Tray-Symbol bleiben beim Schließen des Fensters aktiv. Öffnen Sie Flutter erneut über das Tray.",
+    "Überwachung im Hintergrund|Die Überwachung läuft nach dem Schließen des Fensters weiter. Öffnen Sie das Fenster erneut über das Symbol im Systembereich.",
     "Kommandozeile|Fragen Sie Status oder Diagnose ab und verwenden Sie bei Bedarf JSON. Die Dokumentation beschreibt die Befehle."
   ],
   "compatibility": [
@@ -77,11 +77,11 @@
     "Hardwareprüfung|Teilweise geprüft|ARM64 in CI, GPU und Wayland offen|Ruhezustand und dauerhafte Freigaben offen"
   ],
   "photos": [
-    "Übersicht · Hell|Helles Flutter-Fenster mit dem Status von Mikrofon und Kamera.",
-    "Übersicht · Dunkel|Flutter-Übersicht im dunklen Design.",
+    "Übersicht · Hell|Status von Mikrofon und Kamera im hellen Design.",
+    "Übersicht · Dunkel|Status von Mikrofon und Kamera im dunklen Design.",
     "Steuerung|Mikrofon- und Kamerafunktionen in einer schreibgeschützten Sitzung.",
-    "Verlauf|Flutter-Ansicht des lokalen Verlaufs.",
-    "Einstellungen|Flutter-Einstellungen für Sprache, Start und Hinweise.",
+    "Verlauf|Auf diesem Gerät gespeicherte Ereignisse.",
+    "Einstellungen|Sprache, Start und Benachrichtigungen.",
     "Tray-Menü · v0.22.2|Das französische Windows-Tray-Menü von MicCamWatch v0.22.2."
   ],
   "platformSetup": [
@@ -104,7 +104,7 @@
     "Was unterscheidet Beobachtung und Schutz?|Beobachtung meldet Hinweise auf Aktivität. Schutz fordert eine Systemaktion an. Stummschaltung widerruft keinen Zugriff.",
     "Warum ist ein Zustand unbekannt?|Eine Quelle fehlt, ist zeitweise nicht verfügbar oder liefert keine eindeutigen Daten.",
     "Warum unterscheiden sich die Schutzfunktionen?|Die Systeme bieten unterschiedliche Schnittstellen. Manche Maßnahmen setzen Freigaben oder kompatible Geräte voraus.",
-    "Was passiert beim Schließen des Fensters?|Der Motor und das Tray bleiben aktiv. Das Menü öffnet Flutter erneut.",
+    "Was passiert beim Schließen des Fensters?|Die Überwachung läuft im Hintergrund weiter. Über das Symbol im Systembereich öffnen Sie das Fenster erneut.",
     "Wie prüfe ich den Download?|Vergleichen Sie SHA-256 und prüfen Sie bei Bedarf die Herkunftsattestierung.",
     "Wie melde ich einen Fehler?|Nennen Sie in einem GitHub-Issue Version, System und Schritte. Entfernen Sie private Inhalte aus Anhängen."
   ],

@@ -239,6 +239,11 @@ def smoke(prefix, proof, session, instrumented, bootstrap, cycles, *,
                    TMPDIR=str(temporary) + '/', MCW_MACOS_QUALIFICATION_TRAY='1',
                    MCW_DESKTOP_QUALIFICATION='1' if instrumented else '0')
         if ui_panels:
+            profile = config / 'MicCamWatch'
+            profile.mkdir(mode=0o700)
+            (profile / 'desktop-settings.toml').write_text(
+                '[appearance]\ntheme = "system"\nadvanced = true\nlast_page = "overview"\nonboarding_seen = true\n',
+                encoding='utf-8')
             # Native language detection reads this process-local value; no
             # defaults write, language override in Flutter or system locale change.
             env['LC_ALL'] = locale + '_XX.UTF-8'

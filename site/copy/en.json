@@ -61,11 +61,11 @@
     "Device protection|Use the supported device controls and restore protections from their own controls. Muting input and denying access have different effects.",
     "Notifications and alerts|Receive alerts when enabled and when the system grants the relevant permission.",
     "Local history|Review observed events if local history is enabled.",
-    "Flutter interface|Open the overview, controls, history, settings, and diagnostics in seven languages.",
+    "Easy-to-use interface|Check your microphone, camera, history, and settings in seven languages.",
     "Live observation|The app updates its display from system signals. A camera ready signal alone does not establish capture.",
     "Detected apps|App identity appears where it can be validated. On macOS, camera activity has no per-app attribution.",
     "Profiles|Balanced, Private, Meeting, and Development adjust how activity is assessed. They grant no additional OS permissions.",
-    "Resident operation|The Rust engine and native tray keep running when the Flutter window closes. Use the tray menu to reopen it.",
+    "Background monitoring|Monitoring continues when you close the window. Reopen it from the system menu icon.",
     "Command line|Read status and diagnostics or select JSON output. The documentation explains available commands and supported workflows."
   ],
   "compatibility": [
@@ -77,11 +77,11 @@
     "Hardware validation|Partial coverage|ARM64 tested in CI. GPU and Wayland outside qualification|Sleep and persistent permissions outside qualification"
   ],
   "photos": [
-    "Overview · Light|Light Flutter window with microphone and camera status.",
-    "Overview · Dark|The Flutter overview with the dark theme.",
+    "Overview · Light|Microphone and camera status in the light theme.",
+    "Overview · Dark|Microphone and camera status in the dark theme.",
     "Controls|Microphone and camera controls shown in a read-only session.",
-    "History|The Flutter view for local history.",
-    "Settings|Flutter settings for language, startup and notifications.",
+    "History|Events recorded on this device.",
+    "Settings|Language, startup, and notification preferences.",
     "Native tray · v0.22.2|The French Windows tray menu in MicCamWatch v0.22.2."
   ],
   "platformSetup": [
@@ -104,7 +104,7 @@
     "How do monitoring and protection differ?|Monitoring reports evidence of activity. Protection requests an OS action. Muting an input does not revoke permission to use it.",
     "Why is a state unknown?|A source may be unavailable or lack enough information to establish its state.",
     "Why do controls differ by system?|Operating systems expose different mechanisms. Some controls require approval or supported hardware.",
-    "What happens when I close the window?|The Rust engine and tray remain running. The tray can reopen Flutter.",
+    "What happens when I close the window?|Monitoring continues in the background. Reopen the window from the system menu icon.",
     "How can I verify a download?|Compare the SHA-256 digest on the Download page and use the GitHub attestation to verify assembly provenance.",
     "How can I report a problem?|Open a GitHub issue with your version, system, and steps to reproduce. Remove personal data from logs and screenshots."
   ],

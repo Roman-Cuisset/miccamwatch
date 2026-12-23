@@ -239,7 +239,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('theme.toggle')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(Labels('en')[theme == 'system' ? 'systemTheme' : theme]).last);
+      await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>,
+        Labels('en')[theme == 'system' ? 'systemTheme' : theme]));
       await tester.pumpAndSettle();
       final request = sent.singleWhere((event) => event['type'] == 'preferences_command')['request'] as Map;
       expect(request['expected_value'], saved);
@@ -257,6 +258,47 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       unawaited(input.close());
     }
+  });
+
+  testWidgets('simple settings preserve the profile when opened and expose mode there', (tester) async {
+    final input = StreamController<List<int>>();
+    final sent = <Map<String, dynamic>>[];
+    final frame = liveFrame(locale: 'fr');
+    final appearance = <String, Object>{
+      'theme': 'system', 'advanced': false, 'last_page': 'overview', 'onboarding_seen': true,
+    };
+    frame['preferences']['values']['desktop_appearance'] = appearance;
+    await tester.pumpWidget(MicCamWatchApp(
+      inputStream: input.stream, sendCommandOverride: (event) async => sent.add(event),
+      onTransportDone: () {},
+    ));
+    input.add(wireLine(frame));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('navigation.controls')), findsNothing);
+    expect(find.text(Labels('fr')['advancedMode']), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('navigation.settings')));
+    await tester.pump();
+    final request = sent.singleWhere((event) => event['type'] == 'preferences_command')['request'] as Map;
+    expect(request['key'], 'desktop_appearance');
+    expect(request['value'], {...appearance, 'last_page': 'settings'});
+    expect(find.text(Labels('fr')['advancedMode']), findsOneWidget);
+    expect(find.byKey(const ValueKey('preferences.commandStatus')), findsNothing);
+    final reply = liveFrame(sequence: 2, locale: 'fr');
+    reply['preferences']['values']['desktop_appearance'] = request['value'];
+    reply['preferences']['command'] = {
+      'id': request['id'], 'key': request['key'], 'value': request['value'],
+      'state': 'succeeded', 'code': null, 'detail': 'Saved preference readback confirmed',
+    };
+    input.add(wireLine(reply));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('preferences.commandStatus')), findsNothing);
+    expect(find.textContaining('Saved preference readback'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('settings.mode.true')));
+    await tester.pump();
+    final mode = sent.lastWhere((event) => event['type'] == 'preferences_command')['request'] as Map;
+    expect(mode['value'], {...appearance, 'last_page': 'settings', 'advanced': true});
+    await tester.pumpWidget(const SizedBox.shrink());
+    unawaited(input.close());
   });
 
   testWidgets('all seven languages fit all six pages at 640x440 and 680x440 with 2x text scale in operational mode', (tester) async {

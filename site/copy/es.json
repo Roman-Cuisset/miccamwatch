@@ -61,11 +61,11 @@
     "Protección del dispositivo|Usa los controles compatibles y restaura la protección desde el control correspondiente. Silenciar y prohibir el acceso son acciones distintas.",
     "Notificaciones y alertas|Recibe avisos si los activas y el sistema concede el permiso necesario.",
     "Historial local|Revisa los eventos observados cuando el historial está habilitado.",
-    "Interfaz Flutter|Accede a la vista general, controles, historial, ajustes y diagnóstico en siete idiomas.",
+    "Interfaz fácil de usar|Consulta el micrófono, la cámara, el historial y los ajustes en siete idiomas.",
     "Observación en directo|La vista se actualiza con señales del sistema. Una cámara disponible por sí sola no acredita una captura.",
     "Aplicaciones detectadas|Se muestra el nombre cuando puede verificarse su identidad. macOS no atribuye la cámara a una aplicación.",
     "Perfiles|Equilibrado, Privado, Reunión y Desarrollo ajustan la evaluación de actividad sin conceder permisos adicionales.",
-    "Funcionamiento en segundo plano|Al cerrar Flutter, el motor Rust y el icono siguen activos. Puedes abrir la ventana desde el menú.",
+    "Supervisión en segundo plano|La supervisión continúa cuando cierras la ventana. Puedes volver a abrirla desde el menú del icono.",
     "Línea de comandos|Consulta estados y diagnósticos o selecciona la salida JSON. La documentación explica los comandos y procedimientos disponibles."
   ],
   "compatibility": [
@@ -77,11 +77,11 @@
     "Validación de hardware|Cobertura parcial|ARM64 probado en CI. GPU y Wayland pendientes|Suspensión y permisos persistentes pendientes"
   ],
   "photos": [
-    "Vista general · Claro|Ventana Flutter clara con estados de micrófono y cámara.",
-    "Vista general · Oscuro|La vista general de Flutter en tema oscuro.",
+    "Vista general · Claro|Estado del micrófono y la cámara en el tema claro.",
+    "Vista general · Oscuro|Estado del micrófono y la cámara en el tema oscuro.",
     "Controles|Controles del micrófono y la cámara en una sesión de solo lectura.",
-    "Historial|Pantalla Flutter del historial local.",
-    "Ajustes|Ajustes Flutter de idioma, arranque y alertas.",
+    "Historial|Eventos registrados en este dispositivo.",
+    "Ajustes|Preferencias de idioma, inicio y avisos.",
     "Menú residente · v0.22.2|Menú de notificación de Windows en francés de MicCamWatch v0.22.2."
   ],
   "platformSetup": [
@@ -104,7 +104,7 @@
     "¿Qué diferencia hay entre supervisión y protección?|La observación informa y la protección solicita una acción al sistema. Silenciar no revoca el permiso de micrófono.",
     "¿Por qué un estado es desconocido?|Una fuente puede no existir, fallar o no aportar información suficiente.",
     "¿Por qué cambian los controles según el sistema?|Cada plataforma ofrece interfaces distintas. Algunas acciones requieren aprobación o dispositivos compatibles.",
-    "¿Qué pasa si cierro la ventana?|Rust y el icono siguen activos. El menú vuelve a abrir Flutter.",
+    "¿Qué pasa si cierro la ventana?|La supervisión continúa en segundo plano. Puedes volver a abrirla desde el menú del icono.",
     "¿Cómo compruebo la descarga?|Compara el SHA-256 y verifica la atestación de ensamblado si lo necesitas.",
     "¿Cómo informo de un problema?|Abre un ticket de GitHub con versión, sistema y pasos. Quita los datos personales de los adjuntos."
   ],

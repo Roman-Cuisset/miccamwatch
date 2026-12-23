@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.23.0 — Unreleased
+
+- Added simple and advanced views, with the display mode in Settings. The simple overview brings available microphone and camera controls into their cards.
+- Separated confirmed activity from device availability. History can be searched and shows local times, with process details available on demand.
+- Added system theme support, explicit theme selection, a first-run guide, saved navigation and configurable update checks.
+- Updated the Windows MSI upgrade flow to restart a previously running resident tray after a successful per-user upgrade.
+- Improved the public site in seven languages and redirected older English URLs to their canonical pages.
+
 ## v0.22.2 — 2026-11-27
 
 - Open the packaged Flutter window from Finder and the macOS menu on Intel and Apple Silicon.

@@ -66,7 +66,7 @@ export function htmlLanguage(code) {
 }
 
 function localizedPath(code, suffix = '') {
-  return code === 'en' && suffix === '' ? '/' : `/${code}/${suffix}`;
+  return `/${code}/${suffix}`;
 }
 
 export const indexablePages = ['index.html', 'features.html', 'download.html',
@@ -105,7 +105,7 @@ export function pageMetadata(origin, code, filename = 'index.html') {
   const metadata = [
     `<link rel="canonical" href="${canonical}">`,
     ...links,
-    `<link rel="alternate" hreflang="x-default" href="${origin}/${suffix}">`,
+    `<link rel="alternate" hreflang="x-default" href="${origin}${localizedPath('en', suffix)}">`,
     `<meta property="og:url" content="${canonical}">`,
     `<meta property="og:image" content="${image}">`,
     `<meta name="twitter:image" content="${image}">`,
@@ -116,7 +116,7 @@ export function pageMetadata(origin, code, filename = 'index.html') {
       '@type': 'WebSite',
       name: 'MicCamWatch',
       alternateName: 'MCW',
-      url: `${origin}/`,
+      url: canonical,
     })}</script>`);
   }
   return metadata.join('\n  ');
@@ -125,12 +125,12 @@ export function pageMetadata(origin, code, filename = 'index.html') {
 export function sitemap(origin) {
   const groups = indexablePages.map(pageSuffix).flatMap((suffix) => {
     const alternateLinks = [
-      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeMarkup(`${origin}/${suffix}`)}" />`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeMarkup(origin + localizedPath('en', suffix))}" />`,
       ...languages.map(({ code }) => `    <xhtml:link rel="alternate" hreflang="${htmlLanguage(code)}" href="${escapeMarkup(`${origin}${localizedPath(code, suffix)}`)}" />`),
     ].join('\n');
-    return [...new Set([`${origin}/${suffix}`, ...languages.map(({ code }) => `${origin}${localizedPath(code, suffix)}`)])].map((url) => [
+    return languages.map(({ code }) => [
       '  <url>',
-      `    <loc>${escapeMarkup(url)}</loc>`,
+      `    <loc>${escapeMarkup(origin + localizedPath(code, suffix))}</loc>`,
       alternateLinks,
       '  </url>',
     ].join('\n'));

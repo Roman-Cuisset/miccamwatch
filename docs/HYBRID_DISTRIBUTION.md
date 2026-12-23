@@ -72,6 +72,15 @@ l’action. Vérifier ensuite le refus ou l’effet réel, la restauration des
   [modèle WiX](../installer/miccamwatch.wxs) et les essais
   [MSI](../installer/tests/windows-hybrid-install.ps1) et
   [compte standard](../installer/tests/windows-hybrid-standard.ps1).
+  À partir de la v0.23.0, l’assembleur inclut une bibliothèque d’actions MSI
+  compilée depuis Rust. Lors d’une mise à niveau directe, elle demande à
+  l’instance installée de se fermer proprement et vérifie le redémarrage du tray
+  après la transaction. Elle intervient dans la session interactive de
+  l’utilisateur du MSI par utilisateur. Si une protection ou une restauration
+  est en cours, la mise à niveau directe est refusée avant la fermeture du tray.
+  Les protections déjà en place restent sous la responsabilité de leur propriétaire
+  natif. Le test [du raccourci installé](../installer/tests/windows-hybrid-shortcut.ps1)
+  vérifie l’existence du nouveau processus avant d’ouvrir le raccourci.
 - Windows et Linux utilisent [hybrid_payload.py](../installer/hybrid_payload.py)
   pour assembler et relire les archives. Linux ajoute
   [l’audit ELF](../installer/hybrid_linux_abi.py), [l’installateur et son rollback](../installer/hybrid_linux_install.py)

@@ -2,6 +2,7 @@
 """Build the per-user Windows hybrid MSI and verify its complete extraction."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -22,14 +23,30 @@ def wix(parent, tag, **attributes):
     return xml.SubElement(parent, NAMESPACE + tag, attributes)
 
 
-def make_wxs(root, output, ipc):
+def make_wxs(root, output, manifest, actions):
     xml.register_namespace("", NAMESPACE[1:-1])
     tree = xml.parse(REPO / "installer/miccamwatch.wxs")
     package = tree.find(NAMESPACE + "Package")
     # Remove the previous product inside the installer transaction, so MSI can
     # restore it if installing the candidate fails before InstallFinalize.
     package.find(NAMESPACE + "MajorUpgrade").set("Schedule", "afterInstallInitialize")
-    wix(package, "Property", Id="MCW_BUNDLE_IPC", Value=str(ipc))
+    # The mission 1 preview already used MSI's three-part 0.23.0 version.
+    # Limit same-version replacement to this transition.
+    if manifest["version"] == "0.23.0":
+        package.find(NAMESPACE + "MajorUpgrade").set("AllowSameVersionUpgrades", "yes")
+    wix(package, "Property", Id="MCW_BUNDLE_IPC", Value=str(manifest["ipc"]))
+    wix(package, "Binary", Id="McwMsiActions", SourceFile=str(actions))
+    sequence = wix(package, "InstallExecuteSequence")
+    for action, entry, placement, condition in (
+        ("McwStopTray", "McwStopTray", {"Before": "InstallValidate"},
+         "WIX_UPGRADE_DETECTED AND NOT Installed"),
+        ("McwStartTray", "McwStartTray", {"After": "InstallFinalize"}, "McwRestartPreviousTray"),
+        ("McwRecoverTrayError", "McwRecoverTray", {"OnExit": "error"}, "McwRestartPreviousTray"),
+        ("McwRecoverTrayCancel", "McwRecoverTray", {"OnExit": "cancel"}, "McwRestartPreviousTray"),
+    ):
+        wix(package, "CustomAction", Id=action, BinaryRef="McwMsiActions", DllEntry=entry,
+            Execute="immediate", Return="check")
+        wix(sequence, "Custom", Action=action, Condition=condition, **placement)
     folder = package.find(f".//{NAMESPACE}Directory[@Id='INSTALLFOLDER']")
     feature = package.find(NAMESPACE + "Feature")
     directories = {Path("."): folder}
@@ -49,6 +66,23 @@ def make_wxs(root, output, ipc):
             Name=component_id, Value="1", Type="integer", KeyPath="yes")
         wix(feature, "ComponentRef", Id=component_id)
     tree.write(output, encoding="utf-8", xml_declaration=True)
+
+
+def build_msi_actions():
+    command = ["cargo", "rustc", "--release", "--locked", "--lib", "--features",
+               "windows-tray,msi-actions", "--crate-type", "cdylib", "--message-format=json"]
+    result = subprocess.run(command, cwd=REPO, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    artifacts = []
+    for line in result.stdout.splitlines():
+        event = json.loads(line)
+        if event["reason"] == "compiler-message":
+            print(event["message"]["rendered"] or "", file=sys.stderr, end="")
+        if event["reason"] == "compiler-artifact" and event["target"]["name"] == "miccamwatch":
+            artifacts.extend(Path(name) for name in event["filenames"] if name.endswith(".dll"))
+    check(len(artifacts) == 1, "the native MSI actions library was not built")
+    _, _, failures = audit(artifacts[0], artifacts[0].parent)
+    check(not failures, f"MSI action library: {'; '.join(failures)}")
+    return artifacts[0]
 
 
 def audit_pe(root):
@@ -99,7 +133,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="mcw-wix-", dir=output) as directory:
             staging = Path(directory)
             source = staging / "hybrid.wxs"
-            make_wxs(bundle, source, manifest["ipc"])
+            make_wxs(bundle, source, manifest, build_msi_actions())
             subprocess.run(["dotnet", "wix", "build", "-arch", "x64", str(source),
                             "-d", "Version=" + manifest["version"],
                             "-d", "Executable=" + str(bundle / "mcw.exe"),

@@ -265,7 +265,7 @@ jobs:
             $cargo = cargo metadata --locked --no-deps --format-version 1
             if ($LASTEXITCODE -ne 0) { throw 'Cannot read candidate version from Cargo.' }
             $current = ($cargo | ConvertFrom-Json).packages[0].version
-            $versions = @{ BaselineVersion = '0.22.2'; CandidateVersion = $current }
+            $versions = @{ BaselineVersion = '0.22.2'; CandidateVersion = $current; UpgradeRunningTray = $true }
           }
           & installer/tests/windows-hybrid-shortcut.ps1 -PackageDirectory $output -Proof (Join-Path $output 'startup') @versions
       - name: Preserve exact hybrid Windows distribution and installation receipts

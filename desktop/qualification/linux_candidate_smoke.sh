@@ -12,7 +12,7 @@ proof=$(realpath -m "$3")
 [[ "$revision" =~ ^[0-9a-f]{40}$ && ! -e "$proof" ]]
 mkdir "$proof"
 fixture=$(mktemp -d "$HOME/mcw-release-gui.XXXXXXXX")
-export LANG=C LC_ALL=C
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
 export XDG_CONFIG_HOME="$fixture/config" XDG_DATA_HOME="$fixture/data"
 export XDG_CACHE_HOME="$fixture/cache" XDG_STATE_HOME="$fixture/state" XDG_RUNTIME_DIR="$fixture/runtime"
 mkdir -p "$XDG_CONFIG_HOME/MicCamWatch" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR"

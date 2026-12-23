@@ -266,6 +266,19 @@ fn identity() -> Result<(String, u32)> {
     }
     Ok((user, session))
 }
+#[cfg(feature = "msi-actions")]
+pub(crate) fn require_same_interactive_user(process: RawHandle, pid: u32) -> Result<()> {
+    let (user, current_session) = identity()?;
+    let mut session = 0;
+    unsafe {
+        check(ProcessIdToSessionId(pid, &mut session))?;
+    }
+    ensure!(
+        session != 0 && session == current_session && process_sid(process)? == user,
+        "the installer and running tray must belong to the same interactive user and session"
+    );
+    Ok(())
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ControlIdentity {

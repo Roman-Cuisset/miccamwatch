@@ -1332,7 +1332,10 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
         },
     );
     let active = refresh.snapshot.as_ref().is_ok_and(|snapshot| {
-        snapshot.accesses.iter().any(|access| access.activity == Activity::Active)
+        snapshot
+            .accesses
+            .iter()
+            .any(|access| access.activity == Activity::Active)
     });
     let monochrome = state.settings.desktop.monochrome_icons;
     let red_warning = active && matches!(visual, TrayVisual::Partial | TrayVisual::Error);
@@ -1369,7 +1372,10 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
     let mut old_style = None;
     let custom = monochrome || red_warning;
     if custom {
-        if state.styled_icon.is_none_or(|(cached, _)| cached != icon_style) {
+        if state
+            .styled_icon
+            .is_none_or(|(cached, _)| cached != icon_style)
+        {
             let glyph = match visual {
                 TrayVisual::Idle => IconGlyph::Check,
                 TrayVisual::Ready => IconGlyph::Ready,
@@ -1378,7 +1384,11 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
                 TrayVisual::Error => IconGlyph::Error,
             };
             let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
-            let color = if monochrome { (100, 100, 100) } else { (210, 42, 54) };
+            let color = if monochrome {
+                (100, 100, 100)
+            } else {
+                (210, 42, 54)
+            };
             if let Ok(icon) = create_status_icon(color, glyph, size) {
                 old_style = state.styled_icon.replace((icon_style, icon));
             }
@@ -1386,9 +1396,10 @@ fn apply_refresh(hwnd: HWND, state: &mut TrayAppState, refresh: TrayRefresh) {
     } else {
         old_style = state.styled_icon.take();
     }
-    let matching_icon = state.styled_icon.filter(|(cached, _)| *cached == icon_style);
-    let icon = matching_icon
-        .map_or(color_icon, |(_, icon)| icon);
+    let matching_icon = state
+        .styled_icon
+        .filter(|(cached, _)| *cached == icon_style);
+    let icon = matching_icon.map_or(color_icon, |(_, icon)| icon);
     let nid = notify_icon_data(hwnd, icon, &state.summary);
     if unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) }.as_bool() {
         state.presented_icon = (!custom || matching_icon.is_some()).then_some(icon_style);
@@ -2341,9 +2352,10 @@ fn open_flutter_desktop(hwnd: HWND) -> bool {
     supervisor.configure_exit_owner(state.desktop_exit_client.clone());
     // Window activation may synchronously send messages; no tray state reference
     // is used across the native call.
-    let theme = frame.preferences.values.map_or("system", |values| {
-        values.desktop_appearance.theme.as_str()
-    });
+    let theme = frame
+        .preferences
+        .values
+        .map_or("system", |values| values.desktop_appearance.theme.as_str());
     let opened = supervisor.open(frame, theme);
     if let Some(state) = self::state(hwnd) {
         if let Err(error) = &opened {
@@ -3088,9 +3100,7 @@ fn glyph_pixel(glyph: IconGlyph, x: f32, y: f32) -> bool {
         IconGlyph::Ready => {
             (9.0..=22.0).contains(&y) && ((10.0..=12.0).contains(&x) || (19.0..=21.0).contains(&x))
         }
-        IconGlyph::Active => {
-            (x - 15.5).powi(2) + (y - 15.5).powi(2) <= 5.0f32.powi(2)
-        }
+        IconGlyph::Active => (x - 15.5).powi(2) + (y - 15.5).powi(2) <= 5.0f32.powi(2),
         IconGlyph::Partial => {
             ((13.0..=18.0).contains(&x) && (7.0..=19.0).contains(&y))
                 || ((13.0..=18.0).contains(&x) && (23.0..=27.0).contains(&y))

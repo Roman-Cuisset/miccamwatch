@@ -250,7 +250,7 @@ async function inspectOutput() {
     throw new Error('site-dist ownership marker is invalid; refusing to replace it.');
   }
   if (marker.owner !== owner || marker.schema !== 1 || !Array.isArray(marker.files) ||
-      !marker.files.includes('index.html') || marker.files.some((filename) => !safeRelative(filename) || filename === markerName) ||
+      !marker.files.includes('en/index.html') || marker.files.some((filename) => !safeRelative(filename) || filename === markerName) ||
       new Set(marker.files).size !== marker.files.length) {
     throw new Error('site-dist ownership marker is unrecognized or unsafe; refusing to replace it.');
   }
@@ -374,7 +374,7 @@ async function build() {
             privacyBody: filename === 'privacy.html' ? localizedPage(privacyMain, catalog, filename) : undefined });
         const rendered = renderText(localized, filename, filename === 'privacy.html' ? privacyRelease : release, origin, catalog, privacy);
         await writeGenerated(stage, `${catalog.language}/${filename}`, rendered, generated);
-        if (catalog.language === 'en') await writeGenerated(stage, filename, rendered, generated);
+        if (catalog.language === 'en' && filename === '404.html') await writeGenerated(stage, filename, rendered, generated);
       }
     }
     for (const asset of assets) {

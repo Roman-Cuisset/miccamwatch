@@ -5,13 +5,17 @@ import 'consultation.dart';
 import 'labels.dart';
 import 'tools_model.dart';
 
+Widget? _hideCounter(BuildContext context,
+    {required int currentLength, required bool isFocused, required int? maxLength}) => null;
+
 /// Readbacks are explicitly on-demand, never a replacement for live observations.
 class NativeToolsPanel extends StatefulWidget {
   const NativeToolsPanel({super.key, required this.client, required this.locale,
-    required this.accesses});
+    required this.accesses, this.resource});
   final ConsultationClient client;
   final String locale;
   final List<Map<String, dynamic>> accesses;
+  final String? resource;
   @override
   State<NativeToolsPanel> createState() => _NativeToolsPanelState();
 }
@@ -38,7 +42,9 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && client.canRequest) _query(const ToolsRequest.controls());
+      if (mounted && widget.resource == null && client.canRequest) {
+        _query(const ToolsRequest.controls());
+      }
     });
   }
   @override
@@ -70,11 +76,13 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
           detailReport = result; section = request.action;
           detailSession = session;
         }
-        issue = result.error;
+        issue = result.error == null ? null
+            : widget.resource == null ? result.error : l['actionUnconfirmed'];
       });
       return result;
     } catch (error) {
-      if (mounted && client.session == session) setState(() => issue = '${l['nativeUnconfirmed']}\n$error');
+      if (mounted && client.session == session) setState(() => issue = widget.resource == null
+          ? '${l['nativeUnconfirmed']}\n$error' : l['actionUnconfirmed']);
       return null;
     }
   }
@@ -85,11 +93,20 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
     if (!mounted || prepared == null || prepared.outcome != 'prepared') return;
     setState(() => dialogOpen = true);
     final target = prepared.data?['target'];
+    final simplified = widget.resource != null;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: Text(l['nativeConfirm']),
+      title: Text(l[simplified ? _simpleAction(control.kind) : 'nativeConfirm']),
       content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 470),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (simplified) ...[
+              Text(l[control.kind.startsWith('microphone') ? 'soundOnly'
+                  : control.kind == 'camera_allow' ? 'cameraRestoreScope' : 'cameraBlockScope']),
+              if (control.kind.startsWith('camera')) ...[
+                const SizedBox(height: 8),
+                Text(l['cameraAuthorizationMayBeNeeded']),
+              ],
+            ] else ...[
             Text(l[control.kind], style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 10),
             Text(l['nativeConfirmScope']),
@@ -114,6 +131,7 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
             ],
             if (target != null) SelectableText(const JsonEncoder.withIndent('  ').convert(target)),
             Text('${l['nativeConfirmLifetime']}: ${prepared.data?['confirmation_seconds']} s'),
+            ],
           ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l['autostartCancel'])),
@@ -130,9 +148,58 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
     await _query(ToolsRequest.commit(prepared));
   }
 
+  String _simpleAction(String kind) => switch (kind) {
+    'microphone_mute' => 'muteMicrophone',
+    'microphone_restore' => 'restoreMicrophone',
+    'camera_block' => 'blockCamera',
+    'camera_allow' => 'restoreCamera',
+    'camera_resume' => 'resumeCamera',
+    _ => kind,
+  };
+
+  Widget _simpleControls(BuildContext context, String resource) {
+    final report = client.toolsStale ? null : client.toolsReport;
+    final state = report?.state;
+    final busy = client.toolsStatus.busy || dialogOpen;
+    final enabled = client.canRequest && client.operational && !busy;
+    final camera = resource == 'camera';
+    final allowedCamera = state?.flag('can_camera') == true;
+    final kind = state == null ? null : camera
+        ? !allowedCamera ? null
+          : state.flag('can_resume') ? 'camera_resume'
+          : state.values['camera_requested'] == true ||
+              (state.values['camera_requested'] == null && state.text('camera') == 'blocked') ? 'camera_allow'
+          : state.text('camera') == 'allowed' && state.values['camera_present'] != 0
+              ? 'camera_block' : null
+        : state.flag('can_restore') ? 'microphone_restore'
+        : state.flag('can_mute') && state.text('microphone') != 'muted' ? 'microphone_mute' : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (!client.operational || (state != null && kind == null))
+        Text(l['deviceCommandUnavailable']),
+      if (client.operational && state == null)
+        OutlinedButton.icon(
+          onPressed: enabled ? () => _query(const ToolsRequest.controls()) : null,
+          icon: const Icon(Icons.refresh), label: Text(l['checkDeviceControls'])),
+      if (kind != null)
+        FilledButton.tonalIcon(
+          key: ValueKey('tools.$kind'),
+          onPressed: enabled ? () => _apply(NativeControl.action(kind)) : null,
+          icon: Icon(switch (kind) {
+            'camera_block' => Icons.videocam_off_outlined,
+            'microphone_mute' => Icons.mic_off_outlined,
+            _ => Icons.restore,
+          }),
+          label: Text(l[_simpleAction(kind)])),
+      if (busy) Padding(padding: const EdgeInsets.only(top: 6), child: Text(l['actionPending'])),
+      if (issue != null)
+        Semantics(liveRegion: true, child: Text(issue!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(animation: client,
     builder: (context, _) {
+      if (widget.resource case final resource?) return _simpleControls(context, resource);
       final state = native;
       final enabled = client.canRequest && !dialogOpen;
       final controlsEnabled = enabled && client.operational && nativeSession == client.session;
@@ -203,7 +270,7 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
               const SizedBox(height: 12),
               Text(l['cameraLegacyWarning']),
               const SizedBox(height: 8),
-              TextField(controller: cameraInstance, maxLength: 2048,
+              TextField(controller: cameraInstance, maxLength: 2048, buildCounter: _hideCounter,
                 decoration: InputDecoration(labelText: l['cameraInstance'], border: const OutlineInputBorder(), isDense: true)),
               action('camera_restore_legacy', Icons.history,
                 controlsEnabled && state.flag('can_camera') ? () {
@@ -299,7 +366,7 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
             action('checkUpdates', Icons.system_update_alt, enabled ? () => _query(const ToolsRequest.checkUpdates()) : null),
           ]),
           const SizedBox(height: 12),
-          TextField(controller: policyPath, maxLength: 1024,
+          TextField(controller: policyPath, maxLength: 1024, buildCounter: _hideCounter,
             decoration: InputDecoration(labelText: l['policyFile'], border: const OutlineInputBorder(), isDense: true)),
           action('validatePolicy', Icons.rule, enabled ? () => _query(ToolsRequest.validatePolicy(
             policyPath.text.isEmpty ? null : policyPath.text)) : null),

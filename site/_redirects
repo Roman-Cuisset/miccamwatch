@@ -1,2 +1,15 @@
-# Cloudflare Pages serves index.html at / and 404.html for missing paths.
-# Deliberately no catch-all or SPA fallback: unknown paths retain status 404.
+# Older English URLs retain their path and deep links.
+/ /en/ 301
+/index.html /en/ 301
+/features /en/features 301
+/features.html /en/features 301
+/download /en/download 301
+/download.html /en/download 301
+/documentation /en/documentation 301
+/documentation.html /en/documentation 301
+/news /en/news 301
+/news.html /en/news 301
+/privacy /en/privacy 301
+/privacy.html /en/privacy 301
+/reference /en/reference 301
+/reference.html /en/reference 301

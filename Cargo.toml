@@ -33,6 +33,7 @@ linux-camera-helper = []
 # Opt-in presentation integration; native frontends remain the default.
 flutter-desktop = []
 packaged-desktop = ["flutter-desktop"]
+msi-actions = ["packaged-desktop"]
 
 [dependencies]
 anyhow = "1.0"

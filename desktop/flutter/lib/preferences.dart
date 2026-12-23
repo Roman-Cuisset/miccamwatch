@@ -29,6 +29,7 @@ class PreferenceCommandClient extends ChangeNotifier {
   String? _code;
   String? _detail;
   String? _error;
+  PreferenceKey? _feedbackKey;
 
   PreferenceView? get view => _view;
   String get session => _session;
@@ -42,6 +43,7 @@ class PreferenceCommandClient extends ChangeNotifier {
   String? get detail => _detail;
   /// Local localization key; native code/detail remain separate.
   String? get error => _error;
+  PreferenceKey? get feedbackKey => _feedbackKey;
 
   bool canChange(PreferenceKey key) => disabledReasonFor(key) == null;
 
@@ -106,6 +108,7 @@ class PreferenceCommandClient extends ChangeNotifier {
       _code = null;
       _detail = null;
       _error = null;
+      _feedbackKey = null;
     }
     _valid = true;
     if (observedSequence == _observedSequence) {
@@ -161,6 +164,7 @@ class PreferenceCommandClient extends ChangeNotifier {
     final operation = _PendingPreference(
         _nextId++, key, value, _observedSequence);
     _pending = operation;
+    _feedbackKey = key;
     _state = 'pending';
     _code = null;
     _detail = null;
@@ -223,10 +227,12 @@ class PreferencesPanel extends StatelessWidget {
     required this.client,
     required this.locale,
     this.nativePlatform,
+    this.advanced = true,
   });
   final PreferenceCommandClient client;
   final String locale;
   final String? nativePlatform;
+  final bool advanced;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +241,10 @@ class PreferencesPanel extends StatelessWidget {
     return AnimatedBuilder(animation: client, builder: (context, _) {
       final view = client.view;
       final values = view?.values;
+      final preferenceFeedback = client.feedbackKey != null &&
+          client.feedbackKey != PreferenceKey.desktopAppearance &&
+          client.feedbackKey != PreferenceKey.automaticUpdates &&
+          client.feedbackKey != PreferenceKey.monochromeIcons;
       final gate = client.disabledReasonFor(PreferenceKey.historyEnabled);
       Widget note(String text, {Key? key}) => Padding(
         key: key,
@@ -259,8 +269,8 @@ class PreferencesPanel extends StatelessWidget {
             ? (value) => client.request(key, value) : null,
       ));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (gate != null) note(labels[gate]),
-        if (view?.reason case final String reason when reason.isNotEmpty)
+        if (gate != null && gate != 'busy') note(labels[gate]),
+        if (view?.reason case final String reason when advanced && reason.isNotEmpty)
           note(reason),
         if (view != null && values != null) ...[
           group(labels['capture'], [
@@ -329,7 +339,7 @@ class PreferencesPanel extends StatelessWidget {
                     ? 'historyActive' : 'historyInactive'],
                 key: const ValueKey('preferences.historyStatus')),
           ]),
-          group(labels['assessment'], [
+          if (advanced) group(labels['assessment'], [
             note(labels['assessmentScope']),
             const SizedBox(height: 10),
             InputDecorator(
@@ -367,7 +377,7 @@ class PreferencesPanel extends StatelessWidget {
               note(labels['profileReadOnly']),
           ]),
         ],
-        if (client.state != null) Padding(
+        if (preferenceFeedback && client.state != null) Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Semantics(
             key: const ValueKey('preferences.commandStatus'),
@@ -378,9 +388,10 @@ class PreferencesPanel extends StatelessWidget {
                   ? theme.colorScheme.error : theme.colorScheme.primary),
           )),
         ),
-        if (client.detail case final String detail when detail.isNotEmpty)
+        if (client.detail case final String detail when preferenceFeedback && advanced &&
+            const ['failed', 'rejected', 'uncertain'].contains(client.state) && detail.isNotEmpty)
           note(detail),
-        if (client.error != null) note(labels[client.error!]),
+        if (preferenceFeedback && client.error != null) note(labels[client.error!]),
       ]);
     });
   }

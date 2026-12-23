@@ -1934,9 +1934,10 @@ impl FlutterFrontend {
         }
         let frame = self.frame();
         let theme = theme_override.unwrap_or_else(|| {
-            frame.preferences.values.map_or("system", |values| {
-                values.desktop_appearance.theme.as_str()
-            })
+            frame
+                .preferences
+                .values
+                .map_or("system", |values| values.desktop_appearance.theme.as_str())
         });
         self.ui
             .as_mut()
@@ -2707,7 +2708,10 @@ pub fn run_tray(
                 let settings_error = match Settings::load() {
                     Ok(mut current) => {
                         let desktop_error = match Settings::load_desktop() {
-                            Ok(desktop) => { current.desktop = desktop; None }
+                            Ok(desktop) => {
+                                current.desktop = desktop;
+                                None
+                            }
                             Err(error) => Some(format!("{error:#}")),
                         };
                         #[cfg(feature = "flutter-desktop")]
@@ -2787,7 +2791,10 @@ pub fn run_tray(
                             dispatcher.dispatch(access, action)
                         })?;
                         (summary, visual) = observation_status(&snapshot, lang);
-                        confirmed_capture = snapshot.accesses.iter().any(|access| access.activity == Activity::Active);
+                        confirmed_capture = snapshot
+                            .accesses
+                            .iter()
+                            .any(|access| access.activity == Activity::Active);
                         #[cfg(feature = "flutter-desktop")]
                         flutter.observe(Ok(snapshot), observed_at);
                     }
@@ -2872,23 +2879,26 @@ pub fn run_tray(
                     }
                 }
                 next_poll = Instant::now() + INTERVAL;
-                host.update(make_view(
-                    (summary.clone(), if action_error { "error" } else { visual }),
-                    mute,
-                    (camera_blocked, camera_error.as_deref()),
-                    &settings,
-                    lang,
-                    &feedback,
-                    MenuContext {
-                        lock,
-                        explicit_policy,
-                        inspection: &inspection.ui,
-                        #[cfg(target_os = "macos")]
-                        requested,
-                        #[cfg(target_os = "macos")]
-                        overview: &overview,
-                    },
-                ).with_confirmed_capture(confirmed_capture))?;
+                host.update(
+                    make_view(
+                        (summary.clone(), if action_error { "error" } else { visual }),
+                        mute,
+                        (camera_blocked, camera_error.as_deref()),
+                        &settings,
+                        lang,
+                        &feedback,
+                        MenuContext {
+                            lock,
+                            explicit_policy,
+                            inspection: &inspection.ui,
+                            #[cfg(target_os = "macos")]
+                            requested,
+                            #[cfg(target_os = "macos")]
+                            overview: &overview,
+                        },
+                    )
+                    .with_confirmed_capture(confirmed_capture),
+                )?;
                 #[cfg(all(target_os = "linux", not(feature = "flutter-desktop")))]
                 if show_initial_window {
                     if let Err(error) = host.show_window() {
@@ -3033,23 +3043,26 @@ pub fn run_tray(
                         }
                     }
                     next_poll = Instant::now();
-                    host.update(make_view(
-                        (summary.clone(), if action_error { "error" } else { visual }),
-                        mute,
-                        (camera_blocked, camera_error.as_deref()),
-                        &settings,
-                        lang,
-                        &feedback,
-                        MenuContext {
-                            lock,
-                            explicit_policy,
-                            inspection: &inspection.ui,
-                            #[cfg(target_os = "macos")]
-                            requested,
-                            #[cfg(target_os = "macos")]
-                            overview: &overview,
-                        },
-                    ).with_confirmed_capture(confirmed_capture))?;
+                    host.update(
+                        make_view(
+                            (summary.clone(), if action_error { "error" } else { visual }),
+                            mute,
+                            (camera_blocked, camera_error.as_deref()),
+                            &settings,
+                            lang,
+                            &feedback,
+                            MenuContext {
+                                lock,
+                                explicit_policy,
+                                inspection: &inspection.ui,
+                                #[cfg(target_os = "macos")]
+                                requested,
+                                #[cfg(target_os = "macos")]
+                                overview: &overview,
+                            },
+                        )
+                        .with_confirmed_capture(confirmed_capture),
+                    )?;
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -3226,7 +3239,11 @@ impl ksni::Tray for LinuxTray {
         .into()
     }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let color: [u8; 3] = match (self.view.monochrome, self.view.confirmed_capture, self.view.visual) {
+        let color: [u8; 3] = match (
+            self.view.monochrome,
+            self.view.confirmed_capture,
+            self.view.visual,
+        ) {
             (true, _, _) => [105, 105, 105],
             (false, true, _) => [210, 42, 54],
             (_, _, "idle") => [35, 180, 90],
@@ -3242,7 +3259,9 @@ impl ksni::Tray for LinuxTray {
                     "partial" => {
                         (14..=17).contains(&x) && ((8..=19).contains(&y) || (23..=25).contains(&y))
                     }
-                    "error" => (10..=22).contains(&x) && ((x - y).abs() <= 1 || (x + y - 32).abs() <= 1),
+                    "error" => {
+                        (10..=22).contains(&x) && ((x - y).abs() <= 1 || (x + y - 32).abs() <= 1)
+                    }
                     "ready" => {
                         ((11..=13).contains(&x) || (19..=21).contains(&x)) && (9..=23).contains(&y)
                     }

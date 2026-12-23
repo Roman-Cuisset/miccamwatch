@@ -35,7 +35,7 @@ SYSTEM_DLLS = frozenset(name + '.dll' for name in (
     'advapi32 bcrypt bcryptprimitives cfgmgr32 combase crypt32 d3d9 dbghelp '
     'dwmapi dxgi gdi32 imm32 iphlpapi kernel32 mf mfplat mfsensorgroup msvcrt ntdll '
     'ole32 oleacc oleaut32 opengl32 propsys psapi rpcrt4 setupapi shell32 '
-    'shlwapi uiautomationcore user32 uxtheme winmm wintrust ws2_32'
+    'msi shlwapi uiautomationcore user32 uxtheme winmm wintrust ws2_32'
 ).split())
 API_SETS = frozenset(name + '.dll' for name in (
     'api-ms-win-core-path-l1-1-0 api-ms-win-core-synch-l1-2-0 '

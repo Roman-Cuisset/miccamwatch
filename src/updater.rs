@@ -17,6 +17,8 @@ pub(crate) mod download;
 mod hybrid;
 #[cfg(feature = "packaged-desktop")]
 mod msi;
+#[cfg(feature = "msi-actions")]
+mod msi_actions;
 #[cfg(feature = "packaged-desktop")]
 mod portable;
 pub(crate) mod process;

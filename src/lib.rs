@@ -25,12 +25,12 @@ pub mod privacy;
 #[cfg(target_os = "linux")]
 #[path = "privacy/linux.rs"]
 pub mod privacy;
+#[cfg(feature = "flutter-desktop")]
+pub(crate) mod release_updates;
 pub mod settings;
 pub mod uninstall;
 #[cfg(windows)]
 pub mod updater;
-#[cfg(feature = "flutter-desktop")]
-pub(crate) mod release_updates;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[path = "updater/unix.rs"]
 pub mod updater;
