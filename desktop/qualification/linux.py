@@ -34,7 +34,7 @@ FLOORS = {'GLIBC': (2, 35), 'GLIBCXX': (3, 4, 30), 'CXXABI': (1, 3, 13)}
 def command(args, **kwargs):
     provided_env = kwargs.pop('env', None)
     env = dict(os.environ if provided_env is None else provided_env)
-    env['LC_ALL'] = 'C'  # machine-parsed readelf/ldd/gdbus output, not user locale
+    env['LC_ALL'] = 'C.UTF-8'  # Stable command output with Unicode SNI labels.
     return subprocess.run([str(a) for a in args], check=True, text=True,
                           capture_output=True, timeout=60, env=env, **kwargs).stdout
 

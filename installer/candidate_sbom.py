@@ -31,6 +31,8 @@ def enrich(path, revision):
          "mcw.exe on Windows and mcw on GNU/Linux and macOS"),
         ("win-tray", "MicCamWatch native Windows tray", package_version, source, "MIT",
          "mcw-tray.exe in Windows MSI and ZIP"),
+        ("win-msi", "MicCamWatch Windows Installer actions", package_version, source, "MIT",
+         "MicCamWatch Rust custom-action library embedded in the per-user Windows MSI"),
         ("mac-native", "MicCamWatch native macOS launcher and notification helper", package_version,
          source, "MIT", "AppKit launcher and MicCamWatchHelper.app in the sealed macOS bundle"),
         ("linux-helper", "MicCamWatch Linux camera helper", package_version, source, "MIT",

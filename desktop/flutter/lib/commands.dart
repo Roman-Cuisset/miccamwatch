@@ -329,7 +329,8 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
             if (requested) Text(ordinary['microphoneRecoveryAdvanced']),
             if (!requested && disabledReason != null && !client.pending)
               Text(ordinary['deviceCommandUnavailable']),
-            if (feedback != null) Semantics(liveRegion: true, child: Text(feedback)),
+            if (client.pending || warning) Semantics(liveRegion: true,
+              child: Text(ordinary[warning ? 'actionUnconfirmed' : 'actionPending'])),
             if (_confirmationChanged) Text(labels['changed']),
           ]);
         }

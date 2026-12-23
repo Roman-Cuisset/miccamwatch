@@ -16,6 +16,8 @@ const _labels = <String, List<String>>{
   'monitoringPartial': ['Partial monitoring', 'Surveillance partielle', 'Teilweise Überwachung', 'Supervisión parcial', '一部を監視中', '部分监控', 'Частичное наблюдение'],
   'monitoringUnavailable': ['Monitoring unavailable', 'Surveillance indisponible', 'Überwachung nicht verfügbar', 'Supervisión no disponible', '監視できません', '无法监控', 'Наблюдение недоступно'],
   'microphoneIsMuted': ['Microphone muted', 'Microphone en sourdine', 'Mikrofon stummgeschaltet', 'Micrófono silenciado', 'マイクはミュート中', '麦克风已静音', 'Микрофон выключен'],
+  'microphoneNotMuted': ['No mute detected', 'Aucune sourdine détectée', 'Keine Stummschaltung erkannt', 'No se ha detectado silencio', 'ミュートは検出されていません', '未检测到静音', 'Отключение звука не обнаружено'],
+  'microphonePartlyMuted': ['Some inputs are muted', 'Certaines entrées sont en sourdine', 'Einige Eingänge sind stummgeschaltet', 'Algunas entradas están silenciadas', '一部の入力はミュートされています', '部分输入已静音', 'Звук некоторых входов выключен'],
   'protectionNeedsAttention': ['Protection requested · check its status', 'Protection demandée · vérifiez son état', 'Schutz angefordert · Status prüfen', 'Protección solicitada · comprueba el estado', '保護を要求済み・状態を確認してください', '已请求保护 · 请检查状态', 'Защита запрошена · проверьте состояние'],
   'deviceCommandUnavailable': ['Control unavailable', 'Commande indisponible', 'Steuerung nicht verfügbar', 'Control no disponible', '操作できません', '操作不可用', 'Управление недоступно'],
   'checkDeviceControls': ['Check available controls', 'Vérifier les commandes disponibles', 'Verfügbare Steuerung prüfen', 'Comprobar controles disponibles', '使える操作を確認', '检查可用操作', 'Проверить доступные действия'],

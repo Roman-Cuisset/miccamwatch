@@ -2,10 +2,12 @@
 //! and calls MSI after stopping the tray. Direct MSI upgrades use these actions.
 use super::{process, transaction::ProtectionReservation};
 use anyhow::{Context, Result, ensure};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, ERROR_INSTALL_FAILURE, ERROR_SUCCESS, HANDLE},
+        Foundation::{
+            CloseHandle, ERROR_INSTALL_FAILURE, ERROR_SUCCESS, HANDLE, HWND, RPC_E_CHANGED_MODE,
+        },
         Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
         System::{
             ApplicationInstallationAndServicing::{
@@ -14,10 +16,25 @@ use windows::{
                 MsiGetPropertyW, MsiGetTargetPathW, MsiProcessMessage, MsiQueryProductStateW,
                 MsiRecordSetStringW, MsiSetPropertyW,
             },
-            Threading::{GetCurrentProcess, OpenProcessToken},
+            Com::{
+                CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+                CoUninitialize, IServiceProvider,
+            },
+            Threading::{
+                GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+            },
+            Variant::VARIANT,
+        },
+        UI::{
+            Shell::{
+                IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellWindows,
+                SID_STopLevelBrowser, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+                ShellWindows,
+            },
+            WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId},
         },
     },
-    core::{HSTRING, PCWSTR, PWSTR, w},
+    core::{BSTR, HSTRING, Interface, PCWSTR, PWSTR, w},
 };
 
 const RESTART: PCWSTR = w!("McwRestartPreviousTray");
@@ -67,9 +84,9 @@ fn installation_folder(install: MSIHANDLE) -> Result<PathBuf> {
     Ok(expected)
 }
 
-fn require_unelevated_process() -> Result<()> {
+pub(super) fn process_is_elevated(process: HANDLE) -> Result<bool> {
     let mut token = HANDLE::default();
-    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }?;
+    unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) }?;
     let mut elevation = TOKEN_ELEVATION::default();
     let mut length = 0;
     let result = unsafe {
@@ -84,11 +101,95 @@ fn require_unelevated_process() -> Result<()> {
         result
     };
     result?;
-    ensure!(
-        elevation.TokenIsElevated == 0,
-        "open the per-user MSI normally from your desktop to restart MicCamWatch safely"
-    );
-    Ok(())
+    Ok(elevation.TokenIsElevated != 0)
+}
+
+struct Apartment(bool);
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { CoUninitialize() };
+        }
+    }
+}
+
+struct DesktopLauncher {
+    shell: IShellDispatch2,
+    _apartment: Apartment,
+}
+
+impl DesktopLauncher {
+    fn for_elevated_installer() -> Result<Option<Self>> {
+        if !process_is_elevated(unsafe { GetCurrentProcess() })? {
+            return Ok(None);
+        }
+        // The Installer's custom-action server can have an elevated primary
+        // token even when installing a per-user package. Delegate to the actual
+        // desktop shell. Do not copy tokens or start the tray as the server.
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        if initialized != RPC_E_CHANGED_MODE {
+            initialized.ok()?;
+        }
+        let apartment = Apartment(initialized.is_ok());
+        let windows: IShellWindows =
+            unsafe { CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER) }
+                .context("could not connect to the Windows desktop shell")?;
+        let mut desktop = 0;
+        let dispatch = unsafe {
+            windows.FindWindowSW(
+                &VARIANT::from(0),
+                &VARIANT::default(),
+                SWC_DESKTOP,
+                &mut desktop,
+                SWFO_NEEDDISPATCH,
+            )
+        }?;
+        let shell_window = unsafe { GetShellWindow() };
+        ensure!(
+            desktop != 0 && !shell_window.0.is_null(),
+            "no interactive Windows desktop shell"
+        );
+        let (mut owner, mut shell_owner) = (0, 0);
+        unsafe {
+            GetWindowThreadProcessId(HWND(desktop as u32 as usize as *mut _), Some(&mut owner));
+            GetWindowThreadProcessId(shell_window, Some(&mut shell_owner));
+        }
+        ensure!(
+            owner != 0 && owner == shell_owner,
+            "desktop shell identity unavailable"
+        );
+        let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, owner) }?;
+        let authorized = (|| -> Result<()> {
+            crate::windows_control::require_same_interactive_user(process.0, owner)?;
+            ensure!(
+                !process_is_elevated(process)?,
+                "the Windows desktop shell is elevated"
+            );
+            Ok(())
+        })();
+        let _ = unsafe { CloseHandle(process) };
+        authorized?;
+        let services: IServiceProvider = dispatch.cast()?;
+        let browser: IShellBrowser = unsafe { services.QueryService(&SID_STopLevelBrowser) }?;
+        let view = unsafe { browser.QueryActiveShellView() }?;
+        let folder: IShellFolderViewDual = unsafe { view.GetItemObject(SVGIO_BACKGROUND) }?;
+        let shell = unsafe { folder.Application() }?.cast()?;
+        Ok(Some(Self {
+            shell,
+            _apartment: apartment,
+        }))
+    }
+
+    fn start_tray(&self, image: &Path) -> Result<()> {
+        use std::os::windows::ffi::OsStrExt;
+        let path = BSTR::from_wide(&image.as_os_str().encode_wide().collect::<Vec<_>>());
+        let empty = VARIANT::default();
+        unsafe {
+            self.shell
+                .ShellExecute(&path, &empty, &empty, &VARIANT::from("open"), &empty)
+        }?;
+        Ok(())
+    }
 }
 
 fn stop_tray(install: MSIHANDLE) -> Result<()> {
@@ -103,7 +204,8 @@ fn stop_tray(install: MSIHANDLE) -> Result<()> {
         return Ok(());
     };
     tray.require_installer_user()?;
-    require_unelevated_process()?;
+    let _launcher = DesktopLauncher::for_elevated_installer()
+        .context("an ordinary-user tray restart could not be arranged")?;
     let _protection = ProtectionReservation::acquire().context(
         "an active or pending MicCamWatch protection prevents a safe MSI upgrade; the tray was left running",
     )?;
@@ -141,13 +243,17 @@ fn restart_tray(install: MSIHANDLE, committed: bool) -> Result<()> {
         !unsafe { MsiGetMode(install, MSIRUNMODE_REBOOTATEND) }.as_bool(),
         "an operating system restart is required to complete the installation"
     );
-    require_unelevated_process()?;
     let folder = installation_folder(install)?;
     let companion = folder.join("mcw-tray.exe");
     if let Some(tray) = process::installed_running_tray(&folder.join("mcw.exe"), &companion)? {
-        tray.require_installer_user()?;
+        tray.verify_msi_restart()?;
     } else {
-        process::restart_installed_tray_for_msi(&companion)?;
+        if let Some(launcher) = DesktopLauncher::for_elevated_installer()? {
+            launcher.start_tray(&companion)?;
+        } else {
+            process::restart_installed_tray_for_msi(&companion)?;
+        }
+        process::wait_for_installed_tray(&companion)?;
     }
     report(
         install,

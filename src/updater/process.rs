@@ -189,6 +189,16 @@ impl RunningTray {
         crate::windows_control::require_same_interactive_user(self.process.0, self.pid)
     }
 
+    #[cfg(feature = "msi-actions")]
+    pub(crate) fn verify_msi_restart(&self) -> Result<()> {
+        self.require_installer_user()?;
+        anyhow::ensure!(
+            !super::msi_actions::process_is_elevated(self.process)?,
+            "the tray is running with elevated privileges"
+        );
+        Ok(())
+    }
+
     pub(crate) fn open_window(&self) -> Result<()> {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(self.window, Some(&mut pid)) };
@@ -290,8 +300,6 @@ impl RunningTray {
 
 #[cfg(feature = "msi-actions")]
 pub(crate) fn restart_installed_tray_for_msi(target: &Path) -> Result<()> {
-    use std::time::{Duration, Instant};
-
     let directory = target
         .parent()
         .context("missing installed tray directory")?;
@@ -305,11 +313,16 @@ pub(crate) fn restart_installed_tray_for_msi(target: &Path) -> Result<()> {
         directory: Some(directory.to_owned()),
         environment: None,
     };
-    launch.restart()?;
+    launch.restart()
+}
+
+#[cfg(feature = "msi-actions")]
+pub(crate) fn wait_for_installed_tray(target: &Path) -> Result<()> {
+    use std::time::{Duration, Instant};
     let deadline = Instant::now() + Duration::from_secs(8);
     loop {
         if let Some(tray) = owned_running_tray(target)? {
-            tray.require_installer_user()?;
+            tray.verify_msi_restart()?;
             return Ok(());
         }
         anyhow::ensure!(

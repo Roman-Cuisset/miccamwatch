@@ -293,6 +293,13 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('preferences.commandStatus')), findsNothing);
     expect(find.textContaining('Saved preference readback'), findsNothing);
+    final search = find.byKey(const ValueKey('settings.search'));
+    await tester.enterText(search, 'mises à jour');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('settings.mode.true')), findsNothing);
+    expect(find.text(Labels('fr')['checkUpdates']), findsOneWidget);
+    await tester.enterText(search, 'affichage');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('settings.mode.true')));
     await tester.pump();
     final mode = sent.lastWhere((event) => event['type'] == 'preferences_command')['request'] as Map;

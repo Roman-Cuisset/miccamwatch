@@ -520,11 +520,12 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     final search = settingsSearch.trim().toLowerCase();
     bool matches(List<String> keys) => search.isEmpty || keys.any((key) => l[key].toLowerCase().contains(search));
     return [
-      TextFormField(initialValue: settingsSearch,
+      TextFormField(key: const ValueKey('settings.search'), initialValue: settingsSearch,
         decoration: InputDecoration(labelText: l['settingsSearch'], prefixIcon: const Icon(Icons.search)),
         onChanged: (value) => setState(() => settingsSearch = value)),
       const SizedBox(height: 16),
-      if (matches(['appearanceTheme', 'interfaceLanguage', 'simpleMode', 'advancedMode', 'firstRun', 'resetAppearance', 'monochromeIcons'])) ...[
+      if (matches(['appearanceTheme', 'interfaceLanguage', 'interfaceMode',
+        'simpleMode', 'advancedMode', 'firstRun', 'resetAppearance', 'monochromeIcons'])) ...[
         Text(l['appearanceTheme'], style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 6, children: [
@@ -696,6 +697,13 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     final activity = session.isLive && session.sequence != 0 && resource != null
         ? snapshot!.activity(resource) : 'unknown';
     final protection = session.isLive ? snapshot?.protection(name) : null;
+    final protectionState = protection?['state'] as String? ?? 'unknown';
+    final protectionLabel = advanced ? protectionState : switch (protectionState) {
+      'muted' => 'microphoneIsMuted',
+      'unmuted' => 'microphoneNotMuted',
+      'mixed' => 'microphonePartlyMuted',
+      _ => protectionState,
+    };
     return _panel(c, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Icon(name == 'microphone' ? Icons.mic_none : Icons.videocam_outlined,
         color: c.secondary, size: 22), const SizedBox(width: 8),
@@ -718,9 +726,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       const SizedBox(height: 10),
       Divider(color: c.border, height: 1),
       const SizedBox(height: 10),
-      Text(l[!advanced && protection?['state'] == 'muted' ? 'microphoneIsMuted'
-          : protection?['state'] as String? ?? 'unknown'],
-        style: c.type(14, bold: true)),
+      Text(l[protectionLabel], style: c.type(14, bold: true)),
       if (advanced) ...[
       const SizedBox(height: 4),
       Text('${l['requested']}: ${_truth(l, protection?['requested'])}',

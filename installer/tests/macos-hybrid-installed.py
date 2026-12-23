@@ -190,12 +190,22 @@ def run_app(app, env, proof, route="direct", probe=None):
                                               stdout=log, stderr=subprocess.STDOUT)
                 until(lambda: "statusItem registered visible=true" in proof.read_text(errors="replace"),
                       "AppKit menu did not register")
-                children = [(pid, path) for pid, parent, path in processes() if parent == menu_owner.pid]
-                require(not any(path == flutter for _, path in children), "Background tray already opened Flutter")
-                helpers = [(pid, path) for pid, path in children if path.name == "MicCamWatchHelper"]
-                require(len(helpers) == 1, "No unique owned AppKit menu host")
-                helper_pid, helper_path = helpers[0]
                 embedded = app / "Contents/Helpers/MicCamWatchHelper.app/Contents/MacOS/MicCamWatchHelper"
+                def menu_helper():
+                    children = [(pid, path) for pid, parent, path in processes() if parent == menu_owner.pid]
+                    require(not any(path == flutter for _, path in children), "Background tray already opened Flutter")
+                    helpers = []
+                    for pid, path in children:
+                        if path != embedded:
+                            continue
+                        args = subprocess.run(
+                            ["/bin/ps", "-ww", "-p", str(pid), "-o", "command="],
+                            capture_output=True, text=True, timeout=5,
+                        )
+                        if args.returncode == 0 and args.stdout.strip() == f"{embedded} desktop":
+                            helpers.append((pid, path))
+                    return helpers[0] if len(helpers) == 1 else None
+                helper_pid, helper_path = until(menu_helper, "No unique owned AppKit menu host")
                 require(digest(helper_path) == digest(embedded), "Owned AppKit host bytes differ")
                 command(probe, "menu", helper_pid, helper_path)
             else:

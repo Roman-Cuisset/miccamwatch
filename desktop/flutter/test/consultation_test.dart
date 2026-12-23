@@ -118,6 +118,7 @@ ConsultationClient clientFor(
 Widget host(
   ConsultationClient client, {
   bool diagnostics = false,
+  bool advanced = true,
   String locale = 'en',
   Brightness brightness = Brightness.light,
 }) => MaterialApp(
@@ -127,7 +128,7 @@ Widget host(
       padding: const EdgeInsets.all(16),
       child: diagnostics
           ? DetailedDiagnosticsPanel(client: client, locale: locale)
-          : HistoryPanel(client: client, locale: locale),
+          : HistoryPanel(client: client, locale: locale, advanced: advanced),
     ),
   ),
 );
@@ -678,6 +679,25 @@ void main() {
   });
 
   group('usable pages', () {
+    testWidgets('simple history searches app names and labels prior availability without a capture claim',
+      (tester) async {
+        final client = clientFor([])..update(view(), sessionA, 1, true);
+        await client.refreshHistory();
+        final availability = entry(application: 'Camera Browser')
+          ..addAll({'resource': 'camera', 'activity': 'ready', 'action': 'start', 'confidence': 'low'});
+        final active = entry(application: 'Audio Recorder')..['action'] = 'start';
+        client.update(view(completion: result(history: page(events: [availability, active]))),
+          sessionA, 2, true);
+        await tester.pumpWidget(host(client, advanced: false));
+        expect(find.text('Camera · Device detected · use unconfirmed'), findsOneWidget);
+        expect(find.text('Microphone · Started'), findsOneWidget);
+        expect(find.text(nativeTime), findsNothing);
+        await tester.enterText(find.byKey(const ValueKey('history.search')), 'browser');
+        await tester.pump();
+        expect(find.text('Camera Browser'), findsOneWidget);
+        expect(find.text('Audio Recorder'), findsNothing);
+      });
+
     testWidgets(
       'real refresh and load-more interactions use exact cursors and stop at the end',
       (tester) async {
