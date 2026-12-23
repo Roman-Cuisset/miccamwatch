@@ -5,9 +5,7 @@ use anyhow::{Context, Result, ensure};
 use std::path::{Path, PathBuf};
 use windows::{
     Win32::{
-        Foundation::{
-            CloseHandle, ERROR_INSTALL_FAILURE, ERROR_SUCCESS, HANDLE, HWND, RPC_E_CHANGED_MODE,
-        },
+        Foundation::{CloseHandle, ERROR_INSTALL_FAILURE, ERROR_SUCCESS, HANDLE, HWND},
         Security::{
             GetTokenInformation, TOKEN_ELEVATION, TOKEN_ELEVATION_TYPE, TOKEN_QUERY,
             TokenElevation, TokenElevationType, TokenElevationTypeFull,
@@ -21,7 +19,7 @@ use windows::{
             },
             Com::{
                 CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-                CoUninitialize, IServiceProvider,
+                CoUninitialize, IDispatch, IServiceProvider,
             },
             Threading::{
                 GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -152,26 +150,18 @@ impl Drop for Apartment {
     }
 }
 
-struct DesktopLauncher {
-    shell: IShellDispatch2,
-    _apartment: Apartment,
-}
-
-impl DesktopLauncher {
-    fn for_elevated_installer(require_non_elevated: bool) -> Result<Option<Self>> {
-        let (elevated, uac_full) = process_elevation(unsafe { GetCurrentProcess() })?;
-        if !elevated {
-            return Ok(None);
-        }
-        let require_non_elevated = require_non_elevated || uac_full;
-        // The Installer's custom-action server can have an elevated primary
-        // token even when installing a per-user package. Delegate to the actual
-        // desktop shell. Do not copy tokens or start the tray as the server.
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-        if initialized != RPC_E_CHANGED_MODE {
-            initialized.ok()?;
-        }
-        let apartment = Apartment(initialized.is_ok());
+fn with_desktop_shell<T: Send + 'static>(
+    require_non_elevated: bool,
+    run: impl FnOnce(&IShellDispatch2) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    // Windows Installer custom-action servers run on an MTA thread. Shell
+    // browser/folder-view interfaces require an STA apartment (otherwise
+    // QueryInterface fails with E_NOINTERFACE / 0x80004002).
+    std::thread::spawn(move || -> Result<T> {
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
+            .ok()
+            .context("could not initialize COM STA for desktop shell")?;
+        let _apartment = Apartment(true);
         let windows: IShellWindows =
             unsafe { CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER) }
                 .context("could not connect to the Windows desktop shell")?;
@@ -209,27 +199,46 @@ impl DesktopLauncher {
         })();
         let _ = unsafe { CloseHandle(process) };
         authorized?;
-        let services: IServiceProvider = dispatch.cast()?;
-        let browser: IShellBrowser = unsafe { services.QueryService(&SID_STopLevelBrowser) }?;
-        let view = unsafe { browser.QueryActiveShellView() }?;
-        let folder: IShellFolderViewDual = unsafe { view.GetItemObject(SVGIO_BACKGROUND) }?;
-        let shell = unsafe { folder.Application() }?.cast()?;
-        Ok(Some(Self {
-            shell,
-            _apartment: apartment,
-        }))
-    }
+        let services: IServiceProvider = dispatch.cast().context("desktop IServiceProvider")?;
+        let browser: IShellBrowser = unsafe { services.QueryService(&SID_STopLevelBrowser) }
+            .context("desktop IShellBrowser")?;
+        let view = unsafe { browser.QueryActiveShellView() }.context("desktop IShellView")?;
+        let background: IDispatch = unsafe { view.GetItemObject(SVGIO_BACKGROUND) }
+            .context("desktop background IDispatch")?;
+        let folder: IShellFolderViewDual =
+            background.cast().context("desktop IShellFolderViewDual")?;
+        let shell: IShellDispatch2 = unsafe { folder.Application() }
+            .context("desktop folder Application")?
+            .cast()
+            .context("desktop IShellDispatch2")?;
+        run(&shell)
+    })
+    .join()
+    .map_err(|_| anyhow::anyhow!("desktop shell worker thread panicked"))?
+}
 
-    fn start_tray(&self, image: &Path) -> Result<()> {
+fn verify_desktop_launcher(require_non_elevated: bool) -> Result<()> {
+    let (elevated, uac_full) = process_elevation(unsafe { GetCurrentProcess() })?;
+    if !elevated {
+        return Ok(());
+    }
+    with_desktop_shell(require_non_elevated || uac_full, |_| Ok(()))
+}
+
+fn start_tray_via_desktop_if_elevated(image: &Path, require_non_elevated: bool) -> Result<bool> {
+    let (elevated, uac_full) = process_elevation(unsafe { GetCurrentProcess() })?;
+    if !elevated {
+        return Ok(false);
+    }
+    let image = image.to_path_buf();
+    with_desktop_shell(require_non_elevated || uac_full, move |shell| {
         use std::os::windows::ffi::OsStrExt;
         let path = BSTR::from_wide(&image.as_os_str().encode_wide().collect::<Vec<_>>());
         let empty = VARIANT::default();
-        unsafe {
-            self.shell
-                .ShellExecute(&path, &empty, &empty, &VARIANT::from("open"), &empty)
-        }?;
+        unsafe { shell.ShellExecute(&path, &empty, &empty, &VARIANT::from("open"), &empty) }?;
         Ok(())
-    }
+    })?;
+    Ok(true)
 }
 
 fn stop_tray(install: MSIHANDLE) -> Result<()> {
@@ -248,7 +257,7 @@ fn stop_tray(install: MSIHANDLE) -> Result<()> {
     let (_, installer_uac_full) = process_elevation(unsafe { GetCurrentProcess() })?;
     let require_non_elevated =
         requires_non_elevated_restart(tray_elevated, tray_uac_full, installer_uac_full);
-    let _launcher = DesktopLauncher::for_elevated_installer(require_non_elevated)
+    verify_desktop_launcher(require_non_elevated)
         .context("an ordinary-user tray restart could not be arranged")?;
     let _protection = ProtectionReservation::acquire().context(
         "an active or pending MicCamWatch protection prevents a safe MSI upgrade; the tray was left running",
@@ -306,9 +315,7 @@ fn restart_tray(install: MSIHANDLE, committed: bool) -> Result<()> {
     if let Some(tray) = process::installed_running_tray(&folder.join("mcw.exe"), &companion)? {
         tray.verify_msi_restart(require_non_elevated)?;
     } else {
-        if let Some(launcher) = DesktopLauncher::for_elevated_installer(require_non_elevated)? {
-            launcher.start_tray(&companion)?;
-        } else {
+        if !start_tray_via_desktop_if_elevated(&companion, require_non_elevated)? {
             process::restart_installed_tray_for_msi(&companion)?;
         }
         process::wait_for_installed_tray(&companion, require_non_elevated)?;
@@ -397,5 +404,16 @@ mod tests {
         assert!(verify_target_elevation(false, false, true).is_ok());
         assert!(verify_target_elevation(false, false, false).is_ok());
         assert!(verify_target_elevation(true, false, false).is_ok());
+    }
+
+    #[test]
+    fn desktop_shell_resolves_from_mta_thread_in_interactive_session() -> Result<()> {
+        use windows::Win32::System::Com::COINIT_MULTITHREADED;
+        if unsafe { GetShellWindow() }.0.is_null() {
+            return Ok(());
+        }
+        let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let _apartment = Apartment(initialized.is_ok());
+        with_desktop_shell(false, |_| Ok(()))
     }
 }
