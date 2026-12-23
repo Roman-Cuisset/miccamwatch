@@ -196,13 +196,13 @@ def run_app(app, env, proof, route="direct", probe=None):
                     require(not any(path == flutter for _, path in children), "Background tray already opened Flutter")
                     helpers = []
                     for pid, path in children:
-                        if path != embedded:
+                        if path.name != "MicCamWatchHelper":
                             continue
                         args = subprocess.run(
                             ["/bin/ps", "-ww", "-p", str(pid), "-o", "command="],
                             capture_output=True, text=True, timeout=5,
                         )
-                        if args.returncode == 0 and args.stdout.strip() == f"{embedded} desktop":
+                        if args.returncode == 0 and args.stdout.strip() == f"{path} desktop":
                             helpers.append((pid, path))
                     return helpers[0] if len(helpers) == 1 else None
                 helper_pid, helper_path = until(menu_helper, "No unique owned AppKit menu host")

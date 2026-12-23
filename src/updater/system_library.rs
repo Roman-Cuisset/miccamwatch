@@ -1,12 +1,15 @@
-use anyhow::{Context, Result, ensure};
-use std::{ffi::CStr, path::PathBuf};
+#[cfg(feature = "packaged-desktop")]
+use anyhow::Context;
+use anyhow::{Result, ensure};
+#[cfg(feature = "packaged-desktop")]
+use std::ffi::CStr;
+use std::path::PathBuf;
+use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
+#[cfg(feature = "packaged-desktop")]
 use windows::{
     Win32::{
         Foundation::{FreeLibrary, HMODULE},
-        System::{
-            LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
-            SystemInformation::GetSystemDirectoryW,
-        },
+        System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
     },
     core::{PCSTR, PCWSTR},
 };
@@ -21,8 +24,10 @@ pub(crate) fn system_directory() -> Result<PathBuf> {
     Ok(PathBuf::from(String::from_utf16(&buffer[..length])?))
 }
 
+#[cfg(feature = "packaged-desktop")]
 pub(super) struct SystemLibrary(HMODULE);
 
+#[cfg(feature = "packaged-desktop")]
 impl SystemLibrary {
     pub(super) fn load(name: &str) -> Result<Self> {
         ensure!(
@@ -51,6 +56,7 @@ impl SystemLibrary {
     }
 }
 
+#[cfg(feature = "packaged-desktop")]
 impl Drop for SystemLibrary {
     fn drop(&mut self) {
         unsafe {

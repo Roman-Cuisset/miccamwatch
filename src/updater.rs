@@ -24,7 +24,7 @@ mod portable;
 pub(crate) mod process;
 #[cfg(feature = "packaged-desktop")]
 mod recovery;
-#[cfg(feature = "packaged-desktop")]
+#[cfg(any(feature = "packaged-desktop", feature = "flutter-desktop"))]
 pub(crate) mod system_library;
 pub(crate) mod transaction;
 #[cfg(feature = "packaged-desktop")]
