@@ -40,15 +40,17 @@ screenshots of the 0.21.0 windows. Their
 
 | Channel | What is available |
 | --- | --- |
-| **[v0.22.2](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.2)** | Windows x64, Linux x64/ARM64, and macOS Apple Silicon/Intel. |
-| **Previous release: [v0.21.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.21.0)** | Native Win32, GTK and AppKit consultation windows. |
+| **[v0.23.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.23.0)** | Windows x64, Linux x64/ARM64, and macOS Apple Silicon/Intel. |
+| **Previous release: [v0.22.2](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.2)** | Hybrid Flutter consultation window across all five targets. |
 
 The consultation window runs in a separate Flutter process. Rust owns
 monitoring, controls, the tray and local data. Closing the window leaves the
-tray and monitor running. When upgrading from v0.21.0, use the per-user MSI
-or replace the complete archive or application bundle for your system.
-[Release notes](docs/RELEASE_0.22.2_NOTES.md) ·
-[Qualification and source provenance](https://github.com/Roman-Cuisset/miccamwatch/actions/runs/45957355443).
+tray and monitor running. When upgrading an existing Windows MSI installation,
+run the new per-user MSI (a running resident tray restarts automatically after
+the upgrade); on portable Windows, Linux, and macOS, replace the complete
+archive or application bundle for your system.
+[Release notes](docs/RELEASE_0.23.0_NOTES.md) ·
+[Qualification and source provenance](https://github.com/Roman-Cuisset/miccamwatch/actions/runs/51399720596).
 
 ## Features
 
@@ -65,7 +67,7 @@ media recorder. Runtime requirements and permissions differ by platform.
 
 ## Supported Operating Systems
 
-The following platforms are supported in v0.22.2:
+The following platforms are supported in v0.23.0:
 
 | Platform | Monitoring | Controls and prerequisites |
 | --- | --- | --- |
@@ -86,10 +88,10 @@ See [platform limits](docs/USAGE.md#observation-and-control-limits).
 
 ### Windows — MSI or portable ZIP
 
-Download the [v0.22.2 MSI](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/miccamwatch-hybrid-windows-x86_64.msi)
+Download the [v0.23.0 MSI](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/miccamwatch-hybrid-windows-x86_64.msi)
 for a per-user installation, PATH registration, and a Start Menu entry.
 To upgrade an existing MSI installation, run the new MSI. For a portable
-installation, use the [complete v0.22.2 ZIP](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/miccamwatch-hybrid-windows-x86_64.zip)
+installation, use the [complete v0.23.0 ZIP](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/miccamwatch-hybrid-windows-x86_64.zip)
 in a separate user-owned folder.
 Open a new terminal after MSI installation; for a ZIP, run the executables from
 its extracted directory or configure PATH explicitly.
@@ -108,9 +110,9 @@ consultation. Autostart launches the tray in the background.
 
 ### macOS — native application
 
-Choose the matching v0.22.2 DMG.
-[Apple Silicon](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/miccamwatch-hybrid-macos-aarch64.dmg) ·
-[Intel](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/miccamwatch-hybrid-macos-x86_64.dmg).
+Choose the matching v0.23.0 DMG.
+[Apple Silicon](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/miccamwatch-hybrid-macos-aarch64.dmg) ·
+[Intel](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/miccamwatch-hybrid-macos-x86_64.dmg).
 Mount it, drag `MicCamWatch.app` to Applications, then open the copied application.
 The menu-bar icon opens the Flutter consultation window and provides access to native controls.
 
@@ -122,9 +124,9 @@ Do not bypass Gatekeeper or quarantine protections.
 ### Linux — managed hybrid bundle
 
 Choose the matching archive and verify it against the release's
-[`SHA256SUMS`](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/SHA256SUMS).
-[x64](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/miccamwatch-hybrid-linux-x86_64.tar.gz) ·
-[ARM64](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.22.2/miccamwatch-hybrid-linux-aarch64.tar.gz).
+[`SHA256SUMS`](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/SHA256SUMS).
+[x64](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/miccamwatch-hybrid-linux-x86_64.tar.gz) ·
+[ARM64](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.23.0/miccamwatch-hybrid-linux-aarch64.tar.gz).
 
 Use the reviewed Python installer from the tagged source to install the complete
 bundle under your user account. The legacy one-line Unix installer serves the

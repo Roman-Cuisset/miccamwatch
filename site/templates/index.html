@@ -112,9 +112,7 @@ python3 miccamwatch-v__MCW_VERSION__/installer/hybrid_linux_install.py \
         <p>{{ home.p.les-attestations-github-renseignent-la-provenance-de-build }}</p>
         <div class="code-block"><pre><code id="attest-command">gh attestation verify ./miccamwatch-hybrid-linux-x86_64.tar.gz \
   --repo Roman-Cuisset/miccamwatch \
-  --signer-workflow Roman-Cuisset/miccamwatch/.github/workflows/publish-0222.yml \
-  --source-ref refs/heads/work/qualify-0222 \
-  --predicate-type https://github.com/Roman-Cuisset/miccamwatch/release-assembly/v1 \
+  --signer-workflow Roman-Cuisset/miccamwatch/.github/workflows/ci.yml \
   --source-digest __MCW_ASSEMBLY__ \
   --signer-digest __MCW_ASSEMBLY__ \
   --deny-self-hosted-runners</code></pre><button type="button" class="copy-button" data-copy="attest-command" hidden>{{ home.button.copy-button-6 }}</button></div>

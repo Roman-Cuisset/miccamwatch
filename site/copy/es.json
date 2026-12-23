@@ -109,6 +109,7 @@
     "¿Cómo informo de un problema?|Abre un ticket de GitHub con versión, sistema y pasos. Quita los datos personales de los adjuntos."
   ],
   "news": [
+    "Vista diaria más sencilla y actualizaciones fluidas en Windows|Modos simple y avanzado, controles directos en las tarjetas de micrófono y cámara, historial local con búsqueda y hora local, tema del sistema y reinicio automático del menú residente tras actualizar el MSI de Windows.",
     "Flutter desde Finder y el menú de macOS|Se corrigió el inicio en Intel y Apple Silicon dentro de Applications. Las cinco plataformas vuelven a compartir versión estable.",
     "Correctivo de Windows|Se restauró el inicio de Flutter desde el acceso directo y el menú. Se completaron traducciones.",
     "Primera versión híbrida con Flutter|Nueva ventana Flutter con motor Rust e icono nativo.",

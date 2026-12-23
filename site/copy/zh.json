@@ -109,6 +109,7 @@
     "怎样报告问题？|在 GitHub 上写明版本、系统和复现步骤。提交前请从日志与截图中移除个人信息。"
   ],
   "news": [
+    "更简洁的日常视图与顺畅的 Windows 升级|新增简洁与高级显示模式、麦克风与摄像头卡片内直接控制、支持搜索与本地时间的本地历史、系统主题跟随以及 Windows MSI 升级后托盘自动重启。",
     "从 Finder 和 macOS 菜单启动 Flutter|修复 Intel 与 Apple Silicon 在 Applications 目录中的启动问题，五个目标重新共用同一稳定版。",
     "Windows 修复版|恢复从快捷方式和托盘启动 Flutter，并补充托盘菜单翻译。",
     "首个 Flutter 混合版本|在 Rust 引擎和本机托盘图标旁加入 Flutter 窗口。",

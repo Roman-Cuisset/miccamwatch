@@ -1,12 +1,15 @@
 # Changelog
 
-## v0.23.0 — Unreleased
+## v0.23.0 — 2026-12-23
 
 - Added simple and advanced views, with the display mode in Settings. The simple overview brings available microphone and camera controls into their cards.
 - Separated confirmed activity from device availability. History can be searched and shows local times, with process details available on demand.
 - Added system theme support, explicit theme selection, a first-run guide, saved navigation and configurable update checks.
 - Updated the Windows MSI upgrade flow to restart a previously running resident tray after a successful per-user upgrade.
+- Updated `self_update` to `1.3.4` (`cargo audit`: zero known vulnerabilities) and localized Windows `sensor_activity` diagnostics across all seven languages.
 - Improved the public site in seven languages and redirected older English URLs to their canonical pages.
+
+[Release notes and limits](docs/RELEASE_0.23.0_NOTES.md).
 
 ## v0.22.2 — 2026-11-27
 

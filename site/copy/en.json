@@ -109,6 +109,7 @@
     "How can I report a problem?|Open a GitHub issue with your version, system, and steps to reproduce. Remove personal data from logs and screenshots."
   ],
   "news": [
+    "Simpler everyday view and seamless Windows upgrades|Simple and advanced display modes, direct controls in overview cards, searchable local history with local times, system theme support, and automatic Windows tray restart after MSI upgrades.",
     "Flutter from Finder and the macOS menu|Intel and Apple Silicon fixes, tested under the real Applications folder. The five targets share one stable version again.",
     "Windows fix|Restored Flutter startup from the shortcut and tray, and completed tray translations.",
     "First hybrid Flutter release|New Flutter window alongside the Rust engine and the native tray.",

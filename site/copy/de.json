@@ -109,6 +109,7 @@
     "Wie melde ich einen Fehler?|Nennen Sie in einem GitHub-Issue Version, System und Schritte. Entfernen Sie private Inhalte aus Anhängen."
   ],
   "news": [
+    "Einfachere Alltagsansicht und nahtlose Windows-Upgrades|Einfacher und erweiterter Modus, direkte Steuerung in den Mikrofon- und Kamerakarten, durchsuchbarer lokaler Verlauf mit Ortszeit, Systemdesign und automatischer Tray-Neustart nach Windows-MSI-Upgrades.",
     "Flutter über Finder und macOS-Menü|Startkorrektur für Intel und Apple Silicon im Systemordner Applications. Ein gemeinsamer stabiler Stand für fünf Ziele.",
     "Windows-Korrektur|Flutter startet erneut über Tastenkürzel und Tray. Fehlende Menütexte wurden ergänzt.",
     "Erste hybride Flutter-Version|Neue Flutter-Ansicht mit Rust-Motor und nativem Tray.",

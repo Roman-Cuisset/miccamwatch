@@ -242,8 +242,7 @@ function download(t, lang, release, message) {
       <a href="${assetLink(release.version, 'miccamwatch-sbom.spdx.json')}">SBOM (SPDX)</a><a href="${releaseLink(release.version)}">${e(t.notes)}</a></div>
       <pre><code>gh attestation verify ./miccamwatch-hybrid-linux-x86_64.tar.gz \\
   --repo Roman-Cuisset/miccamwatch \\
-  --predicate-type https://github.com/Roman-Cuisset/miccamwatch/release-assembly/v1 \\
-  --signer-workflow Roman-Cuisset/miccamwatch/.github/workflows/publish-0222.yml \\
+  --signer-workflow Roman-Cuisset/miccamwatch/.github/workflows/ci.yml \\
   --source-digest ${e(release.assembly)} \\
   --signer-digest ${e(release.assembly)} \\
   --deny-self-hosted-runners</code></pre>
