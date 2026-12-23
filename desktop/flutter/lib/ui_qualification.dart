@@ -337,6 +337,8 @@ class UiQualification {
           'Development startup action is not disabled in rendered semantics');
         cases.add('development-startup-mutation-disabled');
         if (mode == 'settings_development') {
+          await _until(() => preferences.state != 'pending' && preferences.state != 'accepted',
+            'Preference write did not settle');
           final original = preferences.view?.values?.notificationsEnabled;
           _require(original != null && preferences.canChange(PreferenceKey.notificationsEnabled),
             'Isolated preference capability unavailable');
@@ -413,6 +415,10 @@ class UiQualification {
           }
           if (scenario == 'parity') await _tap('navigation.settings');
         }
+      }
+      if (mode == 'settings_development') {
+        await _until(() => preferences.state != 'pending' && preferences.state != 'accepted',
+          'Final preference write did not settle');
       }
       WidgetsBinding.instance.scheduleFrame();
       await WidgetsBinding.instance.endOfFrame;
