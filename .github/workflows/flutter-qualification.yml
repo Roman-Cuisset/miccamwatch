@@ -312,6 +312,7 @@ jobs:
             ${{ runner.temp }}/mcw-flutter-macos/environment.log
             ${{ runner.temp }}/mcw-flutter-macos/sdk-pin.json
       - name: Construct and verify the sealed hybrid app and distribution containers
+        id: macos-package
         if: ${{ !inputs.runtime-replay }}
         run: |
           set -euo pipefail
@@ -332,7 +333,7 @@ jobs:
             --direct-engine target/release/mcw \
             --source "${MCW_FROZEN_SOURCE:-$GITHUB_SHA}" --proof "$root/installed-lifecycle"
       - name: Open the installed release app from LaunchServices and its operational menu
-        if: ${{ !cancelled() && (inputs.startup-only || (inputs.installed-replay && env.MCW_FROZEN_SOURCE != '')) }}
+        if: ${{ !cancelled() && (steps.macos-package.outcome == 'success' || (inputs.installed-replay && env.MCW_FROZEN_SOURCE != '')) }}
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/mcw-flutter-macos"
@@ -526,6 +527,7 @@ jobs:
           flutter --version --machine > "$RUNNER_TEMP/mcw-flutter-linux-setup/flutter-version.json"
           python3 -c 'import json,os; p=json.load(open(os.environ["RUNNER_TEMP"]+"/mcw-flutter-linux-setup/flutter-version.json")); assert p["frameworkVersion"]=="3.47.8" and p["frameworkRevision"]=="737ba8f885dc774b53b442759999a312c9461e4e" and p["dartSdkVersion"].split()[0]=="3.13.7",p'
       - name: Build package and audit actual Ubuntu 22.04 symbol floors
+        id: linux-x64-package
         if: ${{ !inputs.runtime-replay }}
         run: |
           set -euo pipefail
@@ -590,7 +592,7 @@ jobs:
             "$MCW_LINUX_OUTPUT/distribution/miccamwatch-hybrid-linux-x86_64.tar.gz" \
             "$MCW_LINUX_OUTPUT/distribution/installed-lifecycle.json"
       - name: Open the installed x86_64 release from the real SNI menu
-        if: ${{ !cancelled() && (inputs.startup-only || (inputs.linux-replay-build-run != '' && env.MCW_FROZEN_LINUX_SOURCE != '')) }}
+        if: ${{ !cancelled() && (steps.linux-x64-package.outcome == 'success' || (inputs.linux-replay-build-run != '' && env.MCW_FROZEN_LINUX_SOURCE != '')) }}
         run: |
           set -euo pipefail
           if [[ "$(uname -m)" == aarch64 ]]; then
@@ -680,6 +682,7 @@ jobs:
           set -euo pipefail
           python3 -B desktop/qualification/linux_b4_arm_bootstrap.py --out "$MCW_ARM_SDK"
       - name: Compile and test native Rust and Flutter and audit the actual ARM64 bundle
+        id: linux-arm-package
         run: |
           set -euo pipefail
           python3 -B desktop/qualification/linux_b4_arm.py \
@@ -692,7 +695,7 @@ jobs:
             "$MCW_ARM_OUTPUT/distribution/miccamwatch-hybrid-linux-aarch64.tar.gz" \
             "$MCW_ARM_OUTPUT/distribution/installed-lifecycle.json"
       - name: Open the installed aarch64 release from the real SNI menu
-        if: ${{ inputs.startup-only }}
+        if: ${{ !cancelled() && steps.linux-arm-package.outcome == 'success' }}
         run: |
           set -euo pipefail
           if [[ "$(uname -m)" == aarch64 ]]; then

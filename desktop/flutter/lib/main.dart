@@ -68,6 +68,9 @@ class Palette {
   Color get accent => Color(dark ? 0xFF66D5AD : 0xFF167454);
   Color get tint => Color(dark ? 0xFF233C30 : 0xFFE7F2EC);
   Color get warning => Color(dark ? 0xFFE3C991 : 0xFF76551A);
+  Color get warningTint => Color(dark ? 0xFF3A311B : 0xFFFCF3DF);
+  Color get danger => Color(dark ? 0xFFFF8A80 : 0xFFC62828);
+  Color get dangerTint => Color(dark ? 0xFF3E2020 : 0xFFFDECEC);
   TextStyle type(double size, {bool muted = false, bool bold = false}) => TextStyle(
     fontSize: size, height: 1.35, color: muted ? secondary : text,
     fontWeight: bold ? FontWeight.w600 : FontWeight.w400);
@@ -704,14 +707,35 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       'mixed' => 'microphonePartlyMuted',
       _ => protectionState,
     };
+    final isMic = name == 'microphone';
+    final isProtected = protectionState == 'muted' || protectionState == 'blocked';
+    final needsAttention = protection?['requested'] == true && protection?['service_active'] != true;
+    final isActive = activity == 'active';
+    final isUnknown = activity == 'unknown' || needsAttention;
+    final badgeBg = isActive ? c.dangerTint : isProtected ? c.tint : isUnknown ? c.warningTint : c.background;
+    final badgeFg = isActive ? c.danger : isProtected ? c.accent : isUnknown ? c.warning : c.secondary;
+    final badgeIcon = isMic
+        ? (isActive ? Icons.mic : isProtected ? Icons.mic_off : Icons.mic_none)
+        : (isActive ? Icons.videocam : isProtected ? Icons.videocam_off : Icons.videocam_outlined);
     return _panel(c, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Icon(name == 'microphone' ? Icons.mic_none : Icons.videocam_outlined,
-        color: c.secondary, size: 22), const SizedBox(width: 8),
-        Expanded(child: Text(l[name], style: c.type(16, bold: true)))]),
-      const SizedBox(height: 12),
+      Row(children: [
+        Container(
+          width: 40, height: 40,
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: badgeFg.withValues(alpha: 0.28)),
+          ),
+          child: Icon(badgeIcon, color: badgeFg, size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(l[name], style: c.type(17, bold: true))),
+      ]),
+      const SizedBox(height: 14),
       Text(l[activity == 'ready' ? 'readyUnconfirmed' : activity],
-        style: c.type(21, bold: true).copyWith(color: activity == 'active' ? c.accent : c.text)),
-      const SizedBox(height: 7),
+        style: c.type(20, bold: true).copyWith(
+          color: isActive ? c.danger : isUnknown ? c.warning : c.text)),
+      const SizedBox(height: 6),
       Text(advanced
           ? '${l['coverage']}: ${l[resource?['coverage'] as String? ?? 'unavailable']}'
           : l[session.isLive && session.sequence != 0
@@ -723,23 +747,31 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         style: c.type(13, muted: true)),
       if (advanced) Text('${l['confidence']}: ${l[resource?['confidence'] as String? ?? 'unknown']}', style: c.type(12, muted: true)),
       if (advanced && resource != null) Text('${l['active']}: ${resource['active_count']} · ${l['ready']}: ${resource['ready_count']}', style: c.type(12, muted: true)),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       Divider(color: c.border, height: 1),
-      const SizedBox(height: 10),
-      Text(l[protectionLabel], style: c.type(14, bold: true)),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isProtected ? c.tint : needsAttention ? c.warningTint : c.background,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(l[protectionLabel], style: c.type(13, bold: true).copyWith(
+          color: isProtected ? c.accent : needsAttention ? c.warning : c.text)),
+      ),
       if (advanced) ...[
-      const SizedBox(height: 4),
+      const SizedBox(height: 6),
       Text('${l['requested']}: ${_truth(l, protection?['requested'])}',
         style: c.type(12, muted: true)),
       Text('${l['guard']}: ${_truth(l, protection?['service_active'])}',
         style: c.type(12, muted: true)),
       ],
-      if (protection?['requested'] == true && protection?['service_active'] != true)
-        Padding(padding: const EdgeInsets.only(top: 5),
+      if (needsAttention)
+        Padding(padding: const EdgeInsets.only(top: 6),
           child: Text(l[advanced ? 'guardMissing' : 'protectionNeedsAttention'],
             style: c.type(12).copyWith(color: c.warning))),
       if (!advanced && snapshot != null) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         if (name == 'microphone' && snapshot.engine['platform'] == 'windows')
           MicrophoneCommandPanel(client: microphoneCommands,
             locale: languageOverride ?? snapshot.locale, snapshot: snapshot, compact: true)
@@ -748,6 +780,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       ],
     ]));
   }
+
+  static const _windowsSensorDetail =
+      'Windows sensor streaming reports; cameras or capture paths not exposed by this API still rely on privacy intervals. No camera media is opened.';
 
   List<Widget> _diagnostics(Palette c, Labels l, wire.Snapshot? snapshot) => [
     if (!session.isLive && snapshot != null) Text(l['historical'], style: c.type(13).copyWith(color: c.warning)),
@@ -759,7 +794,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${collector['collector']} · ${l[collector['state'] as String]}', style: c.type(13, bold: true)),
-          if (collector['detail'] != null) Text(collector['detail'] as String, style: c.type(12, muted: true)),
+          if (collector['detail'] case final String detail) Text(
+            detail == _windowsSensorDetail ? l['sensorActivityDetail'] : detail,
+            style: c.type(12, muted: true)),
         ])),
     ])),
     if (snapshot != null) ...[

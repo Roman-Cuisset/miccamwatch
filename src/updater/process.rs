@@ -190,13 +190,15 @@ impl RunningTray {
     }
 
     #[cfg(feature = "msi-actions")]
-    pub(crate) fn verify_msi_restart(&self) -> Result<()> {
+    pub(crate) fn is_elevated(&self) -> Result<(bool, bool)> {
+        super::msi_actions::process_elevation(self.process)
+    }
+
+    #[cfg(feature = "msi-actions")]
+    pub(crate) fn verify_msi_restart(&self, require_non_elevated: bool) -> Result<()> {
         self.require_installer_user()?;
-        anyhow::ensure!(
-            !super::msi_actions::process_is_elevated(self.process)?,
-            "the tray is running with elevated privileges"
-        );
-        Ok(())
+        let (elevated, uac_full) = super::msi_actions::process_elevation(self.process)?;
+        super::msi_actions::verify_target_elevation(elevated, uac_full, require_non_elevated)
     }
 
     pub(crate) fn open_window(&self) -> Result<()> {
@@ -317,12 +319,12 @@ pub(crate) fn restart_installed_tray_for_msi(target: &Path) -> Result<()> {
 }
 
 #[cfg(feature = "msi-actions")]
-pub(crate) fn wait_for_installed_tray(target: &Path) -> Result<()> {
+pub(crate) fn wait_for_installed_tray(target: &Path, require_non_elevated: bool) -> Result<()> {
     use std::time::{Duration, Instant};
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + Duration::from_secs(15);
     loop {
         if let Some(tray) = owned_running_tray(target)? {
-            tray.verify_msi_restart()?;
+            tray.verify_msi_restart(require_non_elevated)?;
             return Ok(());
         }
         anyhow::ensure!(

@@ -266,15 +266,19 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
       builder: (context) => AlertDialog(
         constraints: const BoxConstraints(maxWidth: 560),
         scrollable: true,
-        title: Text(widget.compact ? ordinary['muteMicrophone']
+        title: Text(widget.compact
+            ? ordinary[requested ? 'muteMicrophone' : 'unmuteAllConfirm']
             : labels[requested ? 'confirmMuteTitle' : 'confirmReleaseTitle']),
-        content: Text(widget.compact ? ordinary['soundOnly']
+        content: Text(widget.compact
+            ? ordinary[requested ? 'soundOnly' : 'unmuteAllScope']
             : labels[requested ? 'confirmMuteBody' : 'confirmReleaseBody']),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false),
             child: Text(labels['cancel'])),
           FilledButton(onPressed: () => Navigator.pop(context, true),
-            child: Text(widget.compact ? ordinary['muteMicrophone'] : labels[requested ? 'mute' : 'release'])),
+            child: Text(widget.compact
+                ? ordinary[requested ? 'muteMicrophone' : 'unmuteAllAction']
+                : labels[requested ? 'mute' : 'release'])),
         ],
       ),
     );
@@ -324,14 +328,22 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
           final requested = client.currentRequested == true;
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (!requested) FilledButton.tonalIcon(
+              key: const ValueKey('overview.microphone.mute'),
               onPressed: _windowsEngine && !_confirming && client.canEnable ? () => _confirm(true) : null,
               icon: const Icon(Icons.mic_off_outlined), label: Text(ordinary['muteMicrophone'])),
-            if (requested) Text(ordinary['microphoneRecoveryAdvanced']),
+            if (requested) OutlinedButton.icon(
+              key: const ValueKey('overview.microphone.release'),
+              onPressed: _windowsEngine && !_confirming && client.canRelease ? () => _confirm(false) : null,
+              icon: const Icon(Icons.mic_none), label: Text(ordinary['unmuteAllMicrophones'])),
             if (!requested && disabledReason != null && !client.pending)
-              Text(ordinary['deviceCommandUnavailable']),
-            if (client.pending || warning) Semantics(liveRegion: true,
-              child: Text(ordinary[warning ? 'actionUnconfirmed' : 'actionPending'])),
-            if (_confirmationChanged) Text(labels['changed']),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(ordinary['deviceCommandUnavailable'])),
+            if (requested && !client.canRelease && !client.pending)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(ordinary['microphoneRecoveryAdvanced'])),
+            if (client.pending || warning) Padding(padding: const EdgeInsets.only(top: 6),
+              child: Semantics(liveRegion: true,
+                child: Text(ordinary[warning ? 'actionUnconfirmed' : 'actionPending']))),
+            if (_confirmationChanged) Padding(padding: const EdgeInsets.only(top: 6),
+              child: Text(labels['changed'])),
           ]);
         }
         return Container(

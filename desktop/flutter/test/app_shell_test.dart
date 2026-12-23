@@ -700,4 +700,80 @@ void main() {
       semantics.dispose();
     }
   });
+
+  testWidgets('simple overview exposes honest Windows microphone unmute and localizes sensor_activity detail', (tester) async {
+    tester.view.physicalSize = const Size(1040, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = StreamController<List<int>>.broadcast();
+    addTearDown(controller.close);
+    final sent = <Map<String, dynamic>>[];
+    await tester.pumpWidget(MicCamWatchApp(
+      dark: true,
+      inputStream: controller.stream,
+      sendCommandOverride: (msg) async => sent.add(msg),
+      onTransportDone: () {},
+    ));
+
+    final fr = Labels('fr');
+    final mutedFrame = liveFrame(sequence: 1, locale: 'fr', platform: 'windows', mode: 'operational');
+    mutedFrame['preferences']['values']['desktop_appearance'] = <String, Object>{
+      'theme': 'dark', 'advanced': false, 'last_page': 'overview', 'onboarding_seen': true,
+    };
+    mutedFrame['controls']['microphone'] = {
+      'can_enable': false,
+      'can_release': true,
+      'current_requested': true,
+      'generation': 2,
+      'reason': null,
+    };
+    mutedFrame['protection'] = {
+      'microphone': {'state': 'muted', 'requested': true, 'service_active': true, 'detail': null},
+      'camera': {'state': 'allowed', 'requested': false, 'service_active': false, 'detail': null},
+    };
+    controller.add(wireLine(mutedFrame));
+    await tester.pump();
+    await tester.pump();
+
+    // Simple mode microphone card offers explicit general unmute (not misleading undo).
+    final releaseBtn = find.byKey(const ValueKey('overview.microphone.release'));
+    expect(releaseBtn, findsOneWidget);
+    expect(find.text(fr['unmuteAllMicrophones']), findsOneWidget);
+    await tester.ensureVisible(releaseBtn);
+    await tester.tap(releaseBtn);
+    await tester.pumpAndSettle();
+    expect(find.text(fr['unmuteAllConfirm']), findsOneWidget);
+    expect(find.text(fr['unmuteAllScope']), findsOneWidget);
+    await tester.tap(find.text(fr['unmuteAllAction']));
+    await tester.pumpAndSettle();
+    final cmd = sent.singleWhere((m) => m['type'] == 'command')['request'] as Map<String, dynamic>;
+    expect(cmd['action'], 'set_microphone_protection');
+    expect(cmd['requested'], isFalse);
+    expect(cmd['confirmation'], 'release_all_active_inputs');
+
+    // Switch to Advanced Diagnostics and verify sensor_activity detail is localized in French.
+    final diagFrame = liveFrame(sequence: 2, locale: 'fr', platform: 'windows', mode: 'operational');
+    diagFrame['preferences']['values']['desktop_appearance'] = <String, Object>{
+      'theme': 'dark', 'advanced': true, 'last_page': 'diagnostics', 'onboarding_seen': true,
+    };
+    diagFrame['collectors'] = [
+      {
+        'collector': 'sensor_activity',
+        'state': 'healthy',
+        'detail': 'Windows sensor streaming reports; cameras or capture paths not exposed by this API still rely on privacy intervals. No camera media is opened.',
+      },
+    ];
+    controller.add(wireLine(diagFrame));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('navigation.diagnostics')));
+    await tester.pump();
+    expect(find.text(fr['sensorActivityDetail']), findsOneWidget);
+    expect(find.textContaining('Windows sensor streaming reports'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }

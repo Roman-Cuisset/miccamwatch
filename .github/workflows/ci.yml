@@ -159,7 +159,7 @@ jobs:
       actions: read
     with:
       startup-only: ${{ inputs.native-platform == 'release-candidate-focused' || inputs.native-platform == 'flutter-windows-startup' }}
-      current-stable-startup: ${{ inputs.native-platform == 'flutter-windows-startup' }}
+      current-stable-startup: ${{ inputs.native-platform == 'flutter-windows-startup' || inputs.native-platform == 'release-candidate-focused' }}
       msi-test-run: ${{ (inputs.native-platform == 'flutter-windows' && (inputs.windows-msi-test-run)) || '' }}
       msi-test-source: ${{ (inputs.native-platform == 'flutter-windows' && (inputs.windows-msi-test-source)) || '' }}
       msi-resource-replay: ${{ (inputs.native-platform == 'flutter-windows' && (inputs.windows-msi-resource-replay)) || false }}
@@ -182,6 +182,48 @@ jobs:
           components: rustfmt
       - run: cargo fmt --check
       - run: cargo install cargo-audit --locked && cargo audit
+
+  release-candidate-windows-upgrade:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native-platform == 'release-candidate' }}
+    needs: flutter-windows-qualification
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: miccamwatch-hybrid-windows-x86_64-${{ github.sha }}
+          path: ${{ runner.temp }}/mcw-candidate
+      - name: Upgrade active v0.22.2 using the already built MSI
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'mcw-candidate'
+          $manifest = Get-Content -LiteralPath "$package/bundle/miccamwatch-bundle.json" -Raw | ConvertFrom-Json
+          $hash = (Get-FileHash -LiteralPath "$package/miccamwatch-hybrid-windows-x86_64.msi").Hash.ToLowerInvariant()
+          if ($manifest.revision -cne $env:GITHUB_SHA -or
+              !(Get-Content -LiteralPath "$package/SHA256SUMS" | Where-Object { $_ -ceq "$hash  miccamwatch-hybrid-windows-x86_64.msi" })) {
+            throw 'The previously built MSI failed its source or checksum check.'
+          }
+          $options = @{
+            PackageDirectory = $package
+            Proof = "$env:RUNNER_TEMP/mcw-direct-upgrade"
+            BaselineVersion = '0.22.2'
+            CandidateVersion = $manifest.version
+            UpgradeRunningTray = $true
+          }
+          & installer/tests/windows-hybrid-shortcut.ps1 @options
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-active-upgrade-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/mcw-direct-upgrade/*.json
+            ${{ runner.temp }}/mcw-direct-upgrade/*.log
+          if-no-files-found: warn
 
   release-candidate-windows-startup:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.native-platform == 'release-candidate-windows-startup' }}
@@ -252,8 +294,8 @@ jobs:
           if-no-files-found: warn
 
   release-candidate-bundle:
-    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && ((inputs.native-platform == 'release-candidate' && needs.flutter-qualification.result == 'success' && needs.flutter-windows-qualification.result == 'success' && needs.release-candidate-audit.result == 'success') || (inputs.native-platform == 'release-candidate-focused' && needs.flutter-qualification.result == 'success' && needs.flutter-windows-qualification.result == 'success') || (inputs.native-platform == 'release-candidate-windows-startup' && needs.release-candidate-windows-startup.result == 'success')) }}
-    needs: [flutter-qualification, flutter-windows-qualification, release-candidate-audit, release-candidate-windows-startup]
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && ((inputs.native-platform == 'release-candidate' && needs.flutter-qualification.result == 'success' && needs.flutter-windows-qualification.result == 'success' && needs.release-candidate-audit.result == 'success' && needs.release-candidate-windows-upgrade.result == 'success') || (inputs.native-platform == 'release-candidate-focused' && needs.flutter-qualification.result == 'success' && needs.flutter-windows-qualification.result == 'success') || (inputs.native-platform == 'release-candidate-windows-startup' && needs.release-candidate-windows-startup.result == 'success')) }}
+    needs: [flutter-qualification, flutter-windows-qualification, release-candidate-audit, release-candidate-windows-startup, release-candidate-windows-upgrade]
     runs-on: ubuntu-latest
     permissions:
       contents: read
