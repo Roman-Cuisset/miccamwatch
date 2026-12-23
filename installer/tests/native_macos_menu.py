@@ -888,8 +888,10 @@ for appearance in [NSAppearance.Name.aqua, .darkAqua] {
     NSApp.appearance = NSAppearance(named: appearance)
     var rendered = Set<Data>()
     for visual in ["idle", "ready", "active", "partial", "error"] {
-        let image = desktopStatusImage(visual)
-        require(image.isTemplate, "status mark must adapt to light/dark appearance")
+        let colored = desktopStatusImage(visual, monochrome: false)
+        require(!colored.isTemplate, "colored status mark must preserve semantic badge colors")
+        let image = desktopStatusImage(visual, monochrome: true)
+        require(image.isTemplate, "monochrome status mark must adapt to light/dark appearance")
         for scale in [1, 2] {
             let view = NSImageView(frame: NSRect(x: 0, y: 0, width: image.size.width * CGFloat(scale), height: image.size.height * CGFloat(scale)))
             view.imageScaling = .scaleAxesIndependently

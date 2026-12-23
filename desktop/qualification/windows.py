@@ -341,8 +341,17 @@ class Host:
 
     def stop(self):
         if self.proc.poll() is None:
-            U.PostMessageW(self.hwnd,0x10,0,0)
-            self.proc.wait(timeout=35)
+            deadline=time.monotonic()+35
+            while self.proc.poll() is None:
+                U.PostMessageW(self.hwnd,0x10,0,0)
+                remaining=deadline-time.monotonic()
+                if remaining<=0:
+                    raise subprocess.TimeoutExpired(self.proc.args,35)
+                try:
+                    self.proc.wait(timeout=min(1.0,remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
         self.reader.join(timeout=3)
         until(lambda:all(not same_process_alive(pid, birth)
                          for pid, birth in self.births.items()),timeout=10)
