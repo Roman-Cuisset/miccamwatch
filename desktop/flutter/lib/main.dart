@@ -122,6 +122,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   UiQualification? qualification;
   late String themeMode = widget.dark == null ? widget.initialTheme : widget.dark! ? 'dark' : 'light';
   late bool? windowsAppsDark = widget.windowsAppsDark;
+  bool _explicitThemeChanged = false;
   bool get dark => themeMode == 'dark' || (themeMode == 'system' &&
       (windowsAppsDark ?? (WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark)));
   bool advanced = false;
@@ -237,7 +238,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     if (appearance != null) {
       final previouslyDark = dark;
       if (session.snapshot?.engine['mode'] == 'operational' || widget.initialTheme == 'system' ||
-          preferenceCommands.view?.command?.key == PreferenceKey.desktopAppearance) {
+          _explicitThemeChanged) {
         themeMode = appearance.theme;
       }
       advanced = appearance.advanced;
@@ -355,6 +356,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   void _setAppearance({String? theme, bool? showAdvanced, String? lastPage, bool? onboardingSeen}) {
     final known = preferenceCommands.view?.values?.desktopAppearance;
     if (known == null || !preferenceCommands.canChange(PreferenceKey.desktopAppearance)) return;
+    if (theme != null) _explicitThemeChanged = true;
     final next = (theme: theme ?? known.theme, advanced: showAdvanced ?? known.advanced,
       lastPage: lastPage ?? known.lastPage, onboardingSeen: onboardingSeen ?? known.onboardingSeen);
     unawaited(preferenceCommands.request(PreferenceKey.desktopAppearance, next));
