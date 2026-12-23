@@ -202,7 +202,9 @@ def run_app(app, env, proof, route="direct", probe=None):
                             ["/bin/ps", "-ww", "-p", str(pid), "-o", "command="],
                             capture_output=True, text=True, timeout=5,
                         )
-                        if args.returncode == 0 and args.stdout.strip() == f"{path} desktop":
+                        line = args.stdout.strip()
+                        if (args.returncode == 0 and line.endswith(" desktop")
+                                and Path(line[:-len(" desktop")]).resolve() == path.resolve()):
                             helpers.append((pid, path))
                     return helpers[0] if len(helpers) == 1 else None
                 helper_pid, helper_path = until(menu_helper, "No unique owned AppKit menu host")

@@ -320,7 +320,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   String? overviewControlsSession;
 
   void _loadCurrentPage() {
-    if (!consultation.canRequest) return;
+    if (!ready || !consultation.canRequest) return;
     if (page != AppPage.history) historyVisited = false;
     if (page != AppPage.overview) overviewControlsSession = null;
     if (page == AppPage.overview && !advanced && consultation.operational &&
@@ -385,6 +385,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           } else {
             emit({'type': 'ready', 'sequence': sequence});
           }
+          _loadCurrentPage();
         }
       });
     }

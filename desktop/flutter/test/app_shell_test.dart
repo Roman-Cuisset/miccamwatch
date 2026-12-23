@@ -776,4 +776,29 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  testWidgets('restoring settings page sends ready before automatic consultation readback', (tester) async {
+    final controller = StreamController<List<int>>.broadcast();
+    addTearDown(controller.close);
+    final sent = <Map<String, dynamic>>[];
+    await tester.pumpWidget(MicCamWatchApp(
+      dark: false,
+      inputStream: controller.stream,
+      sendCommandOverride: (msg) async => sent.add(msg),
+      onTransportDone: () {},
+    ));
+    final restored = liveFrame(sequence: 1, locale: 'en', platform: 'windows', mode: 'operational');
+    restored['preferences']['values']['desktop_appearance'] = <String, Object>{
+      'theme': 'system', 'advanced': false, 'last_page': 'settings', 'onboarding_seen': true,
+    };
+    controller.add(wireLine(restored));
+    await tester.pump();
+    await tester.pump();
+    final readyIndex = sent.indexWhere((m) => m['type'] == 'ready');
+    final consultationIndex = sent.indexWhere((m) => m['type'] == 'consultation_request');
+    expect(readyIndex, greaterThanOrEqualTo(0));
+    expect(consultationIndex, greaterThan(readyIndex));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }
