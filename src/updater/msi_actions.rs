@@ -96,6 +96,10 @@ fn stop_tray(install: MSIHANDLE) -> Result<()> {
     let Some(tray) =
         process::installed_running_tray(&folder.join("mcw.exe"), &folder.join("mcw-tray.exe"))?
     else {
+        // A protection owner can survive a tray exit. Read intent even when the
+        // tray was stopped. The CLI updater can already hold the same locks.
+        crate::platform::ensure_microphone_update_inactive()?;
+        crate::privacy::ensure_camera_update_inactive()?;
         return Ok(());
     };
     tray.require_installer_user()?;
