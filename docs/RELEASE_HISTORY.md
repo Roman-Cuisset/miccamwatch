@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Installation](INSTALLATION.md) · [Usage](USAGE.md) · [Current validation](VALIDATION.md) · [Technical roadmap](ROADMAP.md)
 
-This archive is chronological, oldest first. **Public stable is [v0.23.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.23.0).** “Stable/latest”, publication holds, candidate status and local installation observations quoted below describe their historical release, not today's installation or download target. Tags and previously published assets remain immutable.
+This archive is chronological, oldest first. **Public stable is [v0.24.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0).** “Stable/latest”, publication holds, candidate status and local installation observations quoted below describe their historical release, not today's installation or download target. Tags and previously published assets remain immutable.
 
 The [0.21.0 record](#0210--native-consultation-linux-arm64-and-recovered-publication) separates actual public-byte verification from earlier source-specific qualification. A successful CI run or a published package is not physical-device certification.
 

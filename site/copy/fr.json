@@ -109,6 +109,7 @@
     "Comment signaler un problème ?|Ouvrez un ticket GitHub avec votre version, votre système et des étapes de reproduction. Retirez les données personnelles des captures ou journaux."
   ],
   "news": [
+    "Nouveau design desktop, règles par application et notifications natives|Barre de titre intégrée et design system refondu, toutes les applications actives avec icônes locales directement dans les cartes Vue d’ensemble, règles de blocage par application Windows empaquetées élargies, logo officiel MicCamWatch et messages clairs dans les notifications, correctif démarrage automatique, corrélation réseau locale optionnelle, alertes sonores synthétisées et préférences compatibles avec le retour arrière.",
     "Vue simple épurée et mises à niveau Windows fluides|Modes simple et avancé, commandes directes dans les cartes microphone et caméra, historique local consultable avec recherche et heures locales, thème système et redémarrage automatique du tray Windows après mise à niveau MSI.",
     "Flutter depuis Finder et le menu macOS|Correctif Intel et Apple Silicon, lancement depuis le véritable dossier Applications et retour à une version commune aux cinq cibles.",
     "Correctif Windows|Rétablissement du lancement Flutter depuis le raccourci et l’icône résidente. Complément de traductions du menu natif.",

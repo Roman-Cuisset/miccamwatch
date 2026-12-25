@@ -109,6 +109,7 @@
     "Wie melde ich einen Fehler?|Nennen Sie in einem GitHub-Issue Version, System und Schritte. Entfernen Sie private Inhalte aus Anhängen."
   ],
   "news": [
+    "Neues Desktop-Design, App-Regeln und native Benachrichtigungen|Integrierte Titelleiste und überarbeitetes Designsystem, alle aktiven Apps mit lokalen Symbolen direkt in den Übersichtskarten, erweiterte Regeln für paketierte Windows-Apps, offizielles MicCamWatch-Logo und klare Texte in nativen Meldungen, Autostart-Korrektur, optionale lokale Netzwerk-Metadatenkorrelation, synthetisierte Hinweistöne und rückwärtskompatible Einstellungen.",
     "Einfachere Alltagsansicht und nahtlose Windows-Upgrades|Einfacher und erweiterter Modus, direkte Steuerung in den Mikrofon- und Kamerakarten, durchsuchbarer lokaler Verlauf mit Ortszeit, Systemdesign und automatischer Tray-Neustart nach Windows-MSI-Upgrades.",
     "Flutter über Finder und macOS-Menü|Startkorrektur für Intel und Apple Silicon im Systemordner Applications. Ein gemeinsamer stabiler Stand für fünf Ziele.",
     "Windows-Korrektur|Flutter startet erneut über Tastenkürzel und Tray. Fehlende Menütexte wurden ergänzt.",

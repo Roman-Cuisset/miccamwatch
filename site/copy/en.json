@@ -109,6 +109,7 @@
     "How can I report a problem?|Open a GitHub issue with your version, system, and steps to reproduce. Remove personal data from logs and screenshots."
   ],
   "news": [
+    "Redesigned desktop UI, per-app rules, and native toast branding|Integrated title bar and refreshed design system, all active apps with local icons directly inside Overview cards, expanded Windows packaged per-app blocking rules, official MicCamWatch logo and concise copy in native notifications, autostart path fix, opt-in local network metadata correlation, synthesized sound alerts, and rollback-safe preferences.",
     "Simpler everyday view and seamless Windows upgrades|Simple and advanced display modes, direct controls in overview cards, searchable local history with local times, system theme support, and automatic Windows tray restart after MSI upgrades.",
     "Flutter from Finder and the macOS menu|Intel and Apple Silicon fixes, tested under the real Applications folder. The five targets share one stable version again.",
     "Windows fix|Restored Flutter startup from the shortcut and tray, and completed tray translations.",
