@@ -87,16 +87,33 @@ pub struct DesktopSettings {
     pub last_update_notification: Option<String>,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub notifications_enabled: bool,
+    // Omit new M3/M4 fields when at default values so older releases with
+    // deny_unknown_fields (e.g. 0.18.1/0.23.0 rollback & upgrade tests) keep
+    // reading settings.toml cleanly.
+    #[serde(skip_serializing_if = "is_false")]
     pub detailed_notifications: bool,
     pub sound_enabled: bool,
+    #[serde(skip_serializing_if = "is_true")]
     pub sound_mic_start: bool,
+    #[serde(skip_serializing_if = "is_true")]
     pub sound_cam_start: bool,
+    #[serde(skip_serializing_if = "is_false")]
     pub sound_stop: bool,
+    #[serde(skip_serializing_if = "is_true")]
     pub sound_protection: bool,
+    #[serde(skip_serializing_if = "is_false")]
     pub network_correlation_enabled: bool,
     pub show_ready: bool,
     pub history_enabled: bool,
@@ -489,6 +506,33 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), original.as_bytes());
         fs::remove_file(&path).unwrap();
         fs::remove_file(path.with_extension("lock")).unwrap();
+    }
+
+    #[test]
+    fn default_settings_omit_new_m3_fields_for_rollback_compatibility() {
+        let serialized = toml::to_string_pretty(&Settings::default()).unwrap();
+        for key in [
+            "detailed_notifications",
+            "sound_mic_start",
+            "sound_cam_start",
+            "sound_stop",
+            "sound_protection",
+            "network_correlation_enabled",
+        ] {
+            assert!(
+                !serialized.contains(key),
+                "unexpected key {key} in:\n{serialized}"
+            );
+        }
+        let custom = Settings {
+            detailed_notifications: true,
+            sound_mic_start: false,
+            network_correlation_enabled: true,
+            ..Settings::default()
+        };
+        let encoded = toml::to_string_pretty(&custom).unwrap();
+        let decoded: Settings = toml::from_str(&encoded).unwrap();
+        assert_eq!(decoded, custom);
     }
 
     #[cfg(unix)]
