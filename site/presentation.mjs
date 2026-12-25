@@ -1,5 +1,5 @@
 import { escapeMarkup as e, htmlLanguage, languages } from './localization.mjs';
-import { docGroups, docRoute, repoUrl, wingetPrUrl } from './docs-manifest.mjs';
+import { docGroups, docRoute, repoUrl } from './docs-manifest.mjs';
 import { renderDocPage, renderDocsHub } from './docs-render.mjs';
 
 export const mainPages = ['index.html', 'features.html', 'download.html', 'documentation.html', 'news.html'];
@@ -284,14 +284,12 @@ function features(t, lang, release) {
 
 function download(t, lang, release, message) {
   const fmt = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-  const wingetIndexed = release.details.wingetVersion;
+  const wingetVersion = release.details.wingetVersion;
   const panels = platformIds.map((id, i) => {
     const version = id === 'windows' ? release.windows.version : release.version;
     const hashes = id === 'windows' ? release.windows.assets : release.assets;
-    const wingetBlock = id === 'windows'
-      ? (wingetIndexed === version
-        ? `<div class="install-line"><span>WinGet · v${e(version)}</span><div class="code-block"><pre><code>winget install --id RomanCuisset.MicCamWatch -e</code></pre></div></div>`
-        : `<div class="install-line"><span>WinGet · v${e(wingetIndexed || '—')} <span class="badge badge-partial">v${e(version)} PR #517433</span></span><div class="code-block"><pre><code>winget install --id RomanCuisset.MicCamWatch -e</code></pre></div><p class="text-muted-sm mt-sm"><a href="${wingetPrUrl}" rel="noopener noreferrer">microsoft/winget-pkgs#517433</a></p></div>`)
+    const wingetBlock = id === 'windows' && wingetVersion
+      ? `<div class="install-line"><span>WinGet · v${e(wingetVersion)}</span><div class="code-block"><pre><code>winget install --id RomanCuisset.MicCamWatch -e</code></pre></div></div>`
       : '';
     return `<section class="download-card" id="${id}">
       <div class="platform-heading"><span class="icon-box">${icon(['window', 'terminal', 'layers'][i])}</span>

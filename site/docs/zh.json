@@ -120,7 +120,7 @@
             { "type": "h3", "text": "方式 2 — 便携版 ZIP" },
             { "type": "p", "text": "将**整个** `miccamwatch-hybrid-windows-x86_64.zip` 压缩包解压到您自己拥有的文件夹中。请将 `mcw.exe`、`mcw-tray.exe`、`miccamwatch-bundle.json` 与 `desktop/` 文件夹放在一起。便携安装不会修改 `PATH`。" },
             { "type": "h3", "text": "方式 3 — WinGet" },
-            { "type": "callout", "tone": "info", "title": "WinGet 可用版本：v{{WINGET_VERSION}}", "text": "WinGet 软件源目前提供 **v{{WINGET_VERSION}}**。[v{{VERSION}} 的清单]({wingetPr})已合并。等待 WinGet 索引更新期间，可在[下载页面](/{lang}/download)获取最新稳定版 **v{{VERSION}}** 的 MSI 安装包或便携版 ZIP。" },
+            { "type": "callout", "tone": "info", "title": "WinGet · v{{WINGET_VERSION}}", "text": "**v{{WINGET_VERSION}}** 的 WinGet 清单已发布。如果您的 WinGet 软件源尚未提供该版本，请前往[下载页面](/{lang}/download)获取 MSI 安装包或便携版 ZIP。" },
             { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
             { "type": "h3", "text": "开机自启、更新与卸载" },
             { "type": "ul", "items": [

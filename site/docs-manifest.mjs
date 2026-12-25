@@ -13,8 +13,6 @@ export const docHubFile = 'documentation.html';
 
 export const repoUrl = 'https://github.com/Roman-Cuisset/miccamwatch';
 
-export const wingetPrUrl = 'https://github.com/microsoft/winget-pkgs/pull/517433';
-
 // Theme-paired verified assets used in documentation figures.
 export const docFigures = Object.freeze({
   overview: {

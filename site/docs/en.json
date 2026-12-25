@@ -120,7 +120,7 @@
             { "type": "h3", "text": "Option 2 — Portable ZIP" },
             { "type": "p", "text": "Extract the **entire** `miccamwatch-hybrid-windows-x86_64.zip` archive into a folder you own. Keep `mcw.exe`, `mcw-tray.exe`, `miccamwatch-bundle.json`, and the `desktop/` folder together. Portable installs do not edit `PATH`." },
             { "type": "h3", "text": "Option 3 — WinGet" },
-            { "type": "callout", "tone": "info", "title": "WinGet availability: v{{WINGET_VERSION}}", "text": "The WinGet source currently offers **v{{WINGET_VERSION}}**. The [v{{VERSION}} manifest]({wingetPr}) has been merged. Download the MSI or portable ZIP from [Downloads](/{lang}/download) for the latest stable release, **v{{VERSION}}**, while WinGet indexing catches up." },
+            { "type": "callout", "tone": "info", "title": "WinGet · v{{WINGET_VERSION}}", "text": "The WinGet manifest for **v{{WINGET_VERSION}}** has been published. If your WinGet source does not yet offer this version, use the MSI or portable ZIP from [Downloads](/{lang}/download)." },
             { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
             { "type": "h3", "text": "Autostart, updates, and uninstall" },
             { "type": "ul", "items": [

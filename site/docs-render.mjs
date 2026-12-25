@@ -1,5 +1,5 @@
 import { escapeMarkup as e } from './localization.mjs';
-import { docFigures, docGroups, docRoute, docSlugs, repoUrl, wingetPrUrl } from './docs-manifest.mjs';
+import { docFigures, docGroups, docRoute, docSlugs, repoUrl } from './docs-manifest.mjs';
 
 const searchIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const chevIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
@@ -38,8 +38,7 @@ function formatInline(raw, lang, release) {
   out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawHref) => {
     const href = rawHref
       .replaceAll('{lang}', lang)
-      .replaceAll('{repo}', repoUrl)
-      .replaceAll('{wingetPr}', wingetPrUrl);
+      .replaceAll('{repo}', repoUrl);
     if (!/^(https:\/\/|\/|#)/.test(href)) return label;
     const isExt = href.startsWith('https://');
     return `<a href="${href}"${isExt ? ' rel="noopener noreferrer"' : ''}>${label}</a>`;
@@ -96,7 +95,7 @@ function renderBlock(block, lang, release) {
     case 'links':
       return `<div class="text-links">${
         block.items.map((item) => {
-          const href = item.href.replaceAll('{lang}', lang).replaceAll('{repo}', repoUrl).replaceAll('{wingetPr}', wingetPrUrl);
+          const href = item.href.replaceAll('{lang}', lang).replaceAll('{repo}', repoUrl);
           return `<a href="${e(href)}">${e(interpolate(item.label, release))}</a>`;
         }).join('')
       }</div>`;

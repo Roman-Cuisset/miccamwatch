@@ -26,7 +26,7 @@
   },
   "details": {
     "published": "2026-12-25",
-    "wingetVersion": "0.23.0",
+    "wingetVersion": "0.24.0",
     "sizes": {
       "miccamwatch-hybrid-linux-aarch64.tar.gz": 14535333,
       "miccamwatch-hybrid-linux-x86_64.tar.gz": 15450898,
