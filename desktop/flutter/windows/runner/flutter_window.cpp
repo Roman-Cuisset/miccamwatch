@@ -64,6 +64,13 @@ bool FlutterWindow::OnCreate() {
       });
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  // Force WM_NCCALCSIZE(wParam=TRUE) immediately so the native caption bar
+  // is removed before the window is shown.
+  if (HWND hwnd = GetHandle()) {
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE |
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+  }
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -94,8 +101,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     // Integrate a custom 40 px Flutter title bar while preserving native
     // resize borders, Windows Snap, rounded corners and multi-monitor DPI.
     auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
-    const LONG original_top = params->rgrc[0].top;
-    DefWindowProcW(hwnd, message, wparam, lparam);
     if (IsZoomed(hwnd)) {
       MONITORINFO mi = {};
       mi.cbSize = sizeof(mi);
@@ -103,9 +108,21 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         params->rgrc[0] = mi.rcWork;
       }
     } else {
-      params->rgrc[0].top = original_top;
+      const UINT raw_dpi = FlutterDesktopGetDpiForHWND(hwnd);
+      const UINT dpi = raw_dpi > 0 ? raw_dpi : 96;
+      const int frame_x = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) +
+                          GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      const int frame_y = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) +
+                          GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      params->rgrc[0].left += frame_x;
+      params->rgrc[0].right -= frame_x;
+      params->rgrc[0].bottom -= frame_y;
     }
     return 0;
+  }
+  if (message == WM_NCACTIVATE) {
+    // Prevent Win32 from repainting a stale non-client caption bar on focus changes.
+    return DefWindowProcW(hwnd, message, wparam, -1);
   }
   if (message == WM_NCHITTEST && !IsZoomed(hwnd)) {
     const LRESULT hit = DefWindowProcW(hwnd, message, wparam, lparam);

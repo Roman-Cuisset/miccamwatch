@@ -391,4 +391,8 @@ void Win32Window::UpdateTheme(HWND const window) {
                         &caption_color, sizeof(caption_color));
   DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR,
                         &border_color, sizeof(border_color));
+  // Extend DWM frame by 1 px at top so Windows keeps rounded corners and
+  // drop shadow while eliminating the native OS caption bar strip.
+  MARGINS margins = {0, 0, 1, 0};
+  DwmExtendFrameIntoClientArea(window, &margins);
 }
