@@ -6,6 +6,9 @@ import 'consultation.dart';
 import 'consultation_model.dart';
 import 'labels.dart';
 import 'tools_panels.dart';
+import 'theme/design_tokens.dart';
+import 'theme/mcw_components.dart';
+import 'theme/mcw_theme.dart';
 
 class HistoryPanel extends StatefulWidget {
   const HistoryPanel({super.key, required this.client, required this.locale, this.advanced = true});
@@ -29,7 +32,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
     animation: client,
     builder: (context, _) {
       final l = Labels(locale);
-      final theme = Theme.of(context);
+      final c = McwColors.of(context);
       final query = search.trim().toLowerCase();
       final advanced = widget.advanced;
       final entries = client.entries.where((entry) =>
@@ -42,26 +45,35 @@ class _HistoryPanelState extends State<HistoryPanel> {
         children: [
           _Card(
             children: [
-              Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: theme.textTheme.bodyMedium),
-              const SizedBox(height: 8),
-              if (advanced) Text(l['historyOrdering'], style: theme.textTheme.bodySmall),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 4, children: [
-                Semantics(identifier: 'history.refresh', enabled: client.canRequest,
-                  child: OutlinedButton.icon(
-                  key: const ValueKey('history.refresh'),
-                  onPressed: client.canRequest
-                      ? () => client.refreshHistory()
-                      : null,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(l['queryRefresh']),
-                )),
-                Semantics(identifier: 'history.clear', enabled: client.canRequest, child: TextButton.icon(
-                  key: const ValueKey('history.clear'),
-                  onPressed: client.canRequest ? () => clearRecordedHistory(context, client, l) : null,
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: Text(l['clearHistory']))),
-              ]),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: c.body),
+                  if (advanced) ...[
+                    const SizedBox(height: 2),
+                    Text(l['historyOrdering'], style: c.secondary),
+                  ],
+                  const SizedBox(height: McwSpace.sm),
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    Semantics(identifier: 'history.refresh', enabled: client.canRequest,
+                      child: OutlinedButton.icon(
+                      key: const ValueKey('history.refresh'),
+                      style: mcwCompactButtonStyle(context),
+                      onPressed: client.canRequest
+                          ? () => client.refreshHistory()
+                          : null,
+                      icon: const Icon(Icons.refresh, size: McwSize.iconSm),
+                      label: Text(l['queryRefresh']),
+                    )),
+                    Semantics(identifier: 'history.clear', enabled: client.canRequest, child: TextButton.icon(
+                      key: const ValueKey('history.clear'),
+                      style: mcwCompactButtonStyle(context, danger: true),
+                      onPressed: client.canRequest ? () => clearRecordedHistory(context, client, l) : null,
+                      icon: const Icon(Icons.delete_outline, size: McwSize.iconSm),
+                      label: Text(l['clearHistory']))),
+                  ]),
+                ],
+              ),
               _Availability(client: client, labels: l),
               _Status(status: client.historyStatus, labels: l, name: 'history'),
             ],
@@ -75,70 +87,102 @@ class _HistoryPanelState extends State<HistoryPanel> {
           if (advanced) for (final issue in client.historyIssues) _Warning(text: issue),
           if (!client.historyLoaded && !client.historyStatus.busy)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                l['historyNotLoaded'],
-                style: theme.textTheme.bodyMedium,
+              padding: const EdgeInsets.only(top: McwSpace.cardGap),
+              child: McwSurface(
+                child: McwEmptyState(
+                  icon: Icons.history_outlined,
+                  message: l['historyNotLoaded'],
+                ),
               ),
             ),
           if (client.historyLoaded) ...[
-            TextField(key: const ValueKey('history.search'),
-              decoration: InputDecoration(labelText: l[advanced ? 'historySearch' : 'historySearchApp'],
-                prefixIcon: const Icon(Icons.search)),
-              onChanged: (value) => setState(() => search = value)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              for (final value in ['all', 'microphone', 'camera'])
-                ChoiceChip(label: Text(l[value == 'all' ? 'viewAllResources' : value]), selected: resource == value,
-                  onSelected: (_) => setState(() => resource = value)),
-              FilterChip(label: Text(l['active']), selected: confirmedOnly,
-                onSelected: (value) => setState(() => confirmedOnly = value)),
-            ]),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                '${l['historyLoaded']}: ${entries.length} / ${client.entries.length}',
-                style: theme.textTheme.bodySmall,
+            const SizedBox(height: McwSpace.cardGap),
+            TextField(
+              key: const ValueKey('history.search'),
+              style: c.body,
+              decoration: InputDecoration(
+                hintText: l[advanced ? 'historySearch' : 'historySearchApp'],
+                prefixIcon: const Icon(Icons.search, size: McwSize.iconMd),
+                prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 32),
               ),
+              onChanged: (value) => setState(() => search = value),
             ),
-            if (entries.isEmpty)
-              _Card(
-                key: const ValueKey('history.empty'),
-                children: [Text(l[client.entries.isEmpty ? 'historyEmpty' : 'viewNoMatchingRows'])],
-              ),
-            Column(
-              key: const ValueKey('history.records'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < entries.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _HistoryRecord(
-                      key: ValueKey('history.entry.$i'),
-                      entry: entries[i],
-                      labels: l,
-                      advanced: advanced,
-                    ),
-                  ),
-              ],
-            ),
+            const SizedBox(height: McwSpace.sm),
             Wrap(
               spacing: 12,
-              runSpacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final value in ['all', 'microphone', 'camera'])
+                      ChoiceChip(
+                        label: Text(l[value == 'all' ? 'viewAllResources' : value]),
+                        selected: resource == value,
+                        onSelected: (_) => setState(() => resource = value),
+                      ),
+                    FilterChip(
+                      label: Text(l['active']),
+                      selected: confirmedOnly,
+                      onSelected: (value) => setState(() => confirmedOnly = value),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${l['historyLoaded']}: ${entries.length} / ${client.entries.length}',
+                  style: c.numeric,
+                ),
+              ],
+            ),
+            const SizedBox(height: McwSpace.sm),
+            if (entries.isEmpty)
+              McwSurface(
+                key: const ValueKey('history.empty'),
+                child: McwEmptyState(
+                  icon: Icons.filter_list_off_outlined,
+                  message: l[client.entries.isEmpty ? 'historyEmpty' : 'viewNoMatchingRows'],
+                ),
+              )
+            else
+              McwSurface(
+                padding: const EdgeInsets.symmetric(horizontal: McwSpace.panelPadding, vertical: 2),
+                child: Column(
+                  key: const ValueKey('history.records'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < entries.length; i++) ...[
+                      if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                      _HistoryRecord(
+                        key: ValueKey('history.entry.$i'),
+                        entry: entries[i],
+                        labels: l,
+                        advanced: advanced,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            const SizedBox(height: McwSpace.sm),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 OutlinedButton.icon(
                   key: const ValueKey('history.more'),
+                  style: mcwCompactButtonStyle(context),
                   onPressed: client.canLoadMore
                       ? () => client.loadMore()
                       : null,
-                  icon: const Icon(Icons.expand_more, size: 18),
+                  icon: const Icon(Icons.expand_more, size: McwSize.iconSm),
                   label: Text(l['historyMore']),
                 ),
                 if (!client.historyStale &&
                     client.nextCursor == null &&
                     client.historyStatus.state == QueryState.succeeded)
-                  Text(l['historyEnd'], style: theme.textTheme.bodySmall),
+                  Text(l['historyEnd'], style: c.caption),
               ],
             ),
           ],
@@ -156,7 +200,7 @@ class _HistoryRecord extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = McwColors.of(context);
     final material = MaterialLocalizations.of(context);
     final localTime = DateTime.parse(entry.observedAt).toLocal();
     final date = material.formatCompactDate(localTime);
@@ -171,50 +215,98 @@ class _HistoryRecord extends StatelessWidget {
     final application = entry.application;
     final showApplication = application != null &&
         !RegExp(r'[/\\]|\.(exe|bin|app)$', caseSensitive: false).hasMatch(application);
+    final isActive = entry.activity == 'active';
+    final isStop = entry.action == 'stop';
+    final tone = isStop
+        ? McwStatusTone.unknown
+        : isActive
+            ? McwStatusTone.active
+            : entry.activity == 'ready'
+                ? McwStatusTone.warning
+                : McwStatusTone.unknown;
+    final (_, iconColor, bg, border) = c.toneColors(tone);
     final details = Wrap(
-      spacing: 18,
-      runSpacing: 5,
+      spacing: 14,
+      runSpacing: 3,
       children: [
-        if (application != null) SelectableText(application),
-        SelectableText(entry.observedAt),
-        Text('${labels['historyActivity']}: ${labels[entry.activity]}'),
-        Text('${labels['confidence']}: ${labels[entry.confidence]}'),
-        Text('${labels['historyPid']}: ${entry.pid ?? labels['unknown']}'),
+        if (application != null && !showApplication) SelectableText(application, style: c.caption),
+        SelectableText(entry.observedAt, style: c.numeric.copyWith(fontSize: 11, color: c.textMuted)),
+        Text('${labels['historyActivity']}: ${labels[entry.activity]}', style: c.caption),
+        Text('${labels['confidence']}: ${labels[entry.confidence]}', style: c.caption),
+        Text('${labels['historyPid']}: ${entry.pid ?? labels['unknown']}', style: c.numeric.copyWith(fontSize: 11, color: c.textMuted)),
       ],
     );
-    return _Card(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              entry.resource == 'microphone'
-                  ? Icons.mic_none
-                  : entry.resource == 'camera'
-                  ? Icons.videocam_outlined
-                  : Icons.event_note_outlined,
-              size: 20,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: SelectableText(
-                '${labels[entry.resource]} · $action',
-                style: theme.textTheme.titleSmall,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                margin: const EdgeInsets.only(top: 1),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: McwRadius.badgeBorder,
+                  border: Border.all(color: border),
+                ),
+                child: Icon(
+                  entry.resource == 'microphone'
+                      ? Icons.mic_none
+                      : entry.resource == 'camera'
+                          ? Icons.videocam_outlined
+                          : Icons.event_note_outlined,
+                  size: 14,
+                  color: iconColor,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (showApplication)
+                          Text(application, style: c.body.copyWith(fontWeight: FontWeight.w600)),
+                        SelectableText(
+                          '${labels[entry.resource]} · $action',
+                          style: showApplication ? c.secondary : c.bodyStrong,
+                        ),
+                      ],
+                    ),
+                    if (advanced) ...[
+                      const SizedBox(height: 3),
+                      details,
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: McwSpace.sm),
+              Text(
+                '$date · $time',
+                style: c.numeric.copyWith(fontSize: 11.5),
+              ),
+            ],
+          ),
+          if (!advanced)
+            Padding(
+              padding: const EdgeInsets.only(left: 33),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(labels['details'], style: c.caption),
+                children: [Align(alignment: Alignment.centerLeft, child: details)],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (showApplication) Text(application),
-        Text(
-          '$date · $time',
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        if (advanced) details else ExpansionTile(
-          tilePadding: EdgeInsets.zero, title: Text(labels['details']), children: [details]),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -233,34 +325,38 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
     animation: client,
     builder: (context, _) {
       final l = Labels(locale);
-      final theme = Theme.of(context);
       final report = client.report;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Card(
             children: [
-              Text(l['reportTitle'], style: theme.textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text(l['reportScope']),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(identifier: 'diagnostics.run', enabled: client.canRequest,
-                  child: OutlinedButton.icon(
-                  key: const ValueKey('diagnostics.run'),
-                  onPressed: client.canRequest
-                      ? () => client.refreshDiagnostics()
-                      : null,
-                  icon: const Icon(Icons.fact_check_outlined, size: 18),
-                  label: Text(l[report == null ? 'reportRun' : 'queryRefresh']),
-                )),
+              Text(l['reportTitle'], style: McwColors.of(context).cardTitle),
+              const SizedBox(height: 4),
+              Text(l['reportScope'], style: McwColors.of(context).secondary),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Semantics(identifier: 'diagnostics.run', enabled: client.canRequest,
+                    child: OutlinedButton.icon(
+                    key: const ValueKey('diagnostics.run'),
+                    style: mcwTonalButtonStyle(context),
+                    onPressed: client.canRequest
+                        ? () => client.refreshDiagnostics()
+                        : null,
+                    icon: const Icon(Icons.fact_check_outlined, size: McwSize.iconSm),
+                    label: Text(l[report == null ? 'reportRun' : 'queryRefresh']),
+                  )),
+                  OutlinedButton.icon(
+                    key: const ValueKey('diagnostics.copy'),
+                    style: mcwCompactButtonStyle(context),
+                    onPressed: report != null ? () => copyNativeDiagnostics(context, client, l) : null,
+                    icon: const Icon(Icons.copy_outlined, size: McwSize.iconSm),
+                    label: Text(l['copyDiagnostics'])),
+                ],
               ),
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-                key: const ValueKey('diagnostics.copy'),
-                onPressed: report != null ? () => copyNativeDiagnostics(context, client, l) : null,
-                icon: const Icon(Icons.copy_outlined, size: 18), label: Text(l['copyDiagnostics']))),
               _Availability(client: client, labels: l),
               _Status(
                 status: client.diagnosticsStatus,
@@ -294,17 +390,17 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
                 const SizedBox(height: 6),
                 SelectableText(
                   '${l['observedAt']}: ${report.observedAt}',
-                  style: theme.textTheme.bodySmall,
+                  style: McwColors.of(context).numeric,
                 ),
                 if (report.incomplete) _Warning(text: l['reportIncomplete']),
                 if (report.checks.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(l['reportNoChecks']),
+                    child: Text(l['reportNoChecks'], style: McwColors.of(context).secondary),
                   ),
                 for (final check in report.checks)
                   Padding(
-                    padding: const EdgeInsets.only(top: 16),
+                    padding: const EdgeInsets.only(top: 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -320,16 +416,19 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
                                 DiagnosticStatus.error => Icons.error_outline,
                                 DiagnosticStatus.unknown => Icons.help_outline,
                               },
-                              size: 20,
-                              color: check.status == DiagnosticStatus.ok
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.error,
+                              size: 16,
+                              color: switch (check.status) {
+                                DiagnosticStatus.ok => McwColors.of(context).protectedIcon,
+                                DiagnosticStatus.warning => McwColors.of(context).warningIcon,
+                                DiagnosticStatus.error => McwColors.of(context).activeIcon,
+                                DiagnosticStatus.unknown => McwColors.of(context).unknownIcon,
+                              },
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: SelectableText(
                                 '${l[check.name]} · ${l['check${check.status.name}']}',
-                                style: theme.textTheme.titleSmall,
+                                style: McwColors.of(context).bodyStrong,
                               ),
                             ),
                           ],
@@ -364,15 +463,15 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
                     ),
                   ),
                 if (report.limitations.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Text(
                     l['reportLimitations'],
-                    style: theme.textTheme.titleSmall,
+                    style: McwColors.of(context).bodyStrong,
                   ),
                   for (final limitation in report.limitations)
                     Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: SelectableText(limitation),
+                      padding: const EdgeInsets.only(top: 4),
+                      child: SelectableText(limitation, style: McwColors.of(context).secondary),
                     ),
                 ],
               ],
@@ -620,18 +719,11 @@ class _Warning extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          Icons.info_outline,
-          size: 18,
-          color: Theme.of(context).colorScheme.error,
-        ),
-        const SizedBox(width: 7),
-        Expanded(child: SelectableText(text)),
-      ],
+    padding: const EdgeInsets.only(top: McwSpace.sm),
+    child: McwNoticeBanner(
+      text: text,
+      tone: McwStatusTone.warning,
+      selectable: true,
     ),
   );
 }
@@ -640,19 +732,11 @@ class _Card extends StatelessWidget {
   const _Card({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).cardColor,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: BorderSide(color: Theme.of(context).dividerColor),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
+  Widget build(BuildContext context) => McwSurface(
+    padding: const EdgeInsets.all(McwSpace.panelPadding),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     ),
   );
 }

@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'consultation.dart';
 import 'labels.dart';
 import 'tools_model.dart';
+import 'theme/design_tokens.dart';
+import 'theme/mcw_components.dart';
+import 'theme/mcw_theme.dart';
 
 Widget? _hideCounter(BuildContext context,
     {required int currentLength, required bool isFocused, required int? maxLength}) => null;
@@ -175,24 +178,28 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
         : state.flag('can_mute') && state.text('microphone') != 'muted' ? 'microphone_mute' : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (!client.operational || (state != null && kind == null))
-        Text(l['deviceCommandUnavailable']),
+        Text(l['deviceCommandUnavailable'], style: McwColors.of(context).secondary),
       if (client.operational && state == null)
         OutlinedButton.icon(
+          style: mcwCompactButtonStyle(context),
           onPressed: enabled ? () => _query(const ToolsRequest.controls()) : null,
-          icon: const Icon(Icons.refresh), label: Text(l['checkDeviceControls'])),
+          icon: const Icon(Icons.refresh, size: McwSize.iconSm), label: Text(l['checkDeviceControls'])),
       if (kind != null)
         FilledButton.tonalIcon(
           key: ValueKey('tools.$kind'),
+          style: mcwTonalButtonStyle(context),
           onPressed: enabled ? () => _apply(NativeControl.action(kind)) : null,
           icon: Icon(switch (kind) {
             'camera_block' => Icons.videocam_off_outlined,
             'microphone_mute' => Icons.mic_off_outlined,
             _ => Icons.restore,
-          }),
+          }, size: McwSize.iconMd),
           label: Text(l[_simpleAction(kind)])),
-      if (busy) Padding(padding: const EdgeInsets.only(top: 6), child: Text(l['actionPending'])),
+      if (busy) Padding(padding: const EdgeInsets.only(top: 6),
+        child: Text(l['actionPending'], style: McwColors.of(context).secondary)),
       if (issue != null)
-        Semantics(liveRegion: true, child: Text(issue!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        Semantics(liveRegion: true,
+          child: Text(issue!, style: McwColors.of(context).secondary.copyWith(color: McwColors.of(context).active))),
     ]);
   }
 
@@ -426,11 +433,23 @@ class _ToolCard extends StatelessWidget {
   final String title;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Card.outlined(margin: const EdgeInsets.only(bottom: 12),
-    child: Padding(padding: const EdgeInsets.all(16), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10), ...children])));
+  Widget build(BuildContext context) {
+    final c = McwColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: McwSpace.cardGap),
+      child: McwSurface(
+        padding: const EdgeInsets.all(McwSpace.panelPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: c.cardTitle),
+            const SizedBox(height: McwSpace.sm),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
 }
 class _DataView extends StatelessWidget {
   const _DataView({required this.data});

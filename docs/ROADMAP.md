@@ -1,6 +1,26 @@
 # Roadmap technique MicCamWatch
 
-> **v0.22.0 publiée le 26 novembre 2026.** Le suivi public donne priorité à
+> **v0.23.0 publiée sur GitHub et WinGet.** Le développement de **v0.24.0**
+> est ouvert sur la branche `work/v0.24.0-mission-1` autour d'un programme en
+> quatre missions distinctes. Les entrées historiques v0.22.0 et antérieures
+> ci-dessous sont conservées intégralement avec leurs dates et preuves.
+
+## Programme v0.24.0 (quatre missions)
+
+| Mission | Périmètre | État |
+| --- | --- | --- |
+| **M1** | Design system centralisé (`docs/DESIGN_SYSTEM.md`), refonte graphique professionnelle desktop Flutter, ergonomie simple/avancé, amélioration CLI sans rupture de contrat | **En cours** (`work/v0.24.0-mission-1`) |
+| **M2** | Étude et implémentation des protections individuelles microphone et caméra par application selon les capacités réelles de chaque OS, avec parité CLI/TUI/GUI | **Planifié** (non démarré) |
+| **M3** | Corrélation réseau locale, verrouillage coordonné, diagnostics et fonctionnalités complémentaires retenues | **Planifié** (non démarré) |
+| **M4** | Qualification complète des cinq plateformes, documentation, site public, publication et distribution | **Planifié** (non démarré) |
+
+**Extensions conditionnelles** : le push-to-talk et les extensions sonores restent conditionnés à leur faisabilité technique et à leur pertinence.
+
+**Hors périmètre immédiat** : hooks, intégrations externes, Homebrew, AUR et satellite Android.
+
+---
+
+> **Historique — v0.22.0 publiée le 26 novembre 2026.** Le suivi public donne priorité à
 > la stabilité, aux problèmes signalés et aux mises à jour correctives.
 > Les fonctionnalités d’une éventuelle v0.23.0 ne sont pas décidées.
 > [Release v0.22.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.0).

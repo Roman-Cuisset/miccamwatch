@@ -201,13 +201,17 @@ pub(crate) fn print_collector_health(collector: &crate::model::CollectorHealth) 
         CollectorState::Degraded => "⚠".yellow(),
         CollectorState::Unavailable => "✖".red(),
     };
+    let state_label = match collector.state {
+        CollectorState::Healthy => "healthy",
+        CollectorState::Degraded => "degraded",
+        CollectorState::Unavailable => "unavailable",
+    };
     let detail = collector.detail.as_deref().unwrap_or_default();
     let separator = if detail.is_empty() { "" } else { " — " };
     println!(
-        "  {} collector {}: {:?}{separator}{detail}",
+        "  {} collector {}: {state_label}{separator}{detail}",
         marker.bold(),
         collector.collector.bold(),
-        collector.state
     );
 }
 
@@ -322,7 +326,8 @@ fn print_access(access: &Access, action: Option<Action>, lang: Language) {
         Risk::Blocked => format!("{:<12}", risk_str).bold().red(),
     };
 
-    let app_col = format!("{:<26}", access.application).bold().white();
+    // Use the terminal's default foreground so app names stay legible on both light and dark themes.
+    let app_col = format!("{:<26}", access.application).bold();
     let pid_col = format!("{:<10}", pid).cyan();
     let device_col = if access.device.is_some() {
         format!("{:<20}", device).normal()

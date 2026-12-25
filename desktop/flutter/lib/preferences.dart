@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'preferences_model.dart';
 import 'snapshot.dart' show protocolVersion;
+import 'theme/design_tokens.dart';
+import 'theme/mcw_components.dart';
+import 'theme/mcw_theme.dart';
 
 /// Own above navigation, alongside the microphone client. Both use the native
 /// controls.session, but neither shares IDs, pending work, or capability state.
@@ -237,7 +240,7 @@ class PreferencesPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = _PreferenceLabels(locale);
-    final theme = Theme.of(context);
+    final c = McwColors.of(context);
     return AnimatedBuilder(animation: client, builder: (context, _) {
       final view = client.view;
       final values = view?.values;
@@ -248,40 +251,68 @@ class PreferencesPanel extends StatelessWidget {
       final gate = client.disabledReasonFor(PreferenceKey.historyEnabled);
       Widget note(String text, {Key? key}) => Padding(
         key: key,
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(text, style: theme.textTheme.bodySmall),
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(text, style: c.secondary),
       );
-      Widget group(String title, List<Widget> children) => Card.outlined(
-        margin: const EdgeInsets.only(bottom: 10),
-        child: Padding(padding: const EdgeInsets.all(12), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Text(title, style: theme.textTheme.titleSmall), ...children],
-        )),
+      Widget group(String title, List<Widget> children) => Padding(
+        padding: const EdgeInsets.only(bottom: McwSpace.cardGap),
+        child: McwSurface(
+          padding: const EdgeInsets.all(McwSpace.panelPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: c.cardTitle),
+              const SizedBox(height: McwSpace.sm),
+              ...children,
+            ],
+          ),
+        ),
       );
       Widget toggle(PreferenceKey key, String title, bool value) => Semantics(
         identifier: 'preferences.${key.name}', enabled: client.canChange(key),
         child: SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
-        title: Text(labels[title]),
+        title: Text(labels[title], style: c.body.copyWith(fontWeight: FontWeight.w500)),
         value: value,
         onChanged: client.canChange(key)
             ? (value) => client.request(key, value) : null,
       ));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (gate != null && gate != 'busy') note(labels[gate]),
-        if (view?.reason case final String reason when advanced && reason.isNotEmpty)
-          note(reason),
+        if (gate != null && gate != 'busy') ...[
+          McwNoticeBanner(text: labels[gate], tone: McwStatusTone.warning),
+          const SizedBox(height: McwSpace.sm),
+        ],
+        if (view?.reason case final String reason when advanced && reason.isNotEmpty) ...[
+          Text(reason, style: c.caption),
+          const SizedBox(height: McwSpace.sm),
+        ],
         if (view != null && values != null) ...[
           group(labels['capture'], [
             toggle(PreferenceKey.notificationsEnabled, 'notifications',
                 values.notificationsEnabled),
             Semantics(
               liveRegion: true,
-              child: note(labels[!values.notificationsEnabled
-                  ? 'notificationsOff'
-                  : values.notificationsPaused ? 'pauseActive' : 'pauseInactive'],
-                  key: const ValueKey('preferences.pauseStatus')),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: McwStatusBadge(
+                  key: const ValueKey('preferences.pauseStatus'),
+                  label: labels[!values.notificationsEnabled
+                      ? 'notificationsOff'
+                      : values.notificationsPaused ? 'pauseActive' : 'pauseInactive'],
+                  tone: !values.notificationsEnabled
+                      ? McwStatusTone.unknown
+                      : values.notificationsPaused
+                          ? McwStatusTone.warning
+                          : McwStatusTone.protected,
+                  icon: !values.notificationsEnabled
+                      ? Icons.notifications_off_outlined
+                      : values.notificationsPaused
+                          ? Icons.pause_circle_outline
+                          : Icons.notifications_active_outlined,
+                  compact: true,
+                ),
+              ),
             ),
             if (!values.notificationsEnabled)
               note(labels[values.notificationsPaused ? 'pauseActive' : 'pauseInactive'],
@@ -290,32 +321,35 @@ class PreferencesPanel extends StatelessWidget {
               note(labels['pauseDeadline']),
               SelectableText(deadline,
                   key: const ValueKey('preferences.pauseDeadline'),
-                  style: theme.textTheme.bodySmall),
+                  style: c.numeric),
             ],
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            const SizedBox(height: McwSpace.sm),
+            Wrap(spacing: 6, runSpacing: 6, children: [
               FilledButton.tonalIcon(
                 key: const ValueKey('preferences.pause'),
+                style: mcwTonalButtonStyle(context),
                 onPressed: values.notificationsEnabled &&
                     client.canChange(PreferenceKey.notificationPause)
                     ? () => client.request(
                         PreferenceKey.notificationPause, PauseDirective.pause(30))
                     : null,
-                icon: const Icon(Icons.pause_circle_outline, size: 18),
+                icon: const Icon(Icons.pause_circle_outline, size: McwSize.iconSm),
                 label: Text(labels['pause30Minutes']),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('preferences.customPause'),
+                style: mcwCompactButtonStyle(context),
                 onPressed: values.notificationsEnabled && client.canChange(PreferenceKey.notificationPause)
                     ? () => _customPause(context, labels) : null,
-                icon: const Icon(Icons.schedule, size: 18), label: Text(labels['pauseCustom'])),
+                icon: const Icon(Icons.schedule, size: McwSize.iconSm), label: Text(labels['pauseCustom'])),
               OutlinedButton.icon(
                 key: const ValueKey('preferences.resume'),
+                style: mcwCompactButtonStyle(context),
                 onPressed: values.pauseNotificationsUntil != null &&
                     client.canChange(PreferenceKey.notificationPause)
                     ? () => client.request(PreferenceKey.notificationPause, const PauseDirective.resume())
                     : null,
-                icon: const Icon(Icons.play_circle_outline, size: 18),
+                icon: const Icon(Icons.play_circle_outline, size: McwSize.iconSm),
                 label: Text(labels['resumeNotifications']),
               ),
             ]),
@@ -323,6 +357,9 @@ class PreferencesPanel extends StatelessWidget {
             if (!view.effects.captureNotificationsSupported)
               note(labels['notificationsUnsupported'],
                   key: const ValueKey('preferences.notificationsUnsupported')),
+            const SizedBox(height: McwSpace.sm),
+            Divider(color: c.borderSubtle, height: 1),
+            const SizedBox(height: McwSpace.xs),
             toggle(PreferenceKey.soundEnabled, 'sound', values.soundEnabled),
             if (!view.effects.captureSoundsSupported)
               note(labels['soundsUnsupported'],
@@ -340,12 +377,11 @@ class PreferencesPanel extends StatelessWidget {
                 key: const ValueKey('preferences.historyStatus')),
           ]),
           if (advanced) group(labels['assessment'], [
-            note(labels['assessmentScope']),
-            const SizedBox(height: 10),
+            Text(labels['assessmentScope'], style: c.secondary),
+            const SizedBox(height: McwSpace.sm),
             InputDecorator(
               decoration: InputDecoration(
                 labelText: labels['savedProfile'],
-                border: const OutlineInputBorder(),
                 isDense: true,
                 enabled: client.canChange(PreferenceKey.profile),
               ),
@@ -354,6 +390,7 @@ class PreferencesPanel extends StatelessWidget {
                 isExpanded: true,
                 isDense: true,
                 itemHeight: null,
+                style: c.body,
                 items: [for (final profile in assessmentProfiles)
                   DropdownMenuItem(value: profile, child: Text(labels[profile]))],
                 onChanged: client.canChange(PreferenceKey.profile)
@@ -364,8 +401,11 @@ class PreferencesPanel extends StatelessWidget {
                       } : null,
               )),
             ),
-            note('${labels['appliedProfile']}: '
-                '${view.appliedProfile == null ? labels['unknown'] : labels[view.appliedProfile!]}'),
+            const SizedBox(height: McwSpace.xs),
+            McwKeyValueRow(
+              label: labels['appliedProfile'],
+              value: view.appliedProfile == null ? labels['unknown'] : labels[view.appliedProfile!],
+            ),
             if (nativePlatform != null)
               note(labels[nativePlatform == 'windows'
                   ? (view.appliedProfile == null
@@ -378,15 +418,19 @@ class PreferencesPanel extends StatelessWidget {
           ]),
         ],
         if (preferenceFeedback && client.state != null) Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.only(bottom: 6),
           child: Semantics(
             key: const ValueKey('preferences.commandStatus'),
-            liveRegion: true, child: Text(
-            labels[client.state!],
-            style: theme.textTheme.bodySmall?.copyWith(color:
-              const ['failed', 'rejected', 'uncertain'].contains(client.state)
-                  ? theme.colorScheme.error : theme.colorScheme.primary),
-          )),
+            liveRegion: true,
+            child: McwNoticeBanner(
+              text: labels[client.state!],
+              tone: const ['failed', 'rejected', 'uncertain'].contains(client.state)
+                  ? McwStatusTone.active
+                  : client.state == 'succeeded'
+                      ? McwStatusTone.protected
+                      : McwStatusTone.info,
+            ),
+          ),
         ),
         if (client.detail case final String detail when preferenceFeedback && advanced &&
             const ['failed', 'rejected', 'uncertain'].contains(client.state) && detail.isNotEmpty)

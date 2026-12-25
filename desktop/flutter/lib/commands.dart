@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'labels.dart';
 import 'snapshot.dart' show Snapshot, protocolVersion;
+import 'theme/design_tokens.dart';
+import 'theme/mcw_components.dart';
+import 'theme/mcw_theme.dart';
 
 /// Keep one client above navigation and call [update] for every snapshot and
 /// connection change. This controller never represents actual protection.
@@ -295,8 +298,6 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final labels = _CommandLabels(widget.locale);
     final ordinary = Labels(widget.locale);
     return AnimatedBuilder(
@@ -326,42 +327,47 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
         final warning = const ['failed', 'rejected', 'uncertain'].contains(state);
         if (widget.compact) {
           final requested = client.currentRequested == true;
+          final c = McwColors.of(context);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (!requested) FilledButton.tonalIcon(
               key: const ValueKey('overview.microphone.mute'),
+              style: mcwTonalButtonStyle(context),
               onPressed: _windowsEngine && !_confirming && client.canEnable ? () => _confirm(true) : null,
-              icon: const Icon(Icons.mic_off_outlined), label: Text(ordinary['muteMicrophone'])),
+              icon: const Icon(Icons.mic_off_outlined, size: McwSize.iconMd),
+              label: Text(ordinary['muteMicrophone'])),
             if (requested) OutlinedButton.icon(
               key: const ValueKey('overview.microphone.release'),
+              style: mcwCompactButtonStyle(context),
               onPressed: _windowsEngine && !_confirming && client.canRelease ? () => _confirm(false) : null,
-              icon: const Icon(Icons.mic_none), label: Text(ordinary['unmuteAllMicrophones'])),
+              icon: const Icon(Icons.mic_none, size: McwSize.iconSm),
+              label: Text(ordinary['unmuteAllMicrophones'])),
             if (!requested && disabledReason != null && !client.pending)
-              Padding(padding: const EdgeInsets.only(top: 6), child: Text(ordinary['deviceCommandUnavailable'])),
+              Padding(padding: const EdgeInsets.only(top: 6),
+                child: Text(ordinary['deviceCommandUnavailable'], style: c.secondary)),
             if (requested && !client.canRelease && !client.pending)
-              Padding(padding: const EdgeInsets.only(top: 6), child: Text(ordinary['microphoneRecoveryAdvanced'])),
+              Padding(padding: const EdgeInsets.only(top: 6),
+                child: Text(ordinary['microphoneRecoveryAdvanced'], style: c.secondary)),
             if (client.pending || warning) Padding(padding: const EdgeInsets.only(top: 6),
               child: Semantics(liveRegion: true,
-                child: Text(ordinary[warning ? 'actionUnconfirmed' : 'actionPending']))),
+                child: Text(ordinary[warning ? 'actionUnconfirmed' : 'actionPending'],
+                  style: c.secondary.copyWith(color: warning ? c.active : c.textSecondary)))),
             if (_confirmationChanged) Padding(padding: const EdgeInsets.only(top: 6),
-              child: Text(labels['changed'])),
+              child: Text(labels['changed'], style: c.secondary.copyWith(color: c.warning))),
           ]);
         }
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: colors.outlineVariant),
-            borderRadius: BorderRadius.circular(8),
-          ),
+        final c = McwColors.of(context);
+        return McwSurface(
+          padding: const EdgeInsets.all(McwSpace.panelPadding),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(labels['title'], style: theme.textTheme.titleSmall),
+            Text(labels['title'], style: c.cardTitle),
             if (platform == 'windows') ...[
-              const SizedBox(height: 6),
-              Text(labels['limits'], style: theme.textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Text(labels['limits'], style: c.secondary),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 6, children: [
               FilledButton.tonal(
+                style: mcwTonalButtonStyle(context),
                 onPressed: _windowsEngine && !_confirming && client.canEnable ? () => _confirm(true) : null,
                 child: Text(labels['mute']),
               ),
@@ -372,29 +378,33 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
             ]),
             if (disabledReason != null) ...[
               const SizedBox(height: 6),
-              Text(labels[disabledReason], style: theme.textTheme.bodySmall),
+              Text(labels[disabledReason], style: c.caption),
             ],
             if (hasReason) ...[
-              const SizedBox(height: 6),
-              Text(client.reason!, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Text(client.reason!, style: c.caption),
             ],
             if (feedback != null) ...[
               const SizedBox(height: 8),
-              Semantics(liveRegion: true, child: Text(feedback,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: warning ? colors.error : colors.primary))),
+              Semantics(liveRegion: true, child: McwNoticeBanner(
+                text: feedback,
+                tone: warning
+                    ? McwStatusTone.active
+                    : state == 'succeeded'
+                        ? McwStatusTone.protected
+                        : McwStatusTone.info)),
             ],
             if (client.detail != null && client.detail!.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text(client.detail!, style: theme.textTheme.bodySmall),
+              Text(client.detail!, style: c.secondary),
             ],
             if (client.error != null) ...[
               const SizedBox(height: 6),
-              Text(labels[client.error!], style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+              McwNoticeBanner(text: labels[client.error!], tone: McwStatusTone.active),
             ],
             if (_confirmationChanged) ...[
               const SizedBox(height: 6),
-              Text(labels['changed'], style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+              McwNoticeBanner(text: labels['changed'], tone: McwStatusTone.warning),
             ],
           ]),
         );

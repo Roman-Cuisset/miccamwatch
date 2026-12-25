@@ -4,6 +4,9 @@ import 'consultation.dart';
 import 'labels.dart';
 import 'session_model.dart';
 import 'tools_model.dart';
+import 'theme/design_tokens.dart';
+import 'theme/mcw_components.dart';
+import 'theme/mcw_theme.dart';
 
 class ObservationSessionPanel extends StatefulWidget {
   const ObservationSessionPanel({
@@ -134,111 +137,177 @@ class _ObservationSessionPanelState extends State<ObservationSessionPanel> {
         ObservationPhase.stopping => 'sessionStopping',
         ObservationPhase.failed => 'sessionFailed',
       };
-      return Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l['observationSession'],
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(l[phase], key: const ValueKey('session.phase')),
-              Text('${l['sessionNativeCadence']} · ${cadence.nativeMs} ms'),
-              if (cadence.cameraInventoryMs case final inventory?)
-                Text('${l['sessionCameraCadence']} · $inventory ms'),
-              Text(
-                '${l['sessionRequestedCadence']} · '
-                '${cadence.requestedMs == null ? '—' : '${cadence.requestedMs} ms'}',
-              ),
-              Text(
-                '${l['sessionEffectiveCadence']} · ${cadence.presentationMs} ms',
-              ),
-              if (operational) ...[
-                const SizedBox(height: 8),
-                Text(l['sessionPresentationOnly']),
-                DropdownButton<int>(
-                  key: const ValueKey('session.cadence'),
-                  value: selected,
-                  items: options
-                      .map(
-                        (ms) =>
-                            DropdownMenuItem(value: ms, child: Text('$ms ms')),
-                      )
-                      .toList(),
-                  onChanged: available && !stopping
-                      ? (ms) {
-                          if (ms != null)
-                            _request(ToolsRequest.sessionCadence(ms));
-                        }
-                      : null,
+      final phaseTone = switch (status.phase) {
+        ObservationPhase.recording => McwStatusTone.active,
+        ObservationPhase.stopping => McwStatusTone.warning,
+        ObservationPhase.failed => McwStatusTone.active,
+        ObservationPhase.idle => McwStatusTone.unknown,
+      };
+      final c = McwColors.of(context);
+      return McwSurface(
+        padding: const EdgeInsets.all(McwSpace.panelPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: McwSpace.sm,
+              runSpacing: 6,
+              children: [
+                Text(l['observationSession'], style: c.cardTitle),
+                McwStatusBadge(
+                  key: const ValueKey('session.phase'),
+                  label: l[phase],
+                  tone: phaseTone,
+                  icon: recording
+                      ? Icons.fiber_manual_record
+                      : stopping
+                          ? Icons.hourglass_top_outlined
+                          : status.phase == ObservationPhase.failed
+                              ? Icons.error_outline
+                              : Icons.pause_circle_outline,
+                  compact: true,
                 ),
               ],
-              if (status.path case final path?) ...[
-                Text(l['sessionFile']),
-                SelectableText(path, key: const ValueKey('session.path')),
+            ),
+            const SizedBox(height: McwSpace.sm),
+            Wrap(
+              spacing: McwSpace.xl,
+              runSpacing: 4,
+              children: [
+                Text('${l['sessionNativeCadence']} · ${cadence.nativeMs} ms',
+                    style: c.numeric),
+                if (cadence.cameraInventoryMs case final inventory?)
+                  Text('${l['sessionCameraCadence']} · $inventory ms',
+                      style: c.numeric),
                 Text(
-                  '${l['sessionEvents']} · ${status.events}',
-                  key: const ValueKey('session.events'),
+                  '${l['sessionRequestedCadence']} · '
+                  '${cadence.requestedMs == null ? '—' : '${cadence.requestedMs} ms'}',
+                  style: c.numeric,
                 ),
-                Text(
-                  '${l['sessionBytes']} · ${status.bytes} / ${status.maxBytes}',
-                ),
+                Text('${l['sessionEffectiveCadence']} · ${cadence.presentationMs} ms',
+                    style: c.numeric.copyWith(color: c.textPrimary)),
               ],
-              if (status.error case final error?)
-                SelectableText(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              if (issue case final detail?)
-                SelectableText(
-                  detail,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              const SizedBox(height: 8),
-              if (operational)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+            ),
+            if (operational) ...[
+              const SizedBox(height: McwSpace.sm),
+              Divider(color: c.borderSubtle, height: 1),
+              const SizedBox(height: McwSpace.sm),
+              LayoutBuilder(builder: (context, constraints) {
+                final selector = Container(
+                  height: McwSize.buttonStandardHeight,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: McwRadius.controlBorder,
+                    border: Border.all(color: c.border),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      key: const ValueKey('session.cadence'),
+                      value: selected,
+                      isDense: true,
+                      style: c.numeric.copyWith(color: c.textPrimary),
+                      items: options
+                          .map(
+                            (ms) => DropdownMenuItem(
+                              value: ms,
+                              child: Text('$ms ms'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: available && !stopping
+                          ? (ms) {
+                              if (ms != null) {
+                                _request(ToolsRequest.sessionCadence(ms));
+                              }
+                            }
+                          : null,
+                    ),
+                  ),
+                );
+                if (constraints.maxWidth < 520) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l['sessionPresentationOnly'], style: c.secondary),
+                      const SizedBox(height: 6),
+                      selector,
+                    ],
+                  );
+                }
+                return Row(
                   children: [
-                    Semantics(
-                      identifier: recording ? 'session.stop' : 'session.start',
-                      child: FilledButton(
-                        key: ValueKey(
-                          recording ? 'session.stop' : 'session.start',
-                        ),
-                        onPressed: available && !stopping
-                            ? () => _request(
-                                recording
-                                    ? const ToolsRequest.sessionStop()
-                                    : ToolsRequest.sessionStart(selected),
-                                confirmLabel: recording
-                                    ? 'sessionStop'
-                                    : 'sessionStart',
-                              )
-                            : null,
-                        child: Text(
-                          l[recording ? 'sessionStop' : 'sessionStart'],
-                        ),
-                      ),
+                    Expanded(
+                      child: Text(l['sessionPresentationOnly'], style: c.secondary),
                     ),
-                    Semantics(
-                      identifier: 'session.read',
-                      child: OutlinedButton(
-                        key: const ValueKey('session.read'),
-                        onPressed: available
-                            ? () => _request(const ToolsRequest.sessionStatus())
-                            : null,
-                        child: Text(l['sessionReadback']),
-                      ),
-                    ),
+                    const SizedBox(width: McwSpace.md),
+                    selector,
+                  ],
+                );
+              }),
+            ],
+            if (status.path case final path?) ...[
+              const SizedBox(height: McwSpace.sm),
+              Text(l['sessionFile'], style: c.caption),
+              SelectableText(path, key: const ValueKey('session.path'), style: c.secondary),
+              const SizedBox(height: 2),
+                Wrap(
+                  spacing: McwSpace.lg,
+                  children: [
+                    Text('${l['sessionEvents']} · ${status.events}',
+                        key: const ValueKey('session.events'), style: c.numeric),
+                    Text('${l['sessionBytes']} · ${status.bytes} / ${status.maxBytes}',
+                        style: c.numeric),
                   ],
                 ),
             ],
-          ),
+            if (status.error case final error?) ...[
+              const SizedBox(height: McwSpace.sm),
+              McwNoticeBanner(text: error, tone: McwStatusTone.active, selectable: true),
+            ],
+            if (issue case final detail?) ...[
+              const SizedBox(height: McwSpace.sm),
+              McwNoticeBanner(text: detail, tone: McwStatusTone.active, selectable: true),
+            ],
+            if (operational) ...[
+              const SizedBox(height: McwSpace.md),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Semantics(
+                    identifier: recording ? 'session.stop' : 'session.start',
+                    child: FilledButton(
+                      key: ValueKey(recording ? 'session.stop' : 'session.start'),
+                      onPressed: available && !stopping
+                          ? () => _request(
+                              recording
+                                  ? const ToolsRequest.sessionStop()
+                                  : ToolsRequest.sessionStart(selected),
+                              confirmLabel: recording
+                                  ? 'sessionStop'
+                                  : 'sessionStart',
+                            )
+                          : null,
+                      child: Text(l[recording ? 'sessionStop' : 'sessionStart']),
+                    ),
+                  ),
+                  Semantics(
+                    identifier: 'session.read',
+                    child: OutlinedButton(
+                      key: const ValueKey('session.read'),
+                      onPressed: available
+                          ? () => _request(const ToolsRequest.sessionStatus())
+                          : null,
+                      child: Text(l['sessionReadback']),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
       );
     },
