@@ -961,7 +961,7 @@ fn combine_states(states: &[EffectiveState]) -> EffectiveState {
     if states.iter().all(|s| *s == EffectiveState::Applied) {
         return EffectiveState::Applied;
     }
-    if states.iter().any(|s| *s == EffectiveState::Applied) {
+    if states.contains(&EffectiveState::Applied) {
         return EffectiveState::Partial;
     }
     states[0]
@@ -977,7 +977,7 @@ pub fn block_app(
     app.validate()?;
     if let Some(mins) = duration_minutes {
         ensure!(
-            mins >= 1 && mins <= MAX_DURATION_MINUTES,
+            (1..=MAX_DURATION_MINUTES).contains(&mins),
             "duration must be between 1 and {MAX_DURATION_MINUTES} minutes"
         );
     }

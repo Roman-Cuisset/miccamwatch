@@ -236,7 +236,7 @@ fn extract_windows_file_icon_png(path: &Path) -> Option<Vec<u8>> {
             // Convert BGRA → RGBA and check if alpha is completely zero (legacy icon).
             let mut any_alpha = false;
             let mut rgba = Vec::with_capacity(w * h * 4);
-            for chunk in bgra.chunks_exact(4) {
+            for chunk in bgra.as_chunks::<4>().0 {
                 if chunk[3] != 0 {
                     any_alpha = true;
                 }
@@ -244,7 +244,7 @@ fn extract_windows_file_icon_png(path: &Path) -> Option<Vec<u8>> {
             }
             if !any_alpha {
                 // Opaque fallback when Windows returns RGBX icon without alpha channel.
-                for chunk in rgba.chunks_exact_mut(4) {
+                for chunk in rgba.as_chunks_mut::<4>().0 {
                     chunk[3] = 255;
                 }
             }

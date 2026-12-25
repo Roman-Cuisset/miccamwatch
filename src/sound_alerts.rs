@@ -120,7 +120,7 @@ fn synth_wav(notes: &[(f32, u32)], volume: f32) -> Vec<u8> {
             pcm.resize(pcm.len() + gap, 0);
         }
         let frames = ((sample_rate as u64 * ms as u64) / 1000) as usize;
-        let fade = (frames / 5).max(1).min(400);
+        let fade = (frames / 5).clamp(1, 400);
         for i in 0..frames {
             let t = i as f32 / sample_rate as f32;
             let env = if i < fade {
