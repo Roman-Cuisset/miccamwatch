@@ -20,7 +20,7 @@ use miccamwatch::{
 use miccamwatch::{
     collector::CaptureScope,
     config::{DefensiveAction, Policy, Profile},
-    frontends::cli::{Cli, Command, ConfigCommand, HistoryCommand, ProfileArg},
+    frontends::cli::{Cli, Command, ConfigCommand, HistoryCommand, ProfileArg, RulesCommand},
     history,
     i18n::Language,
     model::{CollectorHealth, CollectorState},
@@ -589,6 +589,149 @@ fn run() -> Result<u8> {
                 }
             }
             Ok(0)
+        }
+        Command::Rules { command } => {
+            let store = miccamwatch::rules::default_store_path()?;
+            match command {
+                RulesCommand::Capabilities(output) => {
+                    let report = miccamwatch::rules::capabilities();
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&report)?);
+                    } else {
+                        println!("Platform: {}", report.platform);
+                        println!("Mechanism: {}", report.mechanism);
+                        println!(
+                            "Packaged per-app blocking: {}",
+                            if report.packaged_per_app_supported { "yes" } else { "no" }
+                        );
+                        println!(
+                            "Classic Win32/unpackaged per-app blocking: {}",
+                            if report.unpackaged_per_app_supported { "yes" } else { "no" }
+                        );
+                        println!(
+                            "Global microphone: {}",
+                            report.microphone_global_state.as_deref().unwrap_or("unknown")
+                        );
+                        println!(
+                            "Global camera: {}",
+                            report.camera_global_state.as_deref().unwrap_or("unknown")
+                        );
+                        for lim in &report.limitations {
+                            println!("Note: {lim}");
+                        }
+                    }
+                    Ok(0)
+                }
+                RulesCommand::Apps(output) => {
+                    let apps = miccamwatch::rules::discover_apps();
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&apps)?);
+                    } else if apps.is_empty() {
+                        println!("No individually controllable apps discovered on this platform.");
+                    } else {
+                        for entry in &apps {
+                            println!(
+                                "{}  [{}]  mic={}  cam={}",
+                                entry.app.display_name,
+                                entry.app.id,
+                                entry.microphone_consent.as_deref().unwrap_or("-"),
+                                entry.camera_consent.as_deref().unwrap_or("-"),
+                            );
+                        }
+                    }
+                    Ok(0)
+                }
+                RulesCommand::List(output) => {
+                    let overview = miccamwatch::rules::overview(&store)?;
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&overview)?);
+                    } else if overview.rules.is_empty() {
+                        println!("No per-app rules configured.");
+                    } else {
+                        for rule in &overview.rules {
+                            let exp = rule
+                                .expires_at
+                                .map(|t| format!(" expires={}", t.to_rfc3339()))
+                                .unwrap_or_default();
+                            println!(
+                                "{}  {} [{}]  resource={}  effective={:?}{exp}",
+                                rule.id,
+                                rule.app.display_name,
+                                rule.app.id,
+                                rule.resource.wire_name(),
+                                rule.effective,
+                            );
+                        }
+                    }
+                    Ok(0)
+                }
+                RulesCommand::Block {
+                    app,
+                    resource,
+                    duration,
+                    output,
+                } => {
+                    let res = miccamwatch::rules::RuleResource::from_wire(&resource)?;
+                    let discovered = miccamwatch::rules::discover_apps();
+                    let identity = miccamwatch::rules::resolve_app(&app, &discovered)?;
+                    let rule = miccamwatch::rules::block_app(
+                        &store,
+                        identity,
+                        res,
+                        duration,
+                        miccamwatch::rules::RuleOrigin::Cli,
+                    )?;
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&rule)?);
+                    } else {
+                        println!(
+                            "{}: {} ({}) -> {:?}",
+                            rule.id,
+                            rule.app.display_name,
+                            rule.resource.wire_name(),
+                            rule.effective
+                        );
+                        if let Some(detail) = &rule.detail {
+                            println!("Note: {detail}");
+                        }
+                    }
+                    Ok(u8::from(!matches!(
+                        rule.effective,
+                        miccamwatch::rules::EffectiveState::Applied
+                            | miccamwatch::rules::EffectiveState::Partial
+                    )))
+                }
+                RulesCommand::Remove { id, output } => {
+                    let removed = miccamwatch::rules::remove_rule(&store, &id)?;
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&removed)?);
+                    } else if let Some(rule) = &removed {
+                        println!(
+                            "Removed {} ({} / {}) — {}",
+                            rule.id,
+                            rule.app.display_name,
+                            rule.resource.wire_name(),
+                            if rule.owns_any_write() {
+                                "owned native state restored"
+                            } else {
+                                "no owned native change to revert"
+                            }
+                        );
+                    } else {
+                        println!("No rule found with id '{id}'.");
+                    }
+                    Ok(u8::from(removed.is_none()))
+                }
+                RulesCommand::Expire(output) => {
+                    let expired = miccamwatch::rules::expire_due(&store, chrono::Utc::now())?;
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&expired)?);
+                    } else {
+                        println!("Expired {} rule(s).", expired.len());
+                    }
+                    Ok(0)
+                }
+            }
         }
         Command::Config { command } => {
             match command {

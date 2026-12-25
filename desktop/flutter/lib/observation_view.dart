@@ -72,6 +72,10 @@ class ObservationView extends StatelessWidget {
         'suspicious' => McwStatusTone.active,
         _ => McwStatusTone.warning,
       };
+      final rawApp = access['application'] as String;
+      final displayApp = rawApp == 'Unattributed camera stream'
+          ? l['unattributedCameraStream']
+          : rawApp;
       rows.add(
         Semantics(
           identifier: 'observations.row.$kind.$activity.$risk.${item.index}',
@@ -84,7 +88,7 @@ class ObservationView extends StatelessWidget {
                 : activity == 'ready'
                     ? McwStatusTone.warning
                     : McwStatusTone.unknown,
-            name: access['application'] as String,
+            name: displayApp,
             summary:
                 '${l[kind]} · ${l[activity == 'ready' ? 'readyUnconfirmed' : activity]}'
                 '${advanced ? ' · PID ${access['pid'] ?? '—'}' : ''}',

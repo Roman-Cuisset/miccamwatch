@@ -63,6 +63,15 @@ pub enum Request {
     ClearHistory { confirmation: String },
     Maintenance {},
     CheckUpdates {},
+    RulesStatus {},
+    RulesBlock {
+        app_id: String,
+        resource: String,
+        duration_minutes: Option<u64>,
+    },
+    RulesRemove {
+        rule_id: String,
+    },
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -140,6 +149,31 @@ impl Request {
                 confirmation == "clear_only_recorded_history",
                 "History removal requires explicit confirmation"
             ),
+            Self::RulesBlock {
+                app_id,
+                resource,
+                duration_minutes,
+            } => {
+                ensure!(
+                    !app_id.trim().is_empty()
+                        && app_id.len() <= 512
+                        && !app_id.chars().any(char::is_control),
+                    "Invalid application identifier"
+                );
+                crate::rules::RuleResource::from_wire(resource)?;
+                if let Some(mins) = duration_minutes {
+                    ensure!(
+                        *mins >= 1 && *mins <= crate::rules::MAX_DURATION_MINUTES,
+                        "Invalid rule duration"
+                    );
+                }
+            }
+            Self::RulesRemove { rule_id } => ensure!(
+                !rule_id.trim().is_empty()
+                    && rule_id.len() <= 128
+                    && !rule_id.chars().any(char::is_control),
+                "Invalid rule identifier"
+            ),
             _ => {}
         }
         Ok(())
@@ -147,10 +181,16 @@ impl Request {
     // Commit authority comes only from the retained server-side preparation.
     // An explicit quit can be tested in a private owner without device rights.
     pub fn needs_operational(&self) -> bool {
-        matches!(self, Self::Prepare { control } if !matches!(control, Control::QuitEngine))
+        matches!(
+            self,
+            Self::Prepare { control } if !matches!(control, Control::QuitEngine)
+        ) || matches!(self, Self::RulesBlock { .. } | Self::RulesRemove { .. })
     }
     pub fn needs_data_write(&self) -> bool {
-        matches!(self, Self::ClearHistory { .. })
+        matches!(
+            self,
+            Self::ClearHistory { .. } | Self::RulesBlock { .. } | Self::RulesRemove { .. }
+        )
     }
 }
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -344,6 +384,49 @@ impl Session {
                 Ok(Report::data(
                     serde_json::json!({"observation_session":status}),
                 ))
+            }
+            Request::RulesStatus {} => {
+                let overview = crate::rules::overview_default()?;
+                Ok(Report::data(serde_json::json!({ "rules_overview": overview })))
+            }
+            Request::RulesBlock {
+                app_id,
+                resource,
+                duration_minutes,
+            } => {
+                ensure!(
+                    context.operational && context.data_writable,
+                    "Per-app rules are disabled in development mode"
+                );
+                let res = crate::rules::RuleResource::from_wire(&resource)?;
+                let apps = crate::rules::discover_apps();
+                let identity = crate::rules::resolve_app(&app_id, &apps)?;
+                let store = crate::rules::default_store_path()?;
+                let rule = crate::rules::block_app(
+                    &store,
+                    identity,
+                    res,
+                    duration_minutes,
+                    crate::rules::RuleOrigin::Gui,
+                )?;
+                let overview = crate::rules::overview(&store)?;
+                Ok(Report::data(serde_json::json!({
+                    "rule": rule,
+                    "rules_overview": overview,
+                })))
+            }
+            Request::RulesRemove { rule_id } => {
+                ensure!(
+                    context.operational && context.data_writable,
+                    "Per-app rules are disabled in development mode"
+                );
+                let store = crate::rules::default_store_path()?;
+                let removed = crate::rules::remove_rule(&store, &rule_id)?;
+                let overview = crate::rules::overview(&store)?;
+                Ok(Report::data(serde_json::json!({
+                    "removed": removed,
+                    "rules_overview": overview,
+                })))
             }
             Request::ExitStatus {} => Ok(Report::data(serde_json::json!({
                 "exit":context.exit_owner.as_ref().map(|owner| owner.status()).transpose()?,

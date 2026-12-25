@@ -328,8 +328,25 @@ impl UninstallRegistration {
     }
 }
 
+/// Strips Windows' extended-length drive prefix (`\\?\C:\...`) for display,
+/// Task Scheduler/Run registration, and ownership comparisons. Never strips
+/// UNC or device-namespace paths blindly.
+pub(crate) fn normalize_windows_path(path: &Path) -> PathBuf {
+    let raw = path.to_string_lossy();
+    if let Some(rest) = raw.strip_prefix(r"\\?\")
+        && rest.len() >= 3
+        && rest.as_bytes()[0].is_ascii_alphabetic()
+        && rest.as_bytes()[1] == b':'
+        && rest.as_bytes()[2] == b'\\'
+    {
+        return PathBuf::from(rest);
+    }
+    path.to_path_buf()
+}
+
 fn launch_command(executable: &Path) -> String {
-    let arguments = if executable
+    let normalized = normalize_windows_path(executable);
+    let arguments = if normalized
         .file_name()
         .is_some_and(|name| name.eq_ignore_ascii_case("mcw-tray.exe"))
     {
@@ -337,20 +354,29 @@ fn launch_command(executable: &Path) -> String {
     } else {
         " tray run"
     };
-    format!("\"{}\"{arguments}", executable.display())
+    format!("\"{}\"{arguments}", normalized.display())
 }
 
 fn owned_command(command: &str, current: &Path) -> bool {
-    let cli = if current
+    let normalized_current = normalize_windows_path(current);
+    let cli = if normalized_current
         .file_name()
         .is_some_and(|name| name.eq_ignore_ascii_case("mcw-tray.exe"))
     {
-        current.with_file_name("mcw.exe")
+        normalized_current.with_file_name("mcw.exe")
     } else {
-        current.to_owned()
+        normalized_current.clone()
     };
-    command.eq_ignore_ascii_case(&launch_command(&cli))
-        || command.eq_ignore_ascii_case(&launch_command(&current.with_file_name("mcw-tray.exe")))
+    let tray = normalized_current.with_file_name("mcw-tray.exe");
+    let candidates = [
+        launch_command(&cli),
+        launch_command(&tray),
+        format!(r#""\\?\{}" tray run"#, cli.display()),
+        format!(r#""\\?\{}""#, tray.display()),
+    ];
+    candidates
+        .iter()
+        .any(|candidate| command.eq_ignore_ascii_case(candidate))
 }
 
 fn needs_repoint(registered: &str, desired: &str, enabled: bool) -> bool {
@@ -700,6 +726,36 @@ fn schtasks(arguments: &[&str]) -> Result<std::process::Output> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verbatim_windows_paths_match_owned_registrations_and_repoint_cleanly() {
+        let normal_tray = Path::new(r"C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe");
+        let verbatim_tray =
+            Path::new(r"\\?\C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe");
+        let desired = launch_command(normal_tray);
+        assert_eq!(
+            desired,
+            r#""C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe""#
+        );
+        assert_eq!(launch_command(verbatim_tray), desired);
+        assert!(owned_command(&desired, verbatim_tray));
+        let legacy_verbatim_run =
+            r#""\\?\C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe""#;
+        assert!(owned_command(legacy_verbatim_run, normal_tray));
+        assert!(owned_command(legacy_verbatim_run, verbatim_tray));
+        assert!(needs_repoint(legacy_verbatim_run, &desired, true));
+        assert!(!owned_command(
+            r#""C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe" --extra"#,
+            verbatim_tray
+        ));
+        assert!(!owned_command(
+            r#""C:\Users\bob\AppData\Local\Programs\MicCamWatch\mcw-tray.exe""#,
+            verbatim_tray
+        ));
+        // UNC verbatim paths are never stripped blindly.
+        let unc = Path::new(r"\\?\UNC\server\share\mcw-tray.exe");
+        assert_eq!(normalize_windows_path(unc), unc);
+    }
 
     #[test]
     fn unchanged_registration_has_no_refresh_operation() {

@@ -1,16 +1,17 @@
 # Roadmap technique MicCamWatch
 
 > **v0.23.0 publiée sur GitHub et WinGet.** Le développement de **v0.24.0**
-> est ouvert sur la branche `work/v0.24.0-mission-1` autour d'un programme en
-> quatre missions distinctes. Les entrées historiques v0.22.0 et antérieures
-> ci-dessous sont conservées intégralement avec leurs dates et preuves.
+> progresse sur un programme en quatre missions distinctes (`M1` acceptée sur
+> `f00c4c5`, `M2` en cours sur `work/v0.24.0-mission-2`). Les entrées
+> historiques v0.22.0 et antérieures ci-dessous sont conservées intégralement
+> avec leurs dates et preuves.
 
 ## Programme v0.24.0 (quatre missions)
 
 | Mission | Périmètre | État |
 | --- | --- | --- |
-| **M1** | Design system centralisé (`docs/DESIGN_SYSTEM.md`), refonte graphique professionnelle desktop Flutter, ergonomie simple/avancé, amélioration CLI sans rupture de contrat | **En cours** (`work/v0.24.0-mission-1`) |
-| **M2** | Étude et implémentation des protections individuelles microphone et caméra par application selon les capacités réelles de chaque OS, avec parité CLI/TUI/GUI | **Planifié** (non démarré) |
+| **M1** | Design system centralisé (`docs/DESIGN_SYSTEM.md`), refonte graphique professionnelle desktop Flutter (niveau Octelyo, barre de titre intégrée Windows 40 px), ergonomie simple/avancé, amélioration CLI sans rupture de contrat | **Validé** (`work/v0.24.0-mission-1`, `f00c4c5`) |
+| **M2** | Correctif démarrage automatique P1 (`\\?\` canonical path), finitions M1 (colonnes historique, `Flux caméra non attribué` 7 langues, interrupteurs 40×20, bandeaux techniques allégés), protections individuelles microphone et caméra (`src/rules.rs`, ConsentStore MSIX réel, honnêteté Win32/Linux/macOS, parité CLI/TUI/GUI, doc `docs/PER_APP_RULES.md`) | **En cours** (`work/v0.24.0-mission-2`) |
 | **M3** | Corrélation réseau locale, verrouillage coordonné, diagnostics et fonctionnalités complémentaires retenues | **Planifié** (non démarré) |
 | **M4** | Qualification complète des cinq plateformes, documentation, site public, publication et distribution | **Planifié** (non démarré) |
 

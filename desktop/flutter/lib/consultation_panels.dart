@@ -225,7 +225,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
                               const SizedBox(width: 36),
                               if (advanced) ...[
                                 Expanded(
-                                  flex: 3,
+                                  flex: 2,
                                   child: Text(l['historyColResource'], style: c.sectionLabel),
                                 ),
                                 Expanded(
@@ -238,11 +238,11 @@ class _HistoryPanelState extends State<HistoryPanel> {
                                   child: Text(l['historyColEvent'], style: c.sectionLabel),
                                 ),
                               Expanded(
-                                flex: 4,
+                                flex: 5,
                                 child: Text(l['historyColApp'], style: c.sectionLabel),
                               ),
                               SizedBox(
-                                width: 148,
+                                width: 136,
                                 child: Text(
                                   l['historyColTime'],
                                   style: c.sectionLabel,
@@ -327,8 +327,15 @@ class _HistoryRecordState extends State<_HistoryRecord> {
       _ => labels['unknown'],
     };
     final application = entry.application;
-    final showApplication = application != null &&
-        !RegExp(r'[/\\]|\.(exe|bin|app)$', caseSensitive: false).hasMatch(application);
+    final localizedApp = application == 'Unattributed camera stream'
+        ? labels['unattributedCameraStream']
+        : application;
+    final isPathLike =
+        application != null && RegExp(r'[/\\]').hasMatch(application);
+    final friendlyApp = localizedApp != null && !isPathLike
+        ? localizedApp.replaceFirst(RegExp(r'\.(exe|bin|app)$', caseSensitive: false), '')
+        : null;
+    final showApplication = friendlyApp != null && friendlyApp.isNotEmpty;
     final isActive = entry.activity == 'active';
     final isStop = entry.action == 'stop';
     final tone = isStop
@@ -411,58 +418,70 @@ class _HistoryRecordState extends State<_HistoryRecord> {
                         const SizedBox(width: 10),
                         if (widget.advanced) ...[
                           Expanded(
-                            flex: 3,
-                            child: Text(
-                              labels[entry.resource],
-                              style: c.body.copyWith(fontWeight: FontWeight.w500),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            flex: 2,
+                            child: Tooltip(
+                              message: labels[entry.resource],
+                              child: Text(
+                                labels[entry.resource],
+                                style: c.body.copyWith(fontWeight: FontWeight.w500),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                           Expanded(
                             flex: 3,
-                            child: Text(
-                              action,
-                              style: c.secondary.copyWith(
-                                color: isActive && !isStop ? c.active : c.textSecondary,
-                                fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
+                            child: Tooltip(
+                              message: action,
+                              child: Text(
+                                action,
+                                style: c.secondary.copyWith(
+                                  color: isActive && !isStop ? c.active : c.textSecondary,
+                                  fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ] else
                           Expanded(
                             flex: 6,
-                            child: Text(
-                              '${labels[entry.resource]} · $action',
-                              style: c.body.copyWith(
-                                color: isActive && !isStop
-                                    ? c.active
-                                    : entry.activity == 'ready'
-                                        ? c.warning
-                                        : c.textPrimary,
-                                fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
+                            child: Tooltip(
+                              message: '${labels[entry.resource]} · $action',
+                              child: Text(
+                                '${labels[entry.resource]} · $action',
+                                style: c.body.copyWith(
+                                  color: isActive && !isStop
+                                      ? c.active
+                                      : entry.activity == 'ready'
+                                          ? c.warning
+                                          : c.textPrimary,
+                                  fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                          ),
+                        Expanded(
+                          flex: 5,
+                          child: Tooltip(
+                            message: localizedApp ?? '—',
+                            child: Text(
+                              widget.advanced
+                                  ? (localizedApp ?? '—')
+                                  : (showApplication ? friendlyApp : '—'),
+                              style: (showApplication || (widget.advanced && localizedApp != null))
+                                  ? c.bodyStrong
+                                  : c.muted,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        Expanded(
-                          flex: 4,
-                          child: Text(
-                            (showApplication || (widget.advanced && application != null))
-                                ? application
-                                : '—',
-                            style: (showApplication || (widget.advanced && application != null))
-                                ? c.bodyStrong
-                                : c.muted,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
                         ),
                         SizedBox(
-                          width: 148,
+                          width: 136,
                           child: Text(
                             timeText,
                             style: c.numeric.copyWith(fontSize: 12),
@@ -492,7 +511,7 @@ class _HistoryRecordState extends State<_HistoryRecord> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   if (showApplication)
-                                    Text(application, style: c.bodyStrong),
+                                    Text(friendlyApp, style: c.bodyStrong),
                                   Text(
                                     '${labels[entry.resource]} · $action',
                                     style: showApplication ? c.secondary : c.bodyStrong,
@@ -786,14 +805,20 @@ class _AutostartPanelState extends State<AutostartPanel> {
       final c = McwColors.of(context);
       final native = client.autostart;
       final enabled = native?.enabled;
-      final tone = enabled == true
+      final statusFailed = const [
+        QueryState.failed,
+        QueryState.rejected,
+        QueryState.uncertain,
+      ].contains(client.autostartStatus.state);
+      final confirmedEnabled = client.autostartStale || statusFailed ? null : enabled;
+      final tone = confirmedEnabled == true
           ? McwStatusTone.protected
-          : enabled == false
+          : confirmedEnabled == false
               ? McwStatusTone.unknown
               : McwStatusTone.warning;
       final statusText = widget.advanced
-          ? '${l['autostartActual']}: ${l[enabled == null ? 'unknown' : enabled ? 'autostartEnabled' : 'autostartDisabled']}'
-          : '${l['autostartSimpleLabel']} · ${l[enabled == null ? 'unknown' : enabled ? 'autostartSimpleEnabled' : 'autostartSimpleDisabled']}';
+          ? '${l['autostartActual']}: ${l[confirmedEnabled == null ? 'unknown' : confirmedEnabled ? 'autostartEnabled' : 'autostartDisabled']}'
+          : '${l['autostartSimpleLabel']} · ${l[confirmedEnabled == null ? 'autostartUnconfirmed' : confirmedEnabled ? 'autostartSimpleEnabled' : 'autostartSimpleDisabled']}';
       return McwSurface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

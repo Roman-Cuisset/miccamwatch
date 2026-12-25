@@ -27,6 +27,7 @@ pub mod privacy;
 pub mod privacy;
 #[cfg(feature = "flutter-desktop")]
 pub(crate) mod release_updates;
+pub mod rules;
 pub mod settings;
 pub mod uninstall;
 #[cfg(windows)]

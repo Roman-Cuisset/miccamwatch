@@ -87,6 +87,18 @@ class ToolsRequest {
   const ToolsRequest.policy() : this._('policy', const {});
   const ToolsRequest.maintenance() : this._('maintenance', const {});
   const ToolsRequest.checkUpdates() : this._('check_updates', const {});
+  const ToolsRequest.rulesStatus() : this._('rules_status', const {});
+  factory ToolsRequest.rulesBlock(String appId, String resource, {int? durationMinutes}) =>
+      ToolsRequest._(
+        'rules_block',
+        Map.unmodifiable({
+          'app_id': appId,
+          'resource': resource,
+          'duration_minutes': durationMinutes,
+        }),
+      );
+  factory ToolsRequest.rulesRemove(String ruleId) =>
+      ToolsRequest._('rules_remove', Map.unmodifiable({'rule_id': ruleId}));
   const ToolsRequest.clearHistory() : this._('clear_history', const {
     'confirmation': 'clear_only_recorded_history',
   });

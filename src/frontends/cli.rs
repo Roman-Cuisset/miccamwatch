@@ -161,6 +161,45 @@ pub enum Command {
         #[command(subcommand)]
         command: ConfigCommand,
     },
+    /// Manage per-application microphone and camera privacy rules
+    Rules {
+        #[command(subcommand)]
+        command: RulesCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum RulesCommand {
+    /// Report real native per-app blocking capabilities and limits
+    Capabilities(OutputOptions),
+    /// List discovered applications eligible for per-app rules
+    Apps(OutputOptions),
+    /// List saved per-app privacy rules and their effective states
+    List(OutputOptions),
+    /// Block microphone and/or camera access for a specific app (when supported natively)
+    Block {
+        /// Exact Package Family Name or unambiguous app display name
+        #[arg(long)]
+        app: String,
+        /// Target resource: microphone, camera, or both
+        #[arg(long, default_value = "both")]
+        resource: String,
+        /// Optional temporary duration in minutes (1..=43200)
+        #[arg(long)]
+        duration: Option<u64>,
+        #[command(flatten)]
+        output: OutputOptions,
+    },
+    /// Remove a MicCamWatch-owned rule and restore the prior native state
+    Remove {
+        /// Rule ID or application identifier
+        #[arg(long)]
+        id: String,
+        #[command(flatten)]
+        output: OutputOptions,
+    },
+    /// Prune expired temporary rules and restore owned native states
+    Expire(OutputOptions),
 }
 
 #[derive(Debug, Subcommand)]

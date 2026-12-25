@@ -262,6 +262,7 @@ enum Action {
     RestoreCamera,
     Mute,
     Kill,
+    Rules,
     Refresh,
     Quit,
 }
@@ -557,6 +558,7 @@ fn key_action(code: KeyCode) -> Option<Action> {
         KeyCode::Char('a') => Some(Action::RestoreCamera),
         KeyCode::Char('m') => Some(Action::Mute),
         KeyCode::Char('k') => Some(Action::Kill),
+        KeyCode::Char('p') => Some(Action::Rules),
         KeyCode::Char('r') => Some(Action::Refresh),
         KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
         _ => None,
@@ -594,6 +596,25 @@ fn handle_action(
     let lang = state.lang;
     if action != Action::Kill {
         state.pending_kill = None;
+    }
+    if action == Action::Rules {
+        match crate::rules::overview_default() {
+            Ok(overview) => {
+                let caps = overview.capabilities;
+                let summary = format!(
+                    "Rules: {} active · {} apps · packaged={} unpackaged={} (mcw rules list)",
+                    overview.rules.len(),
+                    overview.apps.len(),
+                    if caps.packaged_per_app_supported { "yes" } else { "no" },
+                    if caps.unpackaged_per_app_supported { "yes" } else { "no" },
+                );
+                state.message(summary, Color::Cyan);
+            }
+            Err(error) => {
+                state.message(format!("Rules error: {error:#}"), Color::Red);
+            }
+        }
+        return Ok(false);
     }
     if action == Action::Refresh {
         match refresh.try_send(()) {
@@ -813,7 +834,7 @@ fn handle_action(
                 instance: instance.to_owned(),
             }
         }
-        Action::Refresh | Action::Quit => unreachable!(),
+        Action::Refresh | Action::Rules | Action::Quit => unreachable!(),
     };
     match worker.send(command) {
         Ok(()) => {
@@ -2113,6 +2134,18 @@ fn button_label(action: Action, lang: Language) -> &'static str {
                 "[r] Обновить",
             ],
         ),
+        Action::Rules => text(
+            lang,
+            [
+                "[p] App rules",
+                "[p] Règles apps",
+                "[p] App-Regeln",
+                "[p] Reglas apps",
+                "[p] アプリ規則",
+                "[p] 应用规则",
+                "[p] Правила",
+            ],
+        ),
         Action::Quit => text(
             lang,
             [
@@ -2241,7 +2274,7 @@ fn compact_button_label(action: Action, lang: Language) -> &'static str {
                 "[k] Завершить",
             ],
         ),
-        Action::Refresh | Action::Quit => button_label(action, lang),
+        Action::Refresh | Action::Rules | Action::Quit => button_label(action, lang),
     }
 }
 
@@ -2346,7 +2379,7 @@ fn action_disabled(state: &TuiState, action: Action) -> bool {
     if action == Action::Kill && !state.kill_available {
         return true;
     }
-    if action == Action::Refresh {
+    if action == Action::Refresh || action == Action::Rules {
         return false;
     }
     if state.action_pending.is_some() {

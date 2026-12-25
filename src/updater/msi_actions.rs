@@ -308,7 +308,7 @@ fn restart_tray(install: MSIHANDLE, committed: bool) -> Result<()> {
         "an operating system restart is required to complete the installation"
     );
     let folder = installation_folder(install)?;
-    let companion = folder.join("mcw-tray.exe");
+    let companion = crate::autostart::normalize_windows_path(&folder.join("mcw-tray.exe"));
     let require_non_elevated = property(install, REQUIRE_NON_ELEVATED)
         .map(|value| value != "0")
         .unwrap_or(true);

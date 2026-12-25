@@ -242,6 +242,7 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
         {'observed_at': '2026-12-25T02:41:19Z', 'resource': 'camera', 'activity': 'active', 'action': 'stop', 'confidence': 'high', 'application': 'Microsoft Teams', 'pid': 18230},
         {'observed_at': '2026-12-25T02:15:44Z', 'resource': 'microphone', 'activity': 'active', 'action': 'start', 'confidence': 'medium', 'application': 'Google Chrome', 'pid': 6544},
         {'observed_at': '2026-12-25T01:49:10Z', 'resource': 'microphone', 'activity': 'ready', 'action': 'start', 'confidence': 'low', 'application': 'OBS Studio', 'pid': 21104},
+        {'observed_at': '2026-12-25T01:32:08Z', 'resource': 'camera', 'activity': 'active', 'action': 'start', 'confidence': 'unknown', 'application': 'Unattributed camera stream', 'pid': null},
         {'observed_at': '2026-12-25T01:20:05Z', 'resource': 'microphone', 'activity': 'active', 'action': 'stop', 'confidence': 'high', 'application': 'Discord', 'pid': 14820},
         {'observed_at': '2026-12-24T22:18:33Z', 'resource': 'camera', 'activity': 'active', 'action': 'start', 'confidence': 'high', 'application': 'Zoom Workplace', 'pid': 4412},
       ],
@@ -272,6 +273,82 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
   }
   if (kind == 'tools') {
     final action = (op['request'] as Map<String, dynamic>)['action'] as String;
+    if (action == 'rules_status') {
+      base['tools'] = {
+        'outcome': 'completed',
+        'control': null,
+        'token': null,
+        'error': null,
+        'state': null,
+        'data': {
+          'rules_overview': {
+            'capabilities': {
+              'platform': 'windows',
+              'packaged_per_app_supported': true,
+              'unpackaged_per_app_supported': false,
+              'active_stream_interrupt_supported': false,
+              'temporary_rules_supported': true,
+              'persistent_rules_supported': true,
+              'requires_elevation': false,
+              'microphone_global_state': 'Allow',
+              'camera_global_state': 'Allow',
+              'mechanism': 'windows_capability_access_manager_consent_store',
+              'limitations': [
+                'Classic Win32 (NonPackaged) desktop executables are not blocked per app by Windows ConsentStore.',
+              ],
+            },
+            'apps': [
+              {
+                'app': {
+                  'kind': 'windows_package_family',
+                  'id': 'TelegramMessengerLLP.TelegramDesktop_t4vj0pshhgkwm',
+                  'display_name': 'Telegram Desktop',
+                },
+                'controllable': true,
+                'microphone_consent': 'Allow',
+                'camera_consent': 'Deny',
+                'unavailable_reason': null,
+              },
+              {
+                'app': {
+                  'kind': 'windows_package_family',
+                  'id': 'Microsoft.WindowsCamera_8wekyb3d8bbwe',
+                  'display_name': 'Windows Camera',
+                },
+                'controllable': true,
+                'microphone_consent': 'Allow',
+                'camera_consent': 'Allow',
+                'unavailable_reason': null,
+              },
+            ],
+            'rules': [
+              {
+                'id': 'rule-telegram-cam',
+                'app': {
+                  'kind': 'windows_package_family',
+                  'id': 'TelegramMessengerLLP.TelegramDesktop_t4vj0pshhgkwm',
+                  'display_name': 'Telegram Desktop',
+                },
+                'resource': 'camera',
+                'requested': 'deny',
+                'effective': 'applied',
+                'origin': 'gui',
+                'created_at': '2026-12-25T10:15:00Z',
+                'expires_at': '2026-12-25T14:15:00Z',
+                'backups': {
+                  'camera': {
+                    'previous_value': 'Allow',
+                    'owned_write': true,
+                  },
+                },
+                'detail': null,
+              },
+            ],
+          },
+        },
+      };
+      return base;
+    }
     if (action == 'controls') {
       base['tools'] = {
         'outcome': 'completed',

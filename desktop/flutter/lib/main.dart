@@ -19,6 +19,7 @@ import 'tools_panels.dart';
 import 'tools_model.dart';
 import 'session_panel.dart';
 import 'observation_view.dart';
+import 'rules_panel.dart';
 import 'theme/design_tokens.dart';
 import 'theme/mcw_theme.dart';
 import 'theme/mcw_components.dart';
@@ -629,7 +630,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                         subtitle: subtitles[page],
                                         trailing: !showIntegratedTitleBar ? themeButton : null,
                                         statusBadge: (session.isLive && sequence != 0)
-                                            ? (advanced
+                                            ? (advanced &&
+                                                    (page == AppPage.overview ||
+                                                        page == AppPage.diagnostics)
                                                 ? McwStatusBadge(
                                                     label: l[session.state.name],
                                                     tone: McwStatusTone.protected,
@@ -637,7 +640,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                                     compact: true,
                                                   )
                                                 : null)
-                                            : (advanced
+                                            : (advanced || page == AppPage.overview
                                                 ? McwStatusBadge(
                                                     label: l[sequence == 0
                                                         ? 'connecting'
@@ -657,7 +660,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                               )
                                             : null,
                                       ),
-                                      if (advanced && (session.error != null || snapshot != null)) ...[
+                                      if (advanced &&
+                                          (session.error != null ||
+                                              (snapshot != null && page == AppPage.diagnostics))) ...[
                                         const SizedBox(height: McwSpace.md),
                                         _EngineStrip(
                                           colors: c,
@@ -678,6 +683,17 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                           tone: McwStatusTone.warning,
                                         ),
                                       ],
+                                      if (advanced &&
+                                          page == AppPage.overview &&
+                                          session.error == null &&
+                                          snapshot?.engine['detail'] is String &&
+                                          (snapshot!.engine['detail'] as String).isNotEmpty) ...[
+                                        const SizedBox(height: McwSpace.sm),
+                                        McwNoticeBanner(
+                                          text: snapshot.engine['detail'] as String,
+                                          tone: McwStatusTone.warning,
+                                        ),
+                                      ],
                                       const SizedBox(height: McwSpace.sectionGap),
                                       if (page == AppPage.overview) ..._overview(c, l, snapshot),
                                       if (page == AppPage.controls) ...[
@@ -686,6 +702,14 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                             client: consultation,
                                             locale: locale,
                                             status: snapshot.observationSession,
+                                          ),
+                                          const SizedBox(height: McwSpace.cardGap),
+                                        ],
+                                        if (advanced) ...[
+                                          PerAppRulesPanel(
+                                            client: consultation,
+                                            locale: locale,
+                                            advanced: true,
                                           ),
                                           const SizedBox(height: McwSpace.cardGap),
                                         ],
@@ -1213,6 +1237,14 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     if (snapshot?.truncated ?? false) ...[
       const SizedBox(height: McwSpace.sm),
       McwNoticeBanner(text: l['truncated'], tone: McwStatusTone.warning),
+    ],
+    if (!advanced && consultation.operational) ...[
+      const SizedBox(height: McwSpace.sectionGap),
+      PerAppRulesPanel(
+        client: consultation,
+        locale: languageOverride ?? snapshot?.locale ?? 'en',
+        advanced: false,
+      ),
     ],
   ];
 

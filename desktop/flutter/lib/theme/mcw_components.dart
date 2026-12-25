@@ -354,9 +354,10 @@ class McwSettingRow extends StatelessWidget {
   }
 }
 
-/// Preserves [SwitchListTile] widget type for tests while scaling the switch
-/// track to Octelyo's refined 40×20 desktop proportion.
-class McwSwitchRow extends StatelessWidget {
+/// Preserves [SwitchListTile] widget type, keyboard/focus handling and semantics
+/// for full accessibility and test compatibility while rendering Octelyo's
+/// refined 40×20 desktop Fluent toggle proportions.
+class McwSwitchRow extends StatefulWidget {
   const McwSwitchRow({
     super.key,
     this.tileKey,
@@ -373,20 +374,105 @@ class McwSwitchRow extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
+  State<McwSwitchRow> createState() => _McwSwitchRowState();
+}
+
+class _McwSwitchRowState extends State<McwSwitchRow> {
+  bool _focused = false;
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
+    final c = McwColors.of(context);
     final baseTheme = Theme.of(context);
-    return Theme(
-      data: baseTheme.copyWith(
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      child: SwitchListTile(
-        key: tileKey,
-        contentPadding: EdgeInsets.zero,
-        dense: true,
-        title: title,
-        subtitle: subtitle,
-        value: value,
-        onChanged: onChanged,
+    final enabled = widget.onChanged != null;
+    final selected = widget.value;
+    final trackColor = !enabled
+        ? c.surfaceSubtle
+        : selected
+            ? (_hovered ? c.accentHover : c.accent)
+            : (_hovered ? c.navHover : Colors.transparent);
+    final borderColor = !enabled
+        ? c.borderSubtle
+        : selected
+            ? (_hovered ? c.accentHover : c.accent)
+            : (_hovered ? c.textSecondary : c.textMuted);
+    final knobColor = !enabled
+        ? c.disabledText
+        : selected
+            ? c.accentForeground
+            : c.textPrimary;
+    final knobSize = selected ? 14.0 : 12.0;
+
+    return Focus(
+      canRequestFocus: false,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Stack(
+          alignment: Alignment.centerRight,
+          children: [
+            Theme(
+              data: baseTheme.copyWith(
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                switchTheme: baseTheme.switchTheme.copyWith(
+                  trackColor: const WidgetStatePropertyAll(Colors.transparent),
+                  trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+                  thumbColor: const WidgetStatePropertyAll(Colors.transparent),
+                  overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                  splashRadius: 0,
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+              child: SwitchListTile(
+                key: widget.tileKey,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: widget.title,
+                subtitle: widget.subtitle,
+                value: widget.value,
+                onChanged: widget.onChanged,
+              ),
+            ),
+            IgnorePointer(
+              child: Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _focused ? c.accent : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: AnimatedContainer(
+                  duration: McwDuration.fast,
+                  curve: Curves.easeOut,
+                  width: 40,
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  alignment: selected ? Alignment.centerRight : Alignment.centerLeft,
+                  decoration: BoxDecoration(
+                    color: trackColor,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: borderColor, width: 1.25),
+                  ),
+                  child: AnimatedContainer(
+                    duration: McwDuration.fast,
+                    curve: Curves.easeOut,
+                    width: knobSize,
+                    height: knobSize,
+                    decoration: BoxDecoration(
+                      color: knobColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

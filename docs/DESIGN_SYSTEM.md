@@ -121,6 +121,15 @@ La première passe M1 avait centralisé les tokens, mais restait visuellement in
 
 ---
 
+## 7. Finitions et extensions intégrées en M2
+
+- **Interrupteurs Fluent (`McwSwitchRow`)** : piste exacte `40×20 px` (`12 px` curseur éteint / `14 px` activé), accent émeraude, anneau de focus net, tout en conservant `SwitchListTile` pour l'accessibilité clavier/lecteur d'écran.
+- **Historique affiné** : répartition des colonnes élargie (`2/3/5` avancé, `6/5` simple, `136 px` date/heure), infobulle `Tooltip` sur chaque cellule, traduction de `Unattributed camera stream` dans les 7 langues (`Flux caméra non attribué` en français), noms conviviaux sans extension technique en mode simple.
+- **Bandeaux techniques allégés** : `_EngineStrip` réservé à `Diagnostics` (ou aux erreurs actives) ; pastille `Observation en direct` affichée uniquement sur `Vue d'ensemble` et `Diagnostics` (les avertissements hors ligne/erreur restent toujours visibles).
+- **Panneau de règles individuelles (`PerAppRulesPanel`)** : composant M2 respectant intégralement le design system M1 (`McwSurface`, `McwStatusBadge`, `mcwPrimaryButtonStyle`, `mcwSecondaryButtonStyle`, dialogues bornés `460 px`, zéro badge inutile). Voir [`docs/PER_APP_RULES.md`](PER_APP_RULES.md).
+
+---
+
 ## 7. CLI, TUI et interfaces natives
 
 - Aucune modification des sous-commandes CLI, codes de retour, schémas JSON/JSONL, contrats IPC (v10) ni menus natifs Win32 / StatusNotifier / AppKit.
