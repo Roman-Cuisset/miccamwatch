@@ -337,16 +337,16 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
               label: Text(ordinary['muteMicrophone'])),
             if (requested) OutlinedButton.icon(
               key: const ValueKey('overview.microphone.release'),
-              style: mcwCompactButtonStyle(context),
+              style: mcwSecondaryButtonStyle(context),
               onPressed: _windowsEngine && !_confirming && client.canRelease ? () => _confirm(false) : null,
-              icon: const Icon(Icons.mic_none, size: McwSize.iconSm),
+              icon: const Icon(Icons.mic_none, size: McwSize.iconMd),
               label: Text(ordinary['unmuteAllMicrophones'])),
             if (!requested && disabledReason != null && !client.pending)
               Padding(padding: const EdgeInsets.only(top: 6),
-                child: Text(ordinary['deviceCommandUnavailable'], style: c.secondary)),
+                child: Text(ordinary['deviceCommandUnavailable'], style: c.muted)),
             if (requested && !client.canRelease && !client.pending)
               Padding(padding: const EdgeInsets.only(top: 6),
-                child: Text(ordinary['microphoneRecoveryAdvanced'], style: c.secondary)),
+                child: Text(ordinary['microphoneRecoveryAdvanced'], style: c.muted)),
             if (client.pending || warning) Padding(padding: const EdgeInsets.only(top: 6),
               child: Semantics(liveRegion: true,
                 child: Text(ordinary[warning ? 'actionUnconfirmed' : 'actionPending'],
@@ -357,21 +357,21 @@ class _MicrophoneCommandPanelState extends State<MicrophoneCommandPanel> {
         }
         final c = McwColors.of(context);
         return McwSurface(
-          padding: const EdgeInsets.all(McwSpace.panelPadding),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(labels['title'], style: c.cardTitle),
             if (platform == 'windows') ...[
               const SizedBox(height: 4),
               Text(labels['limits'], style: c.secondary),
             ],
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 6, children: [
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.tonal(
                 style: mcwTonalButtonStyle(context),
                 onPressed: _windowsEngine && !_confirming && client.canEnable ? () => _confirm(true) : null,
                 child: Text(labels['mute']),
               ),
               OutlinedButton(
+                style: mcwSecondaryButtonStyle(context),
                 onPressed: _windowsEngine && !_confirming && client.canRelease ? () => _confirm(false) : null,
                 child: Text(labels['release']),
               ),

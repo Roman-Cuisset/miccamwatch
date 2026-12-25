@@ -3,21 +3,32 @@ import 'package:flutter/material.dart';
 import 'design_tokens.dart';
 import 'mcw_theme.dart';
 
-/// Canonical flat desktop surface panel (replaces ad-hoc Card / _Card / _panel).
+/// Canonical flat desktop card surface matching Octelyo's depth & borders.
 class McwSurface extends StatelessWidget {
   const McwSurface({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(McwSpace.panelPadding),
+    this.padding = const EdgeInsets.all(McwSpace.cardPadding),
+    this.color,
+    this.borderColor,
+    this.radius = McwRadius.card,
+    this.expandWidth = true,
+  });
+
+  const McwSurface.compact({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(McwSpace.cardCompactPadding),
     this.color,
     this.borderColor,
     this.expandWidth = true,
-  });
+  }) : radius = McwRadius.cardCompact;
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? color;
   final Color? borderColor;
+  final double radius;
   final bool expandWidth;
 
   @override
@@ -27,7 +38,7 @@ class McwSurface extends StatelessWidget {
     return Material(
       color: color ?? c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: McwRadius.panelBorder,
+        borderRadius: BorderRadius.circular(radius),
         side: BorderSide(color: borderColor ?? c.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -36,7 +47,7 @@ class McwSurface extends StatelessWidget {
   }
 }
 
-/// Compact section header with optional trailing inline actions.
+/// Section header with optional subtitle and trailing action.
 class McwSectionHeader extends StatelessWidget {
   const McwSectionHeader({
     super.key,
@@ -53,7 +64,7 @@ class McwSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = McwColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: McwSpace.sm),
+      padding: const EdgeInsets.only(bottom: McwSpace.sm + 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -64,7 +75,7 @@ class McwSectionHeader extends StatelessWidget {
               children: [
                 Text(title, style: c.sectionTitle),
                 if (subtitle != null) ...[
-                  const SizedBox(height: McwSpace.xxs),
+                  const SizedBox(height: 2),
                   Text(subtitle!, style: c.secondary),
                 ],
               ],
@@ -80,7 +91,7 @@ class McwSectionHeader extends StatelessWidget {
   }
 }
 
-/// Status badge combining icon + text label + semantic tint (never color alone).
+/// Compact pill badge (used strictly for status/version tags, never buttons).
 class McwStatusBadge extends StatelessWidget {
   const McwStatusBadge({
     super.key,
@@ -101,27 +112,30 @@ class McwStatusBadge extends StatelessWidget {
     final (fg, iconColor, bg, border) = c.toneColors(tone);
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 6 : 8,
-        vertical: compact ? 2 : 3,
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 2.5 : 3.5,
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: McwRadius.badgeBorder,
-        border: Border.all(color: border),
+        borderRadius: McwRadius.pillBorder,
+        border: Border.all(color: border.withValues(alpha: 0.7)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: compact ? 12 : 13, color: iconColor),
-            const SizedBox(width: 4),
+            Icon(icon, size: compact ? 11.5 : 12.5, color: iconColor),
+            const SizedBox(width: 5),
           ],
           Flexible(
             child: Text(
               label,
               style: TextStyle(
+                fontFamily: McwColors.fontFamily,
+                fontFamilyFallback: McwColors.fontFallbacks,
                 fontSize: compact ? 11 : 11.5,
                 height: 1.2,
+                letterSpacing: 0,
                 fontWeight: FontWeight.w500,
                 color: fg,
               ),
@@ -134,7 +148,7 @@ class McwStatusBadge extends StatelessWidget {
   }
 }
 
-/// Compact 34×34 icon tile used in Microphone / Camera cards.
+/// Refined 40×40 icon tile for resource hero cards.
 class McwResourceIcon extends StatelessWidget {
   const McwResourceIcon({
     super.key,
@@ -157,15 +171,15 @@ class McwResourceIcon extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: McwRadius.controlBorder,
+        borderRadius: McwRadius.cardCompactBorder,
         border: Border.all(color: border),
       ),
-      child: Icon(icon, size: size * 0.54, color: iconColor),
+      child: Icon(icon, size: size * 0.50, color: iconColor),
     );
   }
 }
 
-/// Compact inline notice banner for warnings, errors, stale states, or info.
+/// Calm inline banner for real warnings, errors, stale states or important notes.
 class McwNoticeBanner extends StatelessWidget {
   const McwNoticeBanner({
     super.key,
@@ -194,10 +208,10 @@ class McwNoticeBanner extends StatelessWidget {
     final style = c.secondary.copyWith(color: fg);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: McwRadius.controlBorder,
+        borderRadius: McwRadius.cardCompactBorder,
         border: Border.all(color: border),
       ),
       child: Row(
@@ -205,9 +219,9 @@ class McwNoticeBanner extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(resolvedIcon, size: 15, color: iconColor),
+            child: Icon(resolvedIcon, size: 16, color: iconColor),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: selectable ? SelectableText(text, style: style) : Text(text, style: style),
           ),
@@ -217,7 +231,68 @@ class McwNoticeBanner extends StatelessWidget {
   }
 }
 
-/// Compact horizontal setting row that gracefully stacks on narrow viewports.
+/// Octelyo-style horizontal category underline tab bar.
+class McwCategoryTabs<T> extends StatelessWidget {
+  const McwCategoryTabs({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<({T value, String label, String? id})> items;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = McwColors.of(context);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.borderSubtle)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final item in items)
+              Semantics(
+                identifier: item.id,
+                selected: item.value == selected,
+                button: true,
+                child: InkWell(
+                  key: item.id == null ? null : ValueKey(item.id!),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                  onTap: () => onSelected(item.value),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: item.value == selected ? c.accent : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      item.label,
+                      style: c.body.copyWith(
+                        fontWeight: item.value == selected ? FontWeight.w600 : FontWeight.w500,
+                        color: item.value == selected ? c.textPrimary : c.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Balanced horizontal setting row with responsive stacking for narrow viewports.
 class McwSettingRow extends StatelessWidget {
   const McwSettingRow({
     super.key,
@@ -239,7 +314,7 @@ class McwSettingRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: LayoutBuilder(builder: (context, constraints) {
             final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
             final label = Column(
@@ -248,8 +323,8 @@ class McwSettingRow extends StatelessWidget {
               children: [
                 Text(title, style: c.body.copyWith(fontWeight: FontWeight.w500)),
                 if (description != null) ...[
-                  const SizedBox(height: 2),
-                  Text(description!, style: c.secondary),
+                  const SizedBox(height: 3),
+                  Text(description!, style: c.muted),
                 ],
               ],
             );
@@ -267,7 +342,7 @@ class McwSettingRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(child: label),
-                const SizedBox(width: McwSpace.lg),
+                const SizedBox(width: McwSpace.xl),
                 Flexible(child: Align(alignment: Alignment.centerRight, child: control)),
               ],
             );
@@ -279,7 +354,45 @@ class McwSettingRow extends StatelessWidget {
   }
 }
 
-/// Compact aligned key/value metadata row with tabular figures.
+/// Preserves [SwitchListTile] widget type for tests while scaling the switch
+/// track to Octelyo's refined 40×20 desktop proportion.
+class McwSwitchRow extends StatelessWidget {
+  const McwSwitchRow({
+    super.key,
+    this.tileKey,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Key? tileKey;
+  final Widget title;
+  final Widget? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseTheme = Theme.of(context);
+    return Theme(
+      data: baseTheme.copyWith(
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: SwitchListTile(
+        key: tileKey,
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        title: title,
+        subtitle: subtitle,
+        value: value,
+        onChanged: onChanged,
+      ),
+    );
+  }
+}
+
+/// Clean key/value metadata row.
 class McwKeyValueRow extends StatelessWidget {
   const McwKeyValueRow({
     super.key,
@@ -300,11 +413,10 @@ class McwKeyValueRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Flexible(
-          child: Text(label, style: c.secondary),
-        ),
-        const SizedBox(width: McwSpace.sm),
+        Expanded(child: Text(label, style: c.secondary)),
+        const SizedBox(width: McwSpace.md),
         Flexible(
           child: Text(
             value,
@@ -321,38 +433,61 @@ class McwKeyValueRow extends StatelessWidget {
   }
 }
 
-/// Sober empty state with icon + clear short explanation.
+/// Calm, human empty state with optional explanatory secondary note.
 class McwEmptyState extends StatelessWidget {
   const McwEmptyState({
     super.key,
     required this.icon,
     required this.message,
+    this.detail,
   });
 
   final IconData icon;
   final String message;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
     final c = McwColors.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 17, color: c.textMuted),
-          const SizedBox(width: McwSpace.sm),
-          Expanded(child: Text(message, style: c.secondary)),
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.surfaceSubtle,
+              borderRadius: McwRadius.controlBorder,
+              border: Border.all(color: c.borderSubtle),
+            ),
+            child: Icon(icon, size: 17, color: c.textMuted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message, style: c.body.copyWith(fontWeight: FontWeight.w500)),
+                if (detail != null) ...[
+                  const SizedBox(height: 2),
+                  Text(detail!, style: c.muted),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Compact application row prepared for future M2/M3 extensions.
+/// Application observation row prepared for future M2/M3 extensions.
 ///
-/// [metadataChips] (e.g. future local network context in M3) and
-/// [trailingActions] (e.g. future per-app controls in M2) stay empty in v0.24.0 M1.
+/// [metadataChips] (future local network metadata in M3) and
+/// [trailingActions] (future per-app protections in M2) stay empty in M1.
 class McwApplicationRow extends StatelessWidget {
   const McwApplicationRow({
     super.key,
@@ -387,23 +522,22 @@ class McwApplicationRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 28,
-                height: 28,
-                margin: const EdgeInsets.only(top: 1),
+                width: 34,
+                height: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: bg,
                   borderRadius: McwRadius.controlBorder,
                   border: Border.all(color: border),
                 ),
-                child: Icon(icon, size: 15, color: iconColor),
+                child: Icon(icon, size: 17, color: iconColor),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,7 +547,7 @@ class McwApplicationRow extends StatelessWidget {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(name, style: c.body.copyWith(fontWeight: FontWeight.w600)),
+                        Text(name, style: c.bodyStrong),
                         ...badges,
                       ],
                     ),
@@ -432,16 +566,21 @@ class McwApplicationRow extends StatelessWidget {
                 ),
               ),
               if (durationLabel != null || trailingActions.isNotEmpty) ...[
-                const SizedBox(width: McwSpace.sm),
+                const SizedBox(width: McwSpace.md),
                 Wrap(
-                  spacing: 6,
+                  spacing: 8,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (durationLabel != null)
-                      Text(
-                        durationLabel!,
-                        style: c.numeric,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: c.surfaceSubtle,
+                          borderRadius: McwRadius.smBorder,
+                          border: Border.all(color: c.borderSubtle),
+                        ),
+                        child: Text(durationLabel!, style: c.numeric.copyWith(color: c.textPrimary)),
                       ),
                     ...trailingActions,
                   ],
@@ -456,58 +595,138 @@ class McwApplicationRow extends StatelessWidget {
   }
 }
 
-/// Compact button style override for tight inline/toolbar actions (28 px).
-ButtonStyle mcwCompactButtonStyle(BuildContext context, {bool danger = false}) {
+/// Secondary desktop button style (Octelyo `secondaryBtn` — solid subtle fill + border).
+ButtonStyle mcwSecondaryButtonStyle(BuildContext context, {bool selected = false, bool danger = false}) {
   final c = McwColors.of(context);
   final baseStyle = Theme.of(context).textTheme.labelMedium;
   return ButtonStyle(
-    minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonCompactHeight)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
+    minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonStandardHeight)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 13, vertical: 7)),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    elevation: const WidgetStatePropertyAll(0),
+    shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: McwRadius.controlBorder)),
     textStyle: WidgetStatePropertyAll(
-      (baseStyle ?? const TextStyle()).copyWith(fontSize: 12, height: 1.15, fontWeight: FontWeight.w500),
+      (baseStyle ?? const TextStyle()).copyWith(
+        fontSize: 12.5,
+        height: 1.15,
+        letterSpacing: 0,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      ),
     ),
-    iconSize: const WidgetStatePropertyAll(McwSize.iconSm),
-    foregroundColor: danger
-        ? WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.disabled) ? c.textMuted : c.active)
-        : null,
+    iconSize: const WidgetStatePropertyAll(McwSize.iconMd),
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return c.surfaceSubtle;
+      if (selected) return c.accentTint;
+      if (danger && states.contains(WidgetState.hovered)) return c.activeTint;
+      if (states.contains(WidgetState.hovered)) return c.controlHover;
+      return c.controlBg;
+    }),
+    foregroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return c.disabledText;
+      if (danger) return c.active;
+      return c.textPrimary;
+    }),
+    side: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return BorderSide(color: danger ? c.active : c.accent, width: 1.5);
+      }
+      if (states.contains(WidgetState.disabled)) {
+        return BorderSide(color: c.borderSubtle);
+      }
+      if (selected) return BorderSide(color: c.accent);
+      if (danger) return BorderSide(color: c.activeBorder);
+      return BorderSide(color: c.border);
+    }),
   );
 }
 
-/// Subtle tonal action button (e.g. non-destructive secondary emphasis).
+/// Primary accent button style (Octelyo `primaryBtn` — crisp solid emerald).
+ButtonStyle mcwPrimaryButtonStyle(BuildContext context, {bool danger = false}) {
+  final c = McwColors.of(context);
+  final baseStyle = Theme.of(context).textTheme.labelLarge;
+  return ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonPrimaryHeight)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 15, vertical: 8)),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    elevation: const WidgetStatePropertyAll(0),
+    shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: McwRadius.controlBorder)),
+    textStyle: WidgetStatePropertyAll(
+      (baseStyle ?? const TextStyle()).copyWith(
+        fontSize: 13,
+        height: 1.15,
+        letterSpacing: 0,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    iconSize: const WidgetStatePropertyAll(McwSize.iconMd),
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return c.controlBg;
+      if (danger) {
+        return states.contains(WidgetState.hovered)
+            ? c.active.withValues(alpha: 0.88)
+            : c.active;
+      }
+      if (states.contains(WidgetState.hovered)) return c.accentHover;
+      return c.accent;
+    }),
+    foregroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return c.disabledText;
+      return danger ? Colors.white : c.accentForeground;
+    }),
+    side: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return BorderSide(color: c.textPrimary, width: 1.5);
+      }
+      if (states.contains(WidgetState.disabled)) {
+        return BorderSide(color: c.borderSubtle);
+      }
+      return BorderSide.none;
+    }),
+  );
+}
+
+/// Alias keeping existing call sites clean while elevating to real desktop buttons.
+ButtonStyle mcwCompactButtonStyle(BuildContext context, {bool danger = false}) =>
+    mcwSecondaryButtonStyle(context, danger: danger);
+
+/// Subtle accent-tinted protection action button (comfortable 34 px desktop height).
 ButtonStyle mcwTonalButtonStyle(BuildContext context) {
   final c = McwColors.of(context);
   final baseStyle = Theme.of(context).textTheme.labelLarge;
   return ButtonStyle(
     minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonStandardHeight)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14, vertical: 7)),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    visualDensity: VisualDensity.compact,
     elevation: const WidgetStatePropertyAll(0),
     shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: McwRadius.controlBorder)),
     textStyle: WidgetStatePropertyAll(
-      (baseStyle ?? const TextStyle()).copyWith(fontSize: 13, height: 1.15, fontWeight: FontWeight.w500),
+      (baseStyle ?? const TextStyle()).copyWith(
+        fontSize: 12.5,
+        height: 1.15,
+        letterSpacing: 0,
+        fontWeight: FontWeight.w600,
+      ),
     ),
     iconSize: const WidgetStatePropertyAll(McwSize.iconMd),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return c.surfaceSubtle;
       if (states.contains(WidgetState.hovered)) {
-        return c.accent.withValues(alpha: c.dark ? 0.24 : 0.16);
+        return c.accent.withValues(alpha: c.dark ? 0.28 : 0.18);
       }
-      return c.accentSoft;
+      return c.accentTint;
     }),
     foregroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.disabled)) return c.textMuted;
-      return c.accent;
+      if (states.contains(WidgetState.disabled)) return c.disabledText;
+      return c.accentText;
     }),
     side: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.focused)) {
         return BorderSide(color: c.accent, width: 1.5);
       }
       if (states.contains(WidgetState.disabled)) {
-        return BorderSide(color: c.border);
+        return BorderSide(color: c.borderSubtle);
       }
-      return BorderSide(color: c.accent.withValues(alpha: c.dark ? 0.42 : 0.30));
+      return BorderSide(color: c.accent.withValues(alpha: c.dark ? 0.65 : 0.55));
     }),
   );
 }

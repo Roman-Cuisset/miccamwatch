@@ -26,12 +26,16 @@ Future<void> _loadRealFonts() async {
     if (loaded > 0) await loader.load();
   }
 
+  await loadFont('Segoe UI Variable Text', [r'C:\Windows\Fonts\SegUIVar.ttf']);
+  await loadFont('Segoe UI Variable Display', [r'C:\Windows\Fonts\SegUIVar.ttf']);
   await loadFont('Segoe UI', [
     r'C:\Windows\Fonts\segoeui.ttf',
     r'C:\Windows\Fonts\segoeuib.ttf',
     r'C:\Windows\Fonts\seguisb.ttf',
     r'C:\Windows\Fonts\segoeuisl.ttf',
   ]);
+  await loadFont('Microsoft YaHei UI', [r'C:\Windows\Fonts\msyh.ttc']);
+  await loadFont('Yu Gothic UI', [r'C:\Windows\Fonts\YuGothR.ttc']);
   await loadFont('MaterialIcons', [
     r'C:\Users\stcui\AppData\Local\MicCamWatchQualification\ui-native-flutter-20261027\tools\flutter\bin\cache\artifacts\material_fonts\materialicons-regular.otf',
   ]);
@@ -48,6 +52,7 @@ Map<String, dynamic> _snapshot({
 }) {
   final now = DateTime.now().toUtc().toIso8601String();
   final active = scenario == 'active';
+  final idle = scenario == 'idle';
   final degraded = scenario == 'degraded';
   final accesses = <Map<String, dynamic>>[];
   if (active) {
@@ -148,15 +153,15 @@ Map<String, dynamic> _snapshot({
     'observation_gaps': degraded ? ['camera'] : <String>[],
     'protection': {
       'microphone': {
-        'state': active ? 'unmuted' : 'muted',
-        'requested': !active,
-        'service_active': !active,
+        'state': (active || idle) ? 'unmuted' : 'muted',
+        'requested': !(active || idle),
+        'service_active': !(active || idle),
         'detail': null,
       },
       'camera': {
-        'state': active ? 'allowed' : 'blocked',
-        'requested': !active,
-        'service_active': !active,
+        'state': (active || idle) ? 'allowed' : 'blocked',
+        'requested': !(active || idle),
+        'service_active': !(active || idle),
         'detail': null,
       },
     },
@@ -165,9 +170,9 @@ Map<String, dynamic> _snapshot({
     'controls': {
       'session': _session,
       'microphone': {
-        'can_enable': active,
-        'can_release': !active,
-        'current_requested': !active,
+        'can_enable': active || idle,
+        'can_release': !(active || idle),
+        'current_requested': !(active || idle),
         'generation': 1,
         'reason': null,
       },
@@ -237,6 +242,8 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
         {'observed_at': '2026-12-25T02:41:19Z', 'resource': 'camera', 'activity': 'active', 'action': 'stop', 'confidence': 'high', 'application': 'Microsoft Teams', 'pid': 18230},
         {'observed_at': '2026-12-25T02:15:44Z', 'resource': 'microphone', 'activity': 'active', 'action': 'start', 'confidence': 'medium', 'application': 'Google Chrome', 'pid': 6544},
         {'observed_at': '2026-12-25T01:49:10Z', 'resource': 'microphone', 'activity': 'ready', 'action': 'start', 'confidence': 'low', 'application': 'OBS Studio', 'pid': 21104},
+        {'observed_at': '2026-12-25T01:20:05Z', 'resource': 'microphone', 'activity': 'active', 'action': 'stop', 'confidence': 'high', 'application': 'Discord', 'pid': 14820},
+        {'observed_at': '2026-12-24T22:18:33Z', 'resource': 'camera', 'activity': 'active', 'action': 'start', 'confidence': 'high', 'application': 'Zoom Workplace', 'pid': 4412},
       ],
       'next_cursor': 'cursor-2',
       'incomplete': false,
@@ -245,7 +252,7 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
     return base;
   }
   if (kind == 'autostart_status') {
-    base['autostart'] = {'enabled': true, 'writable': true, 'reason': null};
+    base['autostart'] = {'enabled': false, 'writable': true, 'reason': null};
     return base;
   }
   if (kind == 'diagnostics') {
@@ -267,33 +274,33 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
     final action = (op['request'] as Map<String, dynamic>)['action'] as String;
     if (action == 'controls') {
       base['tools'] = {
-        'action': 'controls',
-        'outcome': 'succeeded',
-        'error': null,
+        'outcome': 'completed',
+        'control': null,
         'token': null,
+        'error': null,
+        'state': {
+          'microphone': 'unmuted',
+          'microphone_scope': 'windows_endpoint_sdk_mute',
+          'microphone_error': null,
+          'camera': 'allowed',
+          'camera_scope': 'windows_pnp_camera',
+          'camera_error': null,
+          'can_mute': true,
+          'can_restore': false,
+          'can_camera': true,
+          'can_resume': false,
+          'can_inspect': true,
+          'lock_supported': true,
+          'camera_lock_supported': true,
+          'lock_microphone': true,
+          'lock_camera': false,
+          'restore_on_unlock': true,
+          'camera_requested': false,
+          'camera_service': false,
+          'camera_present': 1,
+          'camera_pending': 0,
+        },
         'data': {
-          'state': {
-            'microphone': 'unmuted',
-            'microphone_scope': 'windows_endpoint_sdk_mute',
-            'microphone_error': null,
-            'camera': 'allowed',
-            'camera_scope': 'windows_pnp_camera',
-            'camera_error': null,
-            'can_mute': true,
-            'can_restore': false,
-            'can_camera': true,
-            'can_resume': false,
-            'can_inspect': true,
-            'lock_supported': true,
-            'camera_lock_supported': true,
-            'lock_microphone': true,
-            'lock_camera': false,
-            'restore_on_unlock': true,
-            'camera_requested': false,
-            'camera_service': false,
-            'camera_present': 1,
-            'camera_pending': 0,
-          },
           'enforcement_runtime': {
             'enabled': true,
             'generation': 1,
@@ -325,22 +332,27 @@ void main() {
   }
 
   final jobs = <(String tag, bool dark, bool adv, String page, String locale, Size size, double dpr, String scenario)>[
-    ('overview_simple_light', false, false, 'overview', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('overview_simple_dark', true, false, 'overview', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('overview_adv_light', false, true, 'overview', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('overview_adv_dark', true, true, 'overview', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('overview_protected_light', false, false, 'overview', 'fr', const Size(1040, 700), 1.0, 'protected'),
-    ('overview_degraded_dark', true, true, 'overview', 'fr', const Size(1040, 700), 1.0, 'degraded'),
-    ('history_simple_light', false, false, 'history', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('history_adv_dark', true, true, 'history', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('settings_light', false, true, 'settings', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('settings_dark', true, true, 'settings', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('controls_dark', true, true, 'controls', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('diagnostics_light', false, true, 'diagnostics', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('about_dark', true, false, 'about', 'fr', const Size(1040, 700), 1.0, 'active'),
-    ('overview_narrow_640', false, false, 'overview', 'fr', const Size(640, 480), 1.0, 'active'),
-    ('overview_de_dpi125', false, true, 'overview', 'de', const Size(1040, 700), 1.25, 'active'),
-    ('overview_ru_dpi150', true, true, 'overview', 'ru', const Size(1040, 700), 1.5, 'active'),
+    ('overview_simple_dark', true, false, 'overview', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('overview_simple_light', false, false, 'overview', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('overview_idle_dark', true, false, 'overview', 'fr', const Size(1180, 760), 1.0, 'idle'),
+    ('overview_protected_light', false, false, 'overview', 'fr', const Size(1180, 760), 1.0, 'protected'),
+    ('overview_adv_dark', true, true, 'overview', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('overview_adv_light', false, true, 'overview', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('history_simple_dark', true, false, 'history', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('history_simple_light', false, false, 'history', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('history_adv_dark', true, true, 'history', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('settings_simple_dark', true, false, 'settings', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('settings_simple_light', false, false, 'settings', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('settings_adv_dark', true, true, 'settings', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('controls_dark', true, true, 'controls', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('diagnostics_light', false, true, 'diagnostics', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('about_dark', true, false, 'about', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('about_light', false, false, 'about', 'fr', const Size(1180, 760), 1.0, 'active'),
+    ('overview_narrow_640', true, false, 'overview', 'fr', const Size(640, 480), 1.0, 'active'),
+    ('overview_de_dpi125', false, true, 'overview', 'de', const Size(1180, 760), 1.25, 'active'),
+    ('overview_ru_dpi150', true, true, 'overview', 'ru', const Size(1180, 760), 1.5, 'active'),
+    ('overview_ja_dark', true, false, 'overview', 'ja', const Size(1180, 760), 1.0, 'active'),
+    ('overview_zh_light', false, false, 'overview', 'zh', const Size(1180, 760), 1.0, 'active'),
   ];
 
   testWidgets('render screenshots', (tester) async {

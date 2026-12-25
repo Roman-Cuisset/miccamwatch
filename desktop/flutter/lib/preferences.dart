@@ -231,11 +231,17 @@ class PreferencesPanel extends StatelessWidget {
     required this.locale,
     this.nativePlatform,
     this.advanced = true,
+    this.showAlerts = true,
+    this.showHistory = true,
+    this.showAssessment = true,
   });
   final PreferenceCommandClient client;
   final String locale;
   final String? nativePlatform;
   final bool advanced;
+  final bool showAlerts;
+  final bool showHistory;
+  final bool showAssessment;
 
   @override
   Widget build(BuildContext context) {
@@ -252,12 +258,11 @@ class PreferencesPanel extends StatelessWidget {
       Widget note(String text, {Key? key}) => Padding(
         key: key,
         padding: const EdgeInsets.only(top: 4),
-        child: Text(text, style: c.secondary),
+        child: Text(text, style: c.muted),
       );
       Widget group(String title, List<Widget> children) => Padding(
         padding: const EdgeInsets.only(bottom: McwSpace.cardGap),
         child: McwSurface(
-          padding: const EdgeInsets.all(McwSpace.panelPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -269,26 +274,27 @@ class PreferencesPanel extends StatelessWidget {
         ),
       );
       Widget toggle(PreferenceKey key, String title, bool value) => Semantics(
-        identifier: 'preferences.${key.name}', enabled: client.canChange(key),
-        child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        dense: true,
-        title: Text(labels[title], style: c.body.copyWith(fontWeight: FontWeight.w500)),
-        value: value,
-        onChanged: client.canChange(key)
-            ? (value) => client.request(key, value) : null,
-      ));
+        identifier: 'preferences.${key.name}',
+        enabled: client.canChange(key),
+        child: McwSwitchRow(
+          title: Text(labels[title], style: c.body.copyWith(fontWeight: FontWeight.w500)),
+          value: value,
+          onChanged: client.canChange(key)
+              ? (value) => client.request(key, value)
+              : null,
+        ),
+      );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (gate != null && gate != 'busy') ...[
           McwNoticeBanner(text: labels[gate], tone: McwStatusTone.warning),
           const SizedBox(height: McwSpace.sm),
         ],
         if (view?.reason case final String reason when advanced && reason.isNotEmpty) ...[
-          Text(reason, style: c.caption),
+          Text(reason, style: c.muted),
           const SizedBox(height: McwSpace.sm),
         ],
         if (view != null && values != null) ...[
-          group(labels['capture'], [
+          if (showAlerts) group(labels['capture'], [
             toggle(PreferenceKey.notificationsEnabled, 'notifications',
                 values.notificationsEnabled),
             Semantics(
@@ -323,8 +329,8 @@ class PreferencesPanel extends StatelessWidget {
                   key: const ValueKey('preferences.pauseDeadline'),
                   style: c.numeric),
             ],
-            const SizedBox(height: McwSpace.sm),
-            Wrap(spacing: 6, runSpacing: 6, children: [
+            const SizedBox(height: McwSpace.sm + 2),
+            Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.tonalIcon(
                 key: const ValueKey('preferences.pause'),
                 style: mcwTonalButtonStyle(context),
@@ -333,23 +339,25 @@ class PreferencesPanel extends StatelessWidget {
                     ? () => client.request(
                         PreferenceKey.notificationPause, PauseDirective.pause(30))
                     : null,
-                icon: const Icon(Icons.pause_circle_outline, size: McwSize.iconSm),
+                icon: const Icon(Icons.pause_circle_outline, size: McwSize.iconMd),
                 label: Text(labels['pause30Minutes']),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('preferences.customPause'),
-                style: mcwCompactButtonStyle(context),
+                style: mcwSecondaryButtonStyle(context),
                 onPressed: values.notificationsEnabled && client.canChange(PreferenceKey.notificationPause)
                     ? () => _customPause(context, labels) : null,
-                icon: const Icon(Icons.schedule, size: McwSize.iconSm), label: Text(labels['pauseCustom'])),
+                icon: const Icon(Icons.schedule, size: McwSize.iconMd),
+                label: Text(labels['pauseCustom']),
+              ),
               OutlinedButton.icon(
                 key: const ValueKey('preferences.resume'),
-                style: mcwCompactButtonStyle(context),
+                style: mcwSecondaryButtonStyle(context),
                 onPressed: values.pauseNotificationsUntil != null &&
                     client.canChange(PreferenceKey.notificationPause)
                     ? () => client.request(PreferenceKey.notificationPause, const PauseDirective.resume())
                     : null,
-                icon: const Icon(Icons.play_circle_outline, size: McwSize.iconSm),
+                icon: const Icon(Icons.play_circle_outline, size: McwSize.iconMd),
                 label: Text(labels['resumeNotifications']),
               ),
             ]),
@@ -357,7 +365,7 @@ class PreferencesPanel extends StatelessWidget {
             if (!view.effects.captureNotificationsSupported)
               note(labels['notificationsUnsupported'],
                   key: const ValueKey('preferences.notificationsUnsupported')),
-            const SizedBox(height: McwSpace.sm),
+            const SizedBox(height: McwSpace.md),
             Divider(color: c.borderSubtle, height: 1),
             const SizedBox(height: McwSpace.xs),
             toggle(PreferenceKey.soundEnabled, 'sound', values.soundEnabled),
@@ -366,7 +374,7 @@ class PreferencesPanel extends StatelessWidget {
                   key: const ValueKey('preferences.soundsUnsupported')),
             note(labels['toastsSeparate']),
           ]),
-          group(labels['history'], [
+          if (showHistory) group(labels['history'], [
             toggle(PreferenceKey.historyEnabled, 'recordHistory',
                 values.historyEnabled),
             note(labels['historyScope']),
@@ -376,9 +384,9 @@ class PreferencesPanel extends StatelessWidget {
                     ? 'historyActive' : 'historyInactive'],
                 key: const ValueKey('preferences.historyStatus')),
           ]),
-          if (advanced) group(labels['assessment'], [
+          if (advanced && showAssessment) group(labels['assessment'], [
             Text(labels['assessmentScope'], style: c.secondary),
-            const SizedBox(height: McwSpace.sm),
+            const SizedBox(height: McwSpace.sm + 2),
             InputDecorator(
               decoration: InputDecoration(
                 labelText: labels['savedProfile'],
@@ -389,6 +397,7 @@ class PreferencesPanel extends StatelessWidget {
                 value: values.profile,
                 isExpanded: true,
                 isDense: true,
+                dropdownColor: c.surfaceElevated,
                 itemHeight: null,
                 style: c.body,
                 items: [for (final profile in assessmentProfiles)
@@ -401,7 +410,7 @@ class PreferencesPanel extends StatelessWidget {
                       } : null,
               )),
             ),
-            const SizedBox(height: McwSpace.xs),
+            const SizedBox(height: McwSpace.sm),
             McwKeyValueRow(
               label: labels['appliedProfile'],
               value: view.appliedProfile == null ? labels['unknown'] : labels[view.appliedProfile!],
@@ -417,7 +426,7 @@ class PreferencesPanel extends StatelessWidget {
               note(labels['profileReadOnly']),
           ]),
         ],
-        if (preferenceFeedback && client.state != null) Padding(
+        if (preferenceFeedback && client.state != null && (advanced || client.state != 'succeeded')) Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Semantics(
             key: const ValueKey('preferences.commandStatus'),
@@ -432,6 +441,8 @@ class PreferencesPanel extends StatelessWidget {
             ),
           ),
         ),
+        if (preferenceFeedback && client.state == 'succeeded' && !advanced)
+          const SizedBox(key: ValueKey('preferences.commandStatus'), height: 0),
         if (client.detail case final String detail when preferenceFeedback && advanced &&
             const ['failed', 'rejected', 'uncertain'].contains(client.state) && detail.isNotEmpty)
           note(detail),

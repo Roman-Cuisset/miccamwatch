@@ -78,7 +78,7 @@ class Palette {
   Color get secondary => _c.textSecondary;
   Color get border => _c.border;
   Color get accent => _c.accent;
-  Color get tint => _c.accentSoft;
+  Color get tint => _c.accentTint;
   Color get warning => _c.warning;
   Color get warningTint => _c.warningTint;
   Color get danger => _c.active;
@@ -100,14 +100,16 @@ enum AppPage {
   about;
 
   IconData get icon => switch (this) {
-    overview => Icons.dashboard_outlined,
-    controls => Icons.shield_outlined,
+    overview => Icons.shield_outlined,
+    controls => Icons.tune_outlined,
     history => Icons.history_outlined,
-    settings => Icons.tune_outlined,
+    settings => Icons.settings_outlined,
     diagnostics => Icons.monitor_heart_outlined,
     about => Icons.info_outline,
   };
 }
+
+enum _SettingsTab { all, appearance, alerts, startup, updates, advanced }
 
 class MicCamWatchApp extends StatefulWidget {
   const MicCamWatchApp({
@@ -147,6 +149,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       widget.dark == null ? widget.initialTheme : (widget.dark! ? 'dark' : 'light');
   late bool? windowsAppsDark = widget.windowsAppsDark;
   bool _explicitThemeChanged = false;
+  bool _sidebarCollapsed = false;
+  bool _windowMaximized = false;
+  _SettingsTab _settingsTab = _SettingsTab.all;
   bool get dark =>
       themeMode == 'dark' ||
       (themeMode == 'system' &&
@@ -172,6 +177,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   String? _frameMode;
 
   static const window = MethodChannel('miccamwatch/window');
+  static const _repoUrl = 'https://github.com/Roman-Cuisset/miccamwatch';
   static final ThemeData _lightTheme = buildMcwTheme(false);
   static final ThemeData _darkTheme = buildMcwTheme(true);
 
@@ -179,12 +185,17 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isWindows && widget.windowsAppsDark != null) {
+    if (Platform.isWindows) {
       window.setMethodCallHandler((call) async {
         if (call.method == 'systemAppsDark' && call.arguments is bool) {
           _systemThemeChanged(call.arguments as bool);
+        } else if (call.method == 'windowMaximized' && call.arguments is bool) {
+          if (mounted && _windowMaximized != call.arguments) {
+            setState(() => _windowMaximized = call.arguments as bool);
+          }
         }
       });
+      unawaited(_syncWindowMaximized());
     }
     final sender = widget.sendCommandOverride ?? sendCommand;
     microphoneCommands = MicrophoneCommandClient(send: sender);
@@ -236,6 +247,29 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     }
   }
 
+  Future<void> _syncWindowMaximized() async {
+    try {
+      final result = await window.invokeMethod<bool>('isMaximized');
+      if (mounted && result != null && result != _windowMaximized) {
+        setState(() => _windowMaximized = result);
+      }
+    } on PlatformException {
+      /* Non-fatal outside live runner. */
+    } on MissingPluginException {
+      /* Non-fatal in widget tests. */
+    }
+  }
+
+  Future<void> _windowAction(String method) async {
+    try {
+      await window.invokeMethod<void>(method);
+    } on PlatformException {
+      /* Non-fatal. */
+    } on MissingPluginException {
+      /* Non-fatal in widget tests. */
+    }
+  }
+
   void _changed() {
     if (!mounted || closing) return;
     microphoneCommands.update(
@@ -267,6 +301,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         themeMode = appearance.theme;
       }
       advanced = appearance.advanced;
+      if (!advanced && _settingsTab == _SettingsTab.advanced) {
+        _settingsTab = _SettingsTab.all;
+      }
       if (!restoredPage) {
         restoredPage = true;
         final savedPage = AppPage.values.byName(appearance.lastPage);
@@ -293,7 +330,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (Platform.isWindows && widget.windowsAppsDark != null) {
+    if (Platform.isWindows) {
       window.setMethodCallHandler(null);
     }
     qualification?.dispose();
@@ -434,6 +471,14 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       });
     }
     final titles = {for (final destination in AppPage.values) destination: l[destination.name]};
+    final subtitles = {
+      AppPage.overview: l['overviewSubtitle'],
+      AppPage.controls: l['controlsSubtitle'],
+      AppPage.history: l['historySubtitle'],
+      AppPage.settings: l['settingsSubtitle'],
+      AppPage.diagnostics: l['diagnosticsSubtitle'],
+      AppPage.about: l['aboutSubtitle'],
+    };
     final pages = AppPage.values.where(_pageAvailable);
     final canChangeAppearance = preferenceCommands.canChange(PreferenceKey.desktopAppearance);
     final welcome = preferenceCommands.view?.values?.desktopAppearance?.onboardingSeen == false;
@@ -444,6 +489,37 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
             : snapshot?.engine['mode'] == 'settings_development'
                 ? 'settingsDevelopment'
                 : 'hybrid';
+    final showIntegratedTitleBar = Platform.isWindows;
+    final versionText = snapshot?.engine['version'] as String?;
+
+    final themeButton = Semantics(
+      identifier: 'theme.toggle',
+      value: l[_themeLabel(themeMode)],
+      child: PopupMenuButton<String>(
+        key: const ValueKey('theme.toggle'),
+        enabled: canChangeAppearance,
+        tooltip: l['appearanceTheme'],
+        initialValue: themeMode,
+        constraints: const BoxConstraints(minWidth: 150),
+        icon: Icon(
+          dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+          size: McwSize.iconMd,
+        ),
+        onSelected: (value) => _setAppearance(theme: value),
+        itemBuilder: (_) => [
+          for (final value in desktopThemes)
+            CheckedPopupMenuItem(
+              value: value,
+              checked: themeMode == value,
+              height: 34,
+              child: Semantics(
+                selected: themeMode == value,
+                child: Text(l[_themeLabel(value)], style: c.body),
+              ),
+            ),
+        ],
+      ),
+    );
 
     return MaterialApp(
       title: 'MicCamWatch',
@@ -475,164 +551,210 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         child: Focus(
           autofocus: true,
           child: Scaffold(
-            body: LayoutBuilder(builder: (context, constraints) {
-              final compact = constraints.maxWidth < McwSize.sidebarBreakpoint;
-              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              final sidebarWidth = compact
-                  ? McwSize.sidebarCompactWidth
-                  : (McwSize.sidebarWidth * textScale.clamp(1.0, 1.32))
-                      .clamp(McwSize.sidebarWidth,
-                          (constraints.maxWidth * 0.30).clamp(McwSize.sidebarWidth, 250.0));
-              return Row(
+            backgroundColor: c.background,
+            body: FocusTraversalGroup(
+              policy: OrderedTraversalPolicy(),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Sidebar(
-                    colors: c,
-                    width: sidebarWidth,
-                    compact: compact,
-                    pages: pages,
-                    titles: titles,
-                    selected: page,
-                    onSelect: _selectPage,
-                    footerText: advanced && !compact && snapshot != null
-                        ? '${l[snapshot.engine['state'] as String]} · v${snapshot.engine['version']}'
-                        : null,
-                    footerTone: snapshot?.engine['state'] == 'healthy' && session.isLive
-                        ? McwStatusTone.protected
-                        : McwStatusTone.warning,
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      key: ValueKey(page),
-                      padding: EdgeInsets.all(
-                        compact ? McwSpace.pagePaddingCompact : McwSpace.pagePadding,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: McwSize.maxContentWidth),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _PageHeader(
-                                title: titles[page]!,
-                                themeMode: themeMode,
-                                dark: dark,
-                                canChangeAppearance: canChangeAppearance,
-                                labels: l,
-                                onSelectTheme: (value) => _setAppearance(theme: value),
-                                themeLabel: _themeLabel,
-                                statusBadge: (session.isLive && sequence != 0)
-                                    ? (advanced
-                                        ? McwStatusBadge(
-                                            label: l[session.state.name],
-                                            tone: McwStatusTone.protected,
-                                            icon: Icons.circle,
-                                            compact: true,
-                                          )
-                                        : null)
-                                    : (advanced
-                                        ? McwStatusBadge(
-                                            label: l[sequence == 0 ? 'connecting' : session.state.name],
-                                            tone: McwStatusTone.warning,
-                                            icon: Icons.warning_amber_outlined,
-                                            compact: true,
-                                          )
-                                        : null),
-                              ),
-                              if (welcome && page == AppPage.overview) ...[
-                                const SizedBox(height: McwSpace.sm),
-                                OutlinedButton.icon(
-                                  style: mcwCompactButtonStyle(context),
-                                  onPressed: () => _welcome(context, l),
-                                  icon: const Icon(Icons.help_outline, size: McwSize.iconSm),
-                                  label: Text(l['firstRun']),
-                                ),
-                              ],
-                              if (advanced && (session.error != null || snapshot != null)) ...[
-                                const SizedBox(height: McwSpace.sm),
-                                _EngineStrip(
-                                  colors: c,
-                                  modeLabel: l[engineModeKey],
-                                  detail: snapshot == null
-                                      ? null
-                                      : '${l['reportVersion']} ${snapshot.engine['version']} · ${snapshot.engine['platform']} · ${l[snapshot.engine['state'] as String]}',
-                                  engineDetail: snapshot?.engine['detail'] as String?,
-                                  error: session.error,
-                                ),
-                              ],
-                              if (!advanced && (!session.isLive || sequence == 0)) ...[
-                                const SizedBox(height: McwSpace.sm),
-                                McwNoticeBanner(
-                                  text: l[sequence == null || sequence == 0
-                                      ? 'waitingForMonitoring'
-                                      : session.state.name],
-                                  tone: McwStatusTone.warning,
-                                ),
-                              ],
-                              const SizedBox(height: McwSpace.sectionGap),
-                              if (page == AppPage.overview) ..._overview(c, l, snapshot),
-                              if (page == AppPage.controls) ...[
-                                if (advanced && snapshot != null) ...[
-                                  ObservationSessionPanel(
-                                    client: consultation,
-                                    locale: locale,
-                                    status: snapshot.observationSession,
-                                  ),
-                                  const SizedBox(height: McwSpace.cardGap),
-                                ],
-                                NativeToolsPanel(
-                                  client: consultation,
-                                  locale: locale,
-                                  accesses: advanced ? snapshot?.accesses ?? const [] : const [],
-                                ),
-                              ],
-                              if (page == AppPage.history)
-                                HistoryPanel(
-                                  client: consultation,
-                                  locale: locale,
-                                  advanced: advanced,
-                                ),
-                              if (page == AppPage.settings)
-                                ..._settings(context, c, l, locale, snapshot, canChangeAppearance),
-                              if (page == AppPage.diagnostics) ...[
-                                DetailedDiagnosticsPanel(client: consultation, locale: locale),
-                                const SizedBox(height: McwSpace.sectionGap),
-                                McwSectionHeader(title: l['reportLive']),
-                                ..._diagnostics(c, l, snapshot),
-                              ],
-                              if (page == AppPage.about) ..._about(c, l, snapshot),
-                              if (advanced) ...[
-                                const SizedBox(height: McwSpace.sectionGap),
-                                Divider(color: c.borderSubtle, height: 1),
-                                const SizedBox(height: McwSpace.sm),
-                                Text(l['limits'], style: c.caption),
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: McwSpace.lg,
-                                  runSpacing: 4,
-                                  children: [
-                                    _LocalClockText(label: l['clock'], style: c.numeric.copyWith(fontSize: 11, color: c.textMuted)),
-                                    Text(
-                                      '${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}',
-                                      style: c.numeric.copyWith(fontSize: 11, color: c.textMuted),
-                                    ),
-                                    if (snapshot != null)
-                                      Text(
-                                        '${l['observedAt']}: ${snapshot.data['observed_at']} · #${snapshot.sequence}',
-                                        style: c.numeric.copyWith(fontSize: 11, color: c.textMuted),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
+                  if (showIntegratedTitleBar)
+                    _TitleBar(
+                      colors: c,
+                      version: versionText,
+                      maximized: _windowMaximized,
+                      themeButton: themeButton,
+                      onStartDrag: () => _windowAction('startDrag'),
+                      onMinimize: () => _windowAction('minimize'),
+                      onToggleMaximize: () => _windowAction('toggleMaximize'),
+                      onClose: () => _windowAction('close'),
                     ),
+                  Expanded(
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      final narrow = constraints.maxWidth < McwSize.sidebarBreakpoint;
+                      final compact = narrow || _sidebarCollapsed;
+                      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                      final sidebarWidth = compact
+                          ? McwSize.sidebarCompactWidth
+                          : (McwSize.sidebarWidth * textScale.clamp(1.0, 1.28))
+                              .clamp(
+                                McwSize.sidebarWidth,
+                                (constraints.maxWidth * 0.28).clamp(McwSize.sidebarWidth, 260.0),
+                              );
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Sidebar(
+                            colors: c,
+                            width: sidebarWidth,
+                            compact: compact,
+                            canCollapse: !narrow,
+                            collapsed: _sidebarCollapsed,
+                            onToggleCollapse: () =>
+                                setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+                            showBrand: !showIntegratedTitleBar,
+                            sectionLabel: l['navSectionMain'],
+                            collapseTooltip:
+                                l[_sidebarCollapsed ? 'sidebarExpand' : 'sidebarCollapse'],
+                            pages: pages,
+                            titles: titles,
+                            selected: page,
+                            onSelect: _selectPage,
+                            footerTitle: advanced
+                                ? (snapshot != null ? l[snapshot.engine['state'] as String] : null)
+                                : l['sidebarShortcutsHint'],
+                            footerText: advanced && snapshot != null
+                                ? 'v${snapshot.engine['version']} · ${snapshot.engine['platform']}'
+                                : 'Alt+Home · Alt+H · Ctrl+,',
+                            footerTone: advanced
+                                ? (snapshot?.engine['state'] == 'healthy' && session.isLive
+                                    ? McwStatusTone.protected
+                                    : McwStatusTone.warning)
+                                : null,
+                          ),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              key: ValueKey(page),
+                              padding: EdgeInsets.all(
+                                narrow ? McwSpace.pagePaddingCompact : McwSpace.pagePadding,
+                              ),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: McwSize.maxContentWidth),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      _PageHeader(
+                                        title: titles[page]!,
+                                        subtitle: subtitles[page],
+                                        trailing: !showIntegratedTitleBar ? themeButton : null,
+                                        statusBadge: (session.isLive && sequence != 0)
+                                            ? (advanced
+                                                ? McwStatusBadge(
+                                                    label: l[session.state.name],
+                                                    tone: McwStatusTone.protected,
+                                                    icon: Icons.circle,
+                                                    compact: true,
+                                                  )
+                                                : null)
+                                            : (advanced
+                                                ? McwStatusBadge(
+                                                    label: l[sequence == 0
+                                                        ? 'connecting'
+                                                        : session.state.name],
+                                                    tone: McwStatusTone.warning,
+                                                    icon: Icons.warning_amber_outlined,
+                                                    compact: true,
+                                                  )
+                                                : null),
+                                        welcomeAction: welcome && page == AppPage.overview
+                                            ? OutlinedButton.icon(
+                                                style: mcwSecondaryButtonStyle(context),
+                                                onPressed: () => _welcome(context, l),
+                                                icon: const Icon(Icons.help_outline,
+                                                    size: McwSize.iconMd),
+                                                label: Text(l['firstRun']),
+                                              )
+                                            : null,
+                                      ),
+                                      if (advanced && (session.error != null || snapshot != null)) ...[
+                                        const SizedBox(height: McwSpace.md),
+                                        _EngineStrip(
+                                          colors: c,
+                                          modeLabel: l[engineModeKey],
+                                          detail: snapshot == null
+                                              ? null
+                                              : '${l['reportVersion']} ${snapshot.engine['version']} · ${snapshot.engine['platform']} · ${l[snapshot.engine['state'] as String]}',
+                                          engineDetail: snapshot?.engine['detail'] as String?,
+                                          error: session.error,
+                                        ),
+                                      ],
+                                      if (!advanced && (!session.isLive || sequence == 0)) ...[
+                                        const SizedBox(height: McwSpace.md),
+                                        McwNoticeBanner(
+                                          text: l[sequence == null || sequence == 0
+                                              ? 'waitingForMonitoring'
+                                              : session.state.name],
+                                          tone: McwStatusTone.warning,
+                                        ),
+                                      ],
+                                      const SizedBox(height: McwSpace.sectionGap),
+                                      if (page == AppPage.overview) ..._overview(c, l, snapshot),
+                                      if (page == AppPage.controls) ...[
+                                        if (advanced && snapshot != null) ...[
+                                          ObservationSessionPanel(
+                                            client: consultation,
+                                            locale: locale,
+                                            status: snapshot.observationSession,
+                                          ),
+                                          const SizedBox(height: McwSpace.cardGap),
+                                        ],
+                                        NativeToolsPanel(
+                                          client: consultation,
+                                          locale: locale,
+                                          accesses:
+                                              advanced ? snapshot?.accesses ?? const [] : const [],
+                                        ),
+                                      ],
+                                      if (page == AppPage.history)
+                                        HistoryPanel(
+                                          client: consultation,
+                                          locale: locale,
+                                          advanced: advanced,
+                                        ),
+                                      if (page == AppPage.settings)
+                                        ..._settings(
+                                            context, c, l, locale, snapshot, canChangeAppearance),
+                                      if (page == AppPage.diagnostics) ...[
+                                        DetailedDiagnosticsPanel(
+                                            client: consultation, locale: locale),
+                                        const SizedBox(height: McwSpace.sectionGap),
+                                        McwSectionHeader(title: l['reportLive']),
+                                        ..._diagnostics(c, l, snapshot),
+                                      ],
+                                      if (page == AppPage.about) ..._about(context, c, l, snapshot),
+                                      if (advanced) ...[
+                                        const SizedBox(height: McwSpace.sectionGap),
+                                        Divider(color: c.borderSubtle, height: 1),
+                                        const SizedBox(height: McwSpace.sm),
+                                        Text(l['limits'], style: c.muted),
+                                        const SizedBox(height: 4),
+                                        Wrap(
+                                          spacing: McwSpace.lg,
+                                          runSpacing: 4,
+                                          children: [
+                                            _LocalClockText(
+                                              label: l['clock'],
+                                              style: c.numeric
+                                                  .copyWith(fontSize: 11.5, color: c.textMuted),
+                                            ),
+                                            Text(
+                                              '${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}',
+                                              style: c.numeric
+                                                  .copyWith(fontSize: 11.5, color: c.textMuted),
+                                            ),
+                                            if (snapshot != null)
+                                              Text(
+                                                '${l['observedAt']}: ${snapshot.data['observed_at']} · #${snapshot.sequence}',
+                                                style: c.numeric
+                                                    .copyWith(fontSize: 11.5, color: c.textMuted),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
                   ),
                 ],
-              );
-            }),
+              ),
+            ),
           ),
         ),
       ),
@@ -650,11 +772,64 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     bool editable,
   ) {
     final search = settingsSearch.trim().toLowerCase();
+    final searching = search.isNotEmpty;
     bool matches(List<String> keys) =>
-        search.isEmpty || keys.any((key) => l[key].toLowerCase().contains(search));
+        !searching || keys.any((key) => l[key].toLowerCase().contains(search));
+    bool tabVisible(_SettingsTab tab) =>
+        searching || _settingsTab == _SettingsTab.all || _settingsTab == tab;
     final monochrome = preferenceCommands.view?.values?.monochromeIcons;
 
+    final tabs = <({ _SettingsTab value, String label, String? id })>[
+      (value: _SettingsTab.all, label: l['settingsTabAll'], id: 'settings.tab.all'),
+      (
+        value: _SettingsTab.appearance,
+        label: l['settingsTabAppearance'],
+        id: 'settings.tab.appearance',
+      ),
+      (value: _SettingsTab.alerts, label: l['settingsTabAlerts'], id: 'settings.tab.alerts'),
+      (value: _SettingsTab.startup, label: l['settingsTabStartup'], id: 'settings.tab.startup'),
+      (value: _SettingsTab.updates, label: l['settingsTabUpdates'], id: 'settings.tab.updates'),
+      if (advanced)
+        (
+          value: _SettingsTab.advanced,
+          label: l['settingsTabAdvanced'],
+          id: 'settings.tab.advanced',
+        ),
+    ];
+
+    final showAppearance = tabVisible(_SettingsTab.appearance) &&
+        matches([
+          'appearanceTheme',
+          'interfaceLanguage',
+          'interfaceMode',
+          'simpleMode',
+          'advancedMode',
+          'firstRun',
+          'resetAppearance',
+          'monochromeIcons',
+        ]);
+    final showStartup = tabVisible(_SettingsTab.startup) && matches(['autostartTitle']);
+    final showUpdates = tabVisible(_SettingsTab.updates) &&
+        matches(['checkUpdates', 'automaticUpdates', 'latestCompatible']);
+    final showAlerts =
+        tabVisible(_SettingsTab.alerts) && matches(['notifications', 'history', 'sound']);
+    final showAssessment =
+        advanced && tabVisible(_SettingsTab.advanced) && matches(['profile', 'protection']);
+
+    final nothingMatched = searching &&
+        !showAppearance &&
+        !showStartup &&
+        !showUpdates &&
+        !showAlerts &&
+        !showAssessment;
+
     return [
+      McwCategoryTabs<_SettingsTab>(
+        items: tabs,
+        selected: _settingsTab,
+        onSelected: (tab) => setState(() => _settingsTab = tab),
+      ),
+      const SizedBox(height: McwSpace.cardGap),
       TextFormField(
         key: const ValueKey('settings.search'),
         initialValue: settingsSearch,
@@ -662,23 +837,21 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         decoration: InputDecoration(
           hintText: l['settingsSearch'],
           prefixIcon: const Icon(Icons.search, size: McwSize.iconMd),
-          prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 32),
+          prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
         ),
         onChanged: (value) => setState(() => settingsSearch = value),
       ),
       const SizedBox(height: McwSpace.cardGap),
-      if (matches([
-        'appearanceTheme',
-        'interfaceLanguage',
-        'interfaceMode',
-        'simpleMode',
-        'advancedMode',
-        'firstRun',
-        'resetAppearance',
-        'monochromeIcons',
-      ])) ...[
+      if (nothingMatched)
         McwSurface(
-          padding: const EdgeInsets.symmetric(horizontal: McwSpace.panelPadding, vertical: 6),
+          child: McwEmptyState(
+            icon: Icons.search_off_outlined,
+            message: l['settingsNoMatches'],
+          ),
+        ),
+      if (showAppearance) ...[
+        McwSurface(
+          padding: const EdgeInsets.symmetric(horizontal: McwSpace.cardPadding, vertical: 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -687,7 +860,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                 showDivider: true,
                 control: Wrap(
                   spacing: 6,
-                  runSpacing: 4,
+                  runSpacing: 6,
                   children: [
                     for (final value in desktopThemes)
                       ChoiceChip(
@@ -707,7 +880,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                 showDivider: true,
                 control: Wrap(
                   spacing: 6,
-                  runSpacing: 4,
+                  runSpacing: 6,
                   children: [
                     for (final value in [false, true])
                       ChoiceChip(
@@ -735,10 +908,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                 ),
               ),
               if (monochrome != null)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(l['monochromeIcons'], style: c.body.copyWith(fontWeight: FontWeight.w500)),
+                McwSwitchRow(
+                  title: Text(
+                    l['monochromeIcons'],
+                    style: c.body.copyWith(fontWeight: FontWeight.w500),
+                  ),
                   value: monochrome,
                   onChanged: preferenceCommands.canChange(PreferenceKey.monochromeIcons)
                       ? (value) => preferenceCommands.request(PreferenceKey.monochromeIcons, value)
@@ -746,19 +920,19 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                 ),
               Divider(color: c.borderSubtle, height: 1),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: 6,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
-                      style: mcwCompactButtonStyle(context),
+                      style: mcwSecondaryButtonStyle(context),
                       onPressed: () => _welcome(context, l),
-                      icon: const Icon(Icons.help_outline, size: McwSize.iconSm),
+                      icon: const Icon(Icons.help_outline, size: McwSize.iconMd),
                       label: Text(l['firstRun']),
                     ),
                     OutlinedButton.icon(
-                      style: mcwCompactButtonStyle(context),
+                      style: mcwSecondaryButtonStyle(context),
                       onPressed: editable
                           ? () async {
                               if (await _confirm(context, l, 'resetAppearance') && mounted) {
@@ -772,7 +946,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                               }
                             }
                           : null,
-                      icon: const Icon(Icons.restart_alt, size: McwSize.iconSm),
+                      icon: const Icon(Icons.restart_alt, size: McwSize.iconMd),
                       label: Text(l['resetAppearance']),
                     ),
                   ],
@@ -783,20 +957,23 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         ),
         const SizedBox(height: McwSpace.cardGap),
       ],
-      if (matches(['autostartTitle'])) ...[
-        AutostartPanel(client: consultation, locale: locale),
+      if (showStartup) ...[
+        AutostartPanel(client: consultation, locale: locale, advanced: advanced),
         const SizedBox(height: McwSpace.cardGap),
       ],
-      if (matches(['checkUpdates', 'automaticUpdates', 'latestCompatible'])) ...[
+      if (showUpdates) ...[
         _updates(context, c, l, snapshot?.engine['version'] as String?),
         const SizedBox(height: McwSpace.cardGap),
       ],
-      if (matches(['notifications', 'history', if (advanced) 'profile', 'sound', 'protection']))
+      if (showAlerts || showAssessment)
         PreferencesPanel(
           client: preferenceCommands,
           locale: locale,
           advanced: advanced,
           nativePlatform: snapshot?.engine['platform'] as String?,
+          showAlerts: showAlerts,
+          showHistory: showAlerts,
+          showAssessment: showAssessment,
         ),
     ];
   }
@@ -815,7 +992,6 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           final previous =
               result != null && (consultation.toolsStatus.busy || consultation.toolsStale);
           return McwSurface(
-            padding: const EdgeInsets.all(McwSpace.panelPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -841,8 +1017,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                         ],
                       ),
                       OutlinedButton.icon(
-                        style: mcwCompactButtonStyle(context),
-                        icon: const Icon(Icons.sync, size: McwSize.iconSm),
+                        style: mcwSecondaryButtonStyle(context),
+                        icon: const Icon(Icons.sync, size: McwSize.iconMd),
                         label: Text(l['checkUpdates']),
                         onPressed: consultation.canRequest ? _checkUpdates : null,
                       ),
@@ -850,10 +1026,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                   ),
                 ),
                 if (automatic != null) ...[
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
+                  const SizedBox(height: 8),
+                  McwSwitchRow(
                     title: Text(l['automaticUpdates'], style: c.body),
                     value: automatic,
                     onChanged: preferenceCommands.canChange(PreferenceKey.automaticUpdates)
@@ -877,7 +1051,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                 if (lastCheck != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '${l['releaseCheckedAt']}: ${lastCheck.toUtc().toIso8601String()}',
+                    '${l['releaseCheckedAt']}: ${formatLocalDateTime(context, lastCheck)}',
                     style: c.numeric.copyWith(fontSize: 11.5, color: c.textMuted),
                   ),
                 ],
@@ -893,8 +1067,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                       children: [SelectableText(result.notes, style: c.secondary)],
                     ),
                   if (result.available && !previous && result.url != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     FilledButton(
+                      style: mcwPrimaryButtonStyle(context),
                       onPressed: () => _openRelease(context, l, result.url!),
                       child: Text(l['openOfficialRelease']),
                     ),
@@ -939,7 +1114,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           title: Text(l[prompt]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l['no'])),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l['yes'])),
+            FilledButton(
+              style: mcwPrimaryButtonStyle(context),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l['yes']),
+            ),
           ],
         ),
       ) ??
@@ -963,7 +1142,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                   'welcomeBackground',
                 ])
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: Text(l[key]),
                   ),
               ],
@@ -971,7 +1150,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           ),
         ),
         actions: [
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l['done'])),
+          FilledButton(
+            style: mcwPrimaryButtonStyle(context),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l['done']),
+          ),
         ],
       ),
     );
@@ -1011,10 +1194,10 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         snapshot: snapshot,
       ),
     ],
-    const SizedBox(height: McwSpace.sectionGap),
+    const SizedBox(height: McwSpace.sectionGap + 2),
     McwSectionHeader(title: l['applications']),
     McwSurface(
-      padding: const EdgeInsets.symmetric(horizontal: McwSpace.panelPadding, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: McwSpace.cardPadding, vertical: 10),
       child: ObservationView(
         accesses: session.isLive || advanced ? snapshot?.accesses ?? const [] : const [],
         advanced: advanced,
@@ -1072,6 +1255,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                 ? McwStatusTone.protected
                 : McwStatusTone.unknown;
 
+    final (statusFg, statusIconColor, _, _) = c.toneColors(statusTone);
+
     final badgeIcon = isMic
         ? (isActive
             ? Icons.mic
@@ -1090,7 +1275,26 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
             ? Icons.sensors_outlined
             : isUnknown
                 ? Icons.help_outline
-                : Icons.remove_circle_outline;
+                : Icons.check_circle_outline;
+
+    final headlineText = advanced
+        ? l[activity == 'ready' ? 'readyUnconfirmed' : activity]
+        : l[switch (activity) {
+            'active' => 'statusActiveHeadline',
+            'ready' => 'statusReadyHeadline',
+            'unknown' => 'statusUnknownHeadline',
+            _ => 'statusIdleHeadline',
+          }];
+
+    final activeAccess = session.isLive && snapshot != null
+        ? snapshot.accesses
+            .where((a) => a['resource'] == name && a['activity'] == 'active')
+            .firstOrNull
+        : null;
+    final activeApp = activeAccess?['application'] as String?;
+    final startedRaw = activeAccess?['started_at'] as String?;
+    final startedAt = startedRaw == null ? null : DateTime.tryParse(startedRaw);
+    final elapsedText = startedAt == null ? null : formatElapsedDuration(startedAt, DateTime.now().toUtc());
 
     final protectionTone = isProtected
         ? McwStatusTone.protected
@@ -1113,8 +1317,10 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
               }
             : 'monitoringUnavailable'];
 
+    final monitoringHealthy =
+        session.isLive && session.sequence != 0 && resource?['coverage'] == 'complete';
+
     return McwSurface(
-      padding: const EdgeInsets.all(McwSpace.panelPadding),
       borderColor: isActive ? c.activeBorder : c.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1122,50 +1328,118 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           Row(
             children: [
               McwResourceIcon(icon: badgeIcon, tone: statusTone),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l[name], style: c.cardTitle),
+                    Text(l[name], style: c.sectionTitle),
                     const SizedBox(height: 1),
-                    Text(coverageText, style: c.secondary),
+                    Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: monitoringHealthy ? c.protectedIcon : c.warningIcon,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            coverageText,
+                            style: c.muted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: McwSpace.md),
-          McwStatusBadge(
-            label: l[activity == 'ready' ? 'readyUnconfirmed' : activity],
-            tone: statusTone,
-            icon: activityIcon,
+          const SizedBox(height: McwSpace.lg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(
+                activityIcon,
+                size: isActive ? 13 : 18,
+                color: isActive ? statusIconColor : (isUnknown || isReady ? statusIconColor : c.textMuted),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  headlineText,
+                  style: c.heroValue.copyWith(
+                    color: isActive
+                        ? statusFg
+                        : isReady || isUnknown
+                            ? statusFg
+                            : c.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (activeApp != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: c.activeTint,
+                borderRadius: McwRadius.controlBorder,
+                border: Border.all(color: c.activeBorder.withValues(alpha: 0.65)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      advanced ? '${l['activeUsageLabel']} · $activeApp' : activeApp,
+                      style: c.bodyStrong.copyWith(color: c.textPrimary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (elapsedText != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      elapsedText,
+                      style: c.numeric.copyWith(color: c.active, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           if (advanced && resource != null) ...[
-            const SizedBox(height: McwSpace.sm),
+            const SizedBox(height: 8),
             Wrap(
               spacing: McwSpace.md,
               runSpacing: 2,
               children: [
                 Text(
                   '${l['confidence']}: ${l[resource['confidence'] as String? ?? 'unknown']}',
-                  style: c.secondary,
+                  style: c.muted,
                 ),
                 Text(
                   '${l['active']}: ${resource['active_count']} · ${l['ready']}: ${resource['ready_count']}',
-                  style: c.numeric,
+                  style: c.numeric.copyWith(fontSize: 11.5),
                 ),
               ],
             ),
           ],
-          const SizedBox(height: McwSpace.md),
+          const SizedBox(height: McwSpace.md + 2),
           Divider(color: c.borderSubtle, height: 1),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           McwStatusBadge(
             label: l[protectionLabel],
             tone: protectionTone,
             icon: protectionIcon,
-            compact: true,
           ),
           if (advanced) ...[
             const SizedBox(height: McwSpace.sm),
@@ -1173,7 +1447,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
               label: l['requested'],
               value: _truth(l, protection?['requested']),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             McwKeyValueRow(
               label: l['guard'],
               value: _truth(l, protection?['service_active']),
@@ -1188,7 +1462,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           ],
           if (!advanced && snapshot != null) ...[
             if (equalizeHeight) const Spacer(),
-            const SizedBox(height: McwSpace.md),
+            const SizedBox(height: McwSpace.md + 2),
             if (name == 'microphone' && snapshot.engine['platform'] == 'windows')
               MicrophoneCommandPanel(
                 client: microphoneCommands,
@@ -1217,7 +1491,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     Text(l['collectors'], style: c.cardTitle),
     const SizedBox(height: McwSpace.sm),
     McwSurface(
-      padding: const EdgeInsets.symmetric(horizontal: McwSpace.panelPadding, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: McwSpace.cardPadding, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1227,7 +1501,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
             for (var i = 0; i < snapshot.collectors.length; i++) ...[
               if (i > 0) Divider(color: c.borderSubtle, height: 1),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1290,7 +1564,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     Text(l['protection'], style: c.cardTitle),
     const SizedBox(height: McwSpace.sm),
     McwSurface(
-      padding: const EdgeInsets.symmetric(horizontal: McwSpace.panelPadding, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: McwSpace.cardPadding, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1301,7 +1575,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
               final status = snapshot?.protection(name);
               final pState = status?['state'] as String? ?? 'unknown';
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1343,72 +1617,316 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     ],
   ];
 
-  List<Widget> _about(McwColors c, Labels l, wire.Snapshot? snapshot) => [
+  List<Widget> _about(BuildContext context, McwColors c, Labels l, wire.Snapshot? snapshot) => [
     McwSurface(
-      padding: const EdgeInsets.all(McwSpace.xl),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Image.asset(
-                'assets/miccamwatch.png',
-                width: 36,
-                height: 36,
-                excludeFromSemantics: true,
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.accentTint,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.accent.withValues(alpha: 0.35)),
+                ),
+                child: Image.asset(
+                  'assets/miccamwatch.png',
+                  width: 34,
+                  height: 34,
+                  excludeFromSemantics: true,
+                ),
               ),
-              const SizedBox(width: McwSpace.md),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
+                      spacing: 10,
+                      runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           snapshot?.engine['mode'] == 'operational'
                               ? 'MicCamWatch · ${snapshot?.engine['version'] ?? '—'}'
                               : 'MicCamWatch · ${snapshot?.engine['version'] ?? '—'} · ${l['development']}',
-                          style: c.sectionTitle,
+                          style: c.heroValue,
                         ),
+                        if (kBuildLabel.isNotEmpty)
+                          McwStatusBadge(
+                            label: '${l['aboutDevBuild']} · $kBuildLabel',
+                            tone: McwStatusTone.info,
+                            compact: true,
+                          ),
                       ],
                     ),
-                    if (advanced) ...[
-                      const SizedBox(height: 2),
-                      Text(l['hybrid'], style: c.secondary),
-                    ],
+                    const SizedBox(height: 4),
+                    Text(l['aboutTagline'], style: c.secondary),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: McwSpace.md),
+          const SizedBox(height: 18),
           Divider(color: c.borderSubtle, height: 1),
-          const SizedBox(height: McwSpace.md),
+          const SizedBox(height: 14),
+          McwKeyValueRow(label: l['aboutPrivacy'], value: l['aboutPrivacyValue'], valueColor: c.protected),
+          const SizedBox(height: 8),
+          McwKeyValueRow(label: l['aboutBackground'], value: l['aboutBackgroundValue']),
+          const SizedBox(height: 8),
+          McwKeyValueRow(label: l['aboutLicense'], value: 'MIT'),
+          const SizedBox(height: 8),
+          McwKeyValueRow(label: l['aboutProtocol'], value: 'IPC v${wire.protocolVersion}', tabular: true),
+          if (snapshot?.engine['platform'] case final String platform) ...[
+            const SizedBox(height: 8),
+            McwKeyValueRow(label: l['reportPlatform'], value: platform),
+          ],
+          const SizedBox(height: 16),
+          Divider(color: c.borderSubtle, height: 1),
+          const SizedBox(height: 14),
           Text(
             advanced ? l['aboutArchitecture'] : l['welcomeBackground'],
-            style: c.body.copyWith(color: c.textSecondary),
+            style: c.secondary,
           ),
           if (snapshot?.engine['version'] == '0.23.0') ...[
             const SizedBox(height: McwSpace.xs),
             ExpansionTile(
               title: Text(l['whatsNew'], style: c.bodyStrong),
-              children: [Text(l['whatsNew0230'], style: c.secondary)],
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(l['whatsNew0230'], style: c.secondary),
+                ),
+              ],
             ),
           ],
           if (advanced) ...[
-            const SizedBox(height: McwSpace.sm),
+            const SizedBox(height: McwSpace.xs),
             Text(
-              'IPC ${wire.protocolVersion} · ${l['aboutBoundary']}',
-              style: c.numeric.copyWith(fontSize: 11.5, color: c.textMuted),
+              l['aboutBoundary'],
+              style: c.muted,
             ),
           ],
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                style: mcwSecondaryButtonStyle(context),
+                onPressed: () => _openRelease(context, l, _repoUrl),
+                icon: const Icon(Icons.open_in_new, size: McwSize.iconMd),
+                label: Text(l['aboutOpenRepo']),
+              ),
+              Text(_repoUrl, style: c.muted),
+            ],
+          ),
         ],
       ),
     ),
   ];
+}
+
+class _TitleBar extends StatelessWidget {
+  const _TitleBar({
+    required this.colors,
+    this.version,
+    required this.maximized,
+    required this.themeButton,
+    required this.onStartDrag,
+    required this.onMinimize,
+    required this.onToggleMaximize,
+    required this.onClose,
+  });
+
+  final McwColors colors;
+  final String? version;
+  final bool maximized;
+  final Widget themeButton;
+  final VoidCallback onStartDrag;
+  final VoidCallback onMinimize;
+  final VoidCallback onToggleMaximize;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colors;
+    final badge = [
+      if (version != null) 'v$version',
+      if (kBuildLabel.isNotEmpty) kBuildLabel,
+    ].join(' · ');
+    return Container(
+      height: McwSize.titleBarHeight,
+      decoration: BoxDecoration(
+        color: c.titleBar,
+        border: Border(bottom: BorderSide(color: c.borderSubtle)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onDoubleTap: onToggleMaximize,
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (event) {
+                  if (event.buttons == 1) onStartDrag();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 14, right: 8),
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        'assets/miccamwatch.png',
+                        width: 18,
+                        height: 18,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: 9),
+                      Flexible(
+                        child: Text(
+                          'MicCamWatch',
+                          style: TextStyle(
+                            fontFamily: McwColors.fontFamily,
+                            fontFamilyFallback: McwColors.fontFallbacks,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.1,
+                            color: c.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (badge.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: c.surfaceElevated,
+                            borderRadius: McwRadius.pillBorder,
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Text(
+                            badge,
+                            style: TextStyle(
+                              fontFamily: McwColors.fontFamily,
+                              fontFamilyFallback: McwColors.fontFallbacks,
+                              fontSize: 10.5,
+                              height: 1.2,
+                              letterSpacing: 0,
+                              fontWeight: FontWeight.w500,
+                              color: c.textSecondary,
+                              fontFeatures: kTabularFigures,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          FocusTraversalOrder(
+            order: const NumericFocusOrder(90),
+            child: Center(child: themeButton),
+          ),
+          const SizedBox(width: 4),
+          FocusTraversalOrder(
+            order: const NumericFocusOrder(91),
+            child: _CaptionButton(
+              icon: Icons.remove,
+              tooltip: 'Minimize',
+              colors: c,
+              onPressed: onMinimize,
+            ),
+          ),
+          FocusTraversalOrder(
+            order: const NumericFocusOrder(92),
+            child: _CaptionButton(
+              icon: maximized ? Icons.filter_none : Icons.crop_square,
+              iconSize: maximized ? 12.5 : 13.5,
+              tooltip: maximized ? 'Restore' : 'Maximize',
+              colors: c,
+              onPressed: onToggleMaximize,
+            ),
+          ),
+          FocusTraversalOrder(
+            order: const NumericFocusOrder(93),
+            child: _CaptionButton(
+              icon: Icons.close,
+              tooltip: 'Close',
+              colors: c,
+              isClose: true,
+              onPressed: onClose,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CaptionButton extends StatefulWidget {
+  const _CaptionButton({
+    required this.icon,
+    this.iconSize = 15,
+    required this.tooltip,
+    required this.colors,
+    required this.onPressed,
+    this.isClose = false,
+  });
+
+  final IconData icon;
+  final double iconSize;
+  final String tooltip;
+  final McwColors colors;
+  final VoidCallback onPressed;
+  final bool isClose;
+
+  @override
+  State<_CaptionButton> createState() => _CaptionButtonState();
+}
+
+class _CaptionButtonState extends State<_CaptionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    final bg = _hovered
+        ? (widget.isClose ? c.closeHover : c.navHover)
+        : Colors.transparent;
+    final fg = _hovered && widget.isClose
+        ? Colors.white
+        : (_hovered ? c.textPrimary : c.textSecondary);
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: InkWell(
+          onTap: widget.onPressed,
+          child: Container(
+            width: McwSize.winControlWidth,
+            height: McwSize.titleBarHeight,
+            alignment: Alignment.center,
+            color: bg,
+            child: Icon(widget.icon, size: widget.iconSize, color: fg),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Sidebar extends StatelessWidget {
@@ -1416,10 +1934,17 @@ class _Sidebar extends StatelessWidget {
     required this.colors,
     required this.width,
     required this.compact,
+    required this.canCollapse,
+    required this.collapsed,
+    required this.onToggleCollapse,
+    required this.showBrand,
+    required this.sectionLabel,
+    required this.collapseTooltip,
     required this.pages,
     required this.titles,
     required this.selected,
     required this.onSelect,
+    this.footerTitle,
     this.footerText,
     required this.footerTone,
   });
@@ -1427,16 +1952,24 @@ class _Sidebar extends StatelessWidget {
   final McwColors colors;
   final double width;
   final bool compact;
+  final bool canCollapse;
+  final bool collapsed;
+  final VoidCallback onToggleCollapse;
+  final bool showBrand;
+  final String sectionLabel;
+  final String collapseTooltip;
   final Iterable<AppPage> pages;
   final Map<AppPage, String> titles;
   final AppPage selected;
   final ValueChanged<AppPage> onSelect;
+  final String? footerTitle;
   final String? footerText;
-  final McwStatusTone footerTone;
+  final McwStatusTone? footerTone;
 
   @override
   Widget build(BuildContext context) {
     final c = colors;
+    var order = 1.0;
     return Container(
       width: width,
       decoration: BoxDecoration(
@@ -1448,59 +1981,109 @@ class _Sidebar extends StatelessWidget {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(compact ? 8 : 10, 14, compact ? 8 : 10, 12),
+              padding: EdgeInsets.fromLTRB(compact ? 10 : 12, 12, compact ? 10 : 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 8),
-                    child: Row(
-                      mainAxisAlignment:
-                          compact ? MainAxisAlignment.center : MainAxisAlignment.start,
-                      children: [
-                        Image.asset(
-                          'assets/miccamwatch.png',
-                          width: McwSize.brandIcon,
-                          height: McwSize.brandIcon,
-                          excludeFromSemantics: true,
-                        ),
-                        if (!compact) ...[
-                          const SizedBox(width: 8),
+                  if (showBrand) ...[
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 8),
+                      child: Row(
+                        mainAxisAlignment:
+                            compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+                        children: [
+                          Image.asset(
+                            'assets/miccamwatch.png',
+                            width: McwSize.brandIcon,
+                            height: McwSize.brandIcon,
+                            excludeFromSemantics: true,
+                          ),
+                          if (!compact) ...[
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'MicCamWatch',
+                                style: c.cardTitle.copyWith(fontSize: 13.5),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (!compact)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10, right: 2, bottom: 8),
+                      child: Row(
+                        children: [
                           Expanded(
                             child: Text(
-                              'MicCamWatch',
-                              style: TextStyle(
-                                fontSize: 13.5,
+                              sectionLabel.toUpperCase(),
+                              style: c.caption.copyWith(
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: -0.2,
-                                color: c.textPrimary,
+                                letterSpacing: 0.6,
+                                color: c.textMuted,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (canCollapse)
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(80),
+                              child: SizedBox(
+                                width: 26,
+                                height: 26,
+                                child: IconButton(
+                                  tooltip: collapseTooltip,
+                                  padding: EdgeInsets.zero,
+                                  iconSize: 15,
+                                  icon: const Icon(Icons.chevron_left),
+                                  onPressed: onToggleCollapse,
+                                ),
+                              ),
+                            ),
                         ],
-                      ],
+                      ),
+                    )
+                  else if (canCollapse) ...[
+                    FocusTraversalOrder(
+                      order: const NumericFocusOrder(80),
+                      child: Center(
+                        child: IconButton(
+                          tooltip: collapseTooltip,
+                          iconSize: 17,
+                          icon: const Icon(Icons.chevron_right),
+                          onPressed: onToggleCollapse,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 6),
+                  ],
                   for (final destination in pages)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Tooltip(
-                        message: titles[destination]!,
-                        excludeFromSemantics: true,
-                        child: Semantics(
-                          identifier: 'navigation.${destination.name}',
-                          selected: selected == destination,
-                          child: _NavButton(
-                            key: ValueKey('navigation.${destination.name}'),
-                            colors: c,
-                            icon: destination.icon,
-                            label: titles[destination]!,
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: FocusTraversalOrder(
+                        order: NumericFocusOrder(order++),
+                        child: Tooltip(
+                          message: titles[destination]!,
+                          excludeFromSemantics: true,
+                          child: Semantics(
+                            identifier: 'navigation.${destination.name}',
                             selected: selected == destination,
-                            compact: compact,
-                            onPressed: () => onSelect(destination),
+                            child: _NavButton(
+                              key: ValueKey('navigation.${destination.name}'),
+                              colors: c,
+                              icon: destination.icon,
+                              label: titles[destination]!,
+                              selected: selected == destination,
+                              compact: compact,
+                              onPressed: () => onSelect(destination),
+                            ),
                           ),
                         ),
                       ),
@@ -1509,32 +2092,56 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ),
-          if (footerText != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.borderSubtle)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: c.toneColors(footerTone).$2,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
+          if (!compact && footerText != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                decoration: BoxDecoration(
+                  color: c.surfaceSubtle,
+                  borderRadius: McwRadius.cardCompactBorder,
+                  border: Border.all(color: c.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (footerTitle != null) ...[
+                      Row(
+                        children: [
+                          if (footerTone != null) ...[
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: c.toneColors(footerTone!).$2,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              footerTitle!,
+                              style: c.caption.copyWith(
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                    ],
+                    Text(
                       footerText!,
-                      style: c.numeric.copyWith(fontSize: 11, color: c.textMuted),
+                      style: c.numeric.copyWith(fontSize: 10.5, color: c.textMuted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
@@ -1575,19 +2182,19 @@ class _NavButton extends StatelessWidget {
               alignment: compact ? Alignment.center : Alignment.centerLeft,
               padding: WidgetStatePropertyAll(
                 compact
-                    ? const EdgeInsets.symmetric(horizontal: 4, vertical: 6)
-                    : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    ? const EdgeInsets.symmetric(horizontal: 4, vertical: 8)
+                    : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               shape: WidgetStatePropertyAll(
                 RoundedRectangleBorder(borderRadius: McwRadius.controlBorder),
               ),
               backgroundColor: WidgetStateProperty.resolveWith((states) {
-                if (selected) return c.accentSoft;
-                if (states.contains(WidgetState.hovered)) return c.surfaceHover;
+                if (selected) return c.accentTint;
+                if (states.contains(WidgetState.hovered)) return c.navHover;
                 return Colors.transparent;
               }),
               foregroundColor: WidgetStateProperty.resolveWith((states) {
-                if (selected) return c.accent;
+                if (selected) return c.accentText;
                 if (states.contains(WidgetState.hovered)) return c.textPrimary;
                 return c.textSecondary;
               }),
@@ -1604,13 +2211,16 @@ class _NavButton extends StatelessWidget {
                 : Row(
                     children: [
                       Icon(icon, size: McwSize.iconMd + 1),
-                      const SizedBox(width: 9),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           label,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontFamily: McwColors.fontFamily,
+                            fontFamilyFallback: McwColors.fontFallbacks,
+                            fontSize: 13.5,
                             height: 1.2,
+                            letterSpacing: 0,
                             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                           ),
                           maxLines: 1,
@@ -1624,11 +2234,11 @@ class _NavButton extends StatelessWidget {
         if (selected && !compact)
           Positioned(
             left: 0,
-            top: 8,
-            bottom: 8,
+            top: 9,
+            bottom: 9,
             child: IgnorePointer(
               child: Container(
-                width: 2.5,
+                width: 3,
                 decoration: BoxDecoration(
                   color: c.accent,
                   borderRadius: BorderRadius.circular(2),
@@ -1644,70 +2254,55 @@ class _NavButton extends StatelessWidget {
 class _PageHeader extends StatelessWidget {
   const _PageHeader({
     required this.title,
-    required this.themeMode,
-    required this.dark,
-    required this.canChangeAppearance,
-    required this.labels,
-    required this.onSelectTheme,
-    required this.themeLabel,
+    this.subtitle,
+    this.trailing,
     this.statusBadge,
+    this.welcomeAction,
   });
 
   final String title;
-  final String themeMode;
-  final bool dark;
-  final bool canChangeAppearance;
-  final Labels labels;
-  final ValueChanged<String> onSelectTheme;
-  final String Function(String) themeLabel;
+  final String? subtitle;
+  final Widget? trailing;
   final Widget? statusBadge;
+  final Widget? welcomeAction;
 
   @override
   Widget build(BuildContext context) {
     final c = McwColors.of(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: c.pageTitle),
-              ?statusBadge,
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(title, style: c.pageTitle),
+                  ?statusBadge,
+                ],
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(subtitle!, style: c.pageSubtitle),
+              ],
             ],
           ),
         ),
-        const SizedBox(width: McwSpace.sm),
-        Semantics(
-          identifier: 'theme.toggle',
-          value: labels[themeLabel(themeMode)],
-          child: PopupMenuButton<String>(
-            key: const ValueKey('theme.toggle'),
-            enabled: canChangeAppearance,
-            tooltip: labels['appearanceTheme'],
-            initialValue: themeMode,
-            constraints: const BoxConstraints(minWidth: 140),
-            icon: Icon(
-              dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-              size: McwSize.iconLg,
-            ),
-            onSelected: onSelectTheme,
-            itemBuilder: (_) => [
-              for (final value in desktopThemes)
-                CheckedPopupMenuItem(
-                  value: value,
-                  checked: themeMode == value,
-                  height: 32,
-                  child: Semantics(
-                    selected: themeMode == value,
-                    child: Text(labels[themeLabel(value)], style: c.body),
-                  ),
-                ),
+        if (welcomeAction != null || trailing != null) ...[
+          const SizedBox(width: McwSpace.sm),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ?welcomeAction,
+              if (welcomeAction != null && trailing != null) const SizedBox(width: 6),
+              ?trailing,
             ],
           ),
-        ),
+        ],
       ],
     );
   }
@@ -1733,7 +2328,7 @@ class _EngineStrip extends StatelessWidget {
     final c = colors;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: c.surfaceSubtle,
         borderRadius: McwRadius.controlBorder,
@@ -1741,10 +2336,13 @@ class _EngineStrip extends StatelessWidget {
       ),
       child: Wrap(
         spacing: 12,
-        runSpacing: 2,
+        runSpacing: 3,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(modeLabel, style: c.secondary.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600)),
+          Text(
+            modeLabel,
+            style: c.secondary.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600),
+          ),
           if (detail != null) Text(detail!, style: c.secondary),
           if (engineDetail != null) Text(engineDetail!, style: c.secondary.copyWith(color: c.warning)),
           if (error != null) Text(error!, style: c.secondary.copyWith(color: c.active)),
@@ -1840,9 +2438,9 @@ class InterfaceLanguagePicker extends StatelessWidget {
       builder: (context, controller, child) => Semantics(
         identifier: 'preferences.language',
         child: OutlinedButton.icon(
-          style: mcwCompactButtonStyle(context),
+          style: mcwSecondaryButtonStyle(context),
           onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-          icon: const Icon(Icons.language, size: McwSize.iconSm),
+          icon: const Icon(Icons.language, size: McwSize.iconMd),
           label: Text(labelText),
         ),
       ),

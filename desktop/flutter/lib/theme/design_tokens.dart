@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Centralized spacing scale anchored on a 4 px desktop grid.
+/// Build identifier supplied at compile time via `--dart-define=MCW_BUILD_LABEL=...`.
+const String kBuildLabel = String.fromEnvironment('MCW_BUILD_LABEL');
+
+/// Centralized spacing scale aligned with Octelyo-grade desktop proportions.
 abstract final class McwSpace {
   static const double xxs = 2;
   static const double xs = 4;
@@ -11,45 +14,54 @@ abstract final class McwSpace {
   static const double xxl = 24;
   static const double xxxl = 32;
 
-  static const double pagePadding = 20;
-  static const double pagePaddingCompact = 12;
-  static const double panelPadding = 14;
-  static const double panelPaddingCompact = 12;
-  static const double sectionGap = 16;
-  static const double cardGap = 12;
+  static const double pagePadding = 24;
+  static const double pagePaddingCompact = 14;
+  static const double cardPadding = 18;
+  static const double cardCompactPadding = 14;
+  static const double sectionGap = 18;
+  static const double cardGap = 14;
   static const double rowGap = 8;
 }
 
-/// Centralized border radii (strictly restrained, never mobile pills).
+/// Border radii matching Octelyo's refined desktop geometry.
 abstract final class McwRadius {
-  static const double xs = 4;
-  static const double control = 6;
-  static const double panel = 8;
-  static const double dialog = 10;
+  static const double sm = 6;
+  static const double chip = 7;
+  static const double control = 8;
+  static const double cardCompact = 10;
+  static const double card = 12;
+  static const double dialog = 12;
+  static const double pill = 999;
 
+  static BorderRadius get smBorder => BorderRadius.circular(sm);
+  static BorderRadius get chipBorder => BorderRadius.circular(chip);
   static BorderRadius get controlBorder => BorderRadius.circular(control);
-  static BorderRadius get panelBorder => BorderRadius.circular(panel);
+  static BorderRadius get cardCompactBorder => BorderRadius.circular(cardCompact);
+  static BorderRadius get cardBorder => BorderRadius.circular(card);
   static BorderRadius get dialogBorder => BorderRadius.circular(dialog);
-  static BorderRadius get badgeBorder => BorderRadius.circular(xs);
+  static BorderRadius get pillBorder => BorderRadius.circular(pill);
 }
 
-/// Desktop control dimensions in logical pixels.
+/// Comfortable desktop control dimensions (never flattened tags or mobile bubbles).
 abstract final class McwSize {
-  static const double buttonCompactHeight = 28;
-  static const double buttonStandardHeight = 32;
-  static const double buttonPrimaryHeight = 34;
-  static const double inputHeight = 32;
-  static const double navItemHeight = 34;
-  static const double sidebarWidth = 204;
-  static const double sidebarCompactWidth = 58;
-  static const double sidebarBreakpoint = 680;
-  static const double resourceIconTile = 34;
+  static const double titleBarHeight = 40;
+  static const double winControlWidth = 42;
+  static const double buttonPrimaryHeight = 36;
+  static const double buttonStandardHeight = 34;
+  static const double buttonChipHeight = 30;
+  static const double inputHeight = 36;
+  static const double navItemHeight = 40;
+  static const double historyRowMinHeight = 42;
+  static const double sidebarWidth = 240;
+  static const double sidebarCompactWidth = 68;
+  static const double sidebarBreakpoint = 860;
+  static const double resourceIconTile = 40;
   static const double iconSm = 15;
-  static const double iconMd = 16;
+  static const double iconMd = 17;
   static const double iconLg = 18;
-  static const double brandIcon = 22;
-  static const double maxContentWidth = 1020;
-  static const double twoColumnBreakpoint = 560;
+  static const double brandIcon = 20;
+  static const double maxContentWidth = 1140;
+  static const double twoColumnBreakpoint = 620;
 }
 
 /// Minimal transition durations (no perpetual animations).
@@ -58,7 +70,8 @@ abstract final class McwDuration {
   static const Duration none = Duration.zero;
 }
 
-/// Shared tabular figure feature for PIDs, durations, timestamps, and counters.
+/// Opt-in tabular numerals only where column alignment adds real clarity
+/// (durations, PIDs, counters, clock/table timestamps).
 const List<FontFeature> kTabularFigures = <FontFeature>[
   FontFeature.tabularFigures(),
 ];
@@ -72,7 +85,7 @@ enum McwStatusTone {
   info,
 }
 
-/// Formats an elapsed duration compactly for desktop rows.
+/// Formats an elapsed duration compactly for live cards and tables.
 String formatElapsedDuration(DateTime startedAt, DateTime now) {
   final elapsed = now.toUtc().difference(startedAt.toUtc());
   if (elapsed.isNegative) return '0:00';
@@ -88,4 +101,16 @@ String formatElapsedDuration(DateTime startedAt, DateTime now) {
   final hours = elapsed.inHours;
   final minutes = totalMinutes % 60;
   return '${hours}h ${minutes.toString().padLeft(2, '0')}m';
+}
+
+/// Formats an ISO timestamp as a clean localized date/time string.
+String formatLocalDateTime(BuildContext context, DateTime dateTime) {
+  final local = dateTime.toLocal();
+  final material = MaterialLocalizations.of(context);
+  final date = material.formatCompactDate(local);
+  final time = material.formatTimeOfDay(
+    TimeOfDay.fromDateTime(local),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return '$date · $time';
 }

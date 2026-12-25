@@ -43,40 +43,76 @@ class _HistoryPanelState extends State<HistoryPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Card(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: c.body),
-                  if (advanced) ...[
-                    const SizedBox(height: 2),
-                    Text(l['historyOrdering'], style: c.secondary),
-                  ],
-                  const SizedBox(height: McwSpace.sm),
-                  Wrap(spacing: 8, runSpacing: 6, children: [
-                    Semantics(identifier: 'history.refresh', enabled: client.canRequest,
-                      child: OutlinedButton.icon(
-                      key: const ValueKey('history.refresh'),
-                      style: mcwCompactButtonStyle(context),
-                      onPressed: client.canRequest
-                          ? () => client.refreshHistory()
-                          : null,
-                      icon: const Icon(Icons.refresh, size: McwSize.iconSm),
-                      label: Text(l['queryRefresh']),
-                    )),
-                    Semantics(identifier: 'history.clear', enabled: client.canRequest, child: TextButton.icon(
-                      key: const ValueKey('history.clear'),
-                      style: mcwCompactButtonStyle(context, danger: true),
-                      onPressed: client.canRequest ? () => clearRecordedHistory(context, client, l) : null,
-                      icon: const Icon(Icons.delete_outline, size: McwSize.iconSm),
-                      label: Text(l['clearHistory']))),
-                  ]),
-                ],
-              ),
-              _Availability(client: client, labels: l),
-              _Status(status: client.historyStatus, labels: l, name: 'history'),
-            ],
+          McwSurface.compact(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LayoutBuilder(builder: (context, constraints) {
+                  final buttons = Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Semantics(
+                        identifier: 'history.refresh',
+                        enabled: client.canRequest,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('history.refresh'),
+                          style: mcwSecondaryButtonStyle(context),
+                          onPressed: client.canRequest ? () => client.refreshHistory() : null,
+                          icon: const Icon(Icons.refresh, size: McwSize.iconMd),
+                          label: Text(l['queryRefresh']),
+                        ),
+                      ),
+                      Semantics(
+                        identifier: 'history.clear',
+                        enabled: client.canRequest,
+                        child: TextButton.icon(
+                          key: const ValueKey('history.clear'),
+                          style: mcwSecondaryButtonStyle(context, danger: true),
+                          onPressed: client.canRequest
+                              ? () => clearRecordedHistory(context, client, l)
+                              : null,
+                          icon: const Icon(Icons.delete_outline, size: McwSize.iconMd),
+                          label: Text(l['clearHistory']),
+                        ),
+                      ),
+                    ],
+                  );
+                  final info = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: c.secondary),
+                      if (advanced) ...[
+                        const SizedBox(height: 2),
+                        Text(l['historyOrdering'], style: c.muted),
+                      ],
+                    ],
+                  );
+                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  if (constraints.maxWidth < 680 || textScale > 1.3) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        buttons,
+                        const SizedBox(height: 8),
+                        info,
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: info),
+                      const SizedBox(width: McwSpace.md),
+                      Flexible(child: Align(alignment: Alignment.centerRight, child: buttons)),
+                    ],
+                  );
+                }),
+                _Availability(client: client, labels: l),
+                _Status(status: client.historyStatus, labels: l, name: 'history', hideSuccess: true),
+              ],
+            ),
           ),
           if (client.historyStale)
             _Warning(
@@ -97,46 +133,68 @@ class _HistoryPanelState extends State<HistoryPanel> {
             ),
           if (client.historyLoaded) ...[
             const SizedBox(height: McwSpace.cardGap),
-            TextField(
-              key: const ValueKey('history.search'),
-              style: c.body,
-              decoration: InputDecoration(
-                hintText: l[advanced ? 'historySearch' : 'historySearchApp'],
-                prefixIcon: const Icon(Icons.search, size: McwSize.iconMd),
-                prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 32),
-              ),
-              onChanged: (value) => setState(() => search = value),
-            ),
-            const SizedBox(height: McwSpace.sm),
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final value in ['all', 'microphone', 'camera'])
-                      ChoiceChip(
-                        label: Text(l[value == 'all' ? 'viewAllResources' : value]),
-                        selected: resource == value,
-                        onSelected: (_) => setState(() => resource = value),
-                      ),
-                    FilterChip(
-                      label: Text(l['active']),
-                      selected: confirmedOnly,
-                      onSelected: (value) => setState(() => confirmedOnly = value),
+            LayoutBuilder(builder: (context, constraints) {
+              final searchField = TextField(
+                key: const ValueKey('history.search'),
+                style: c.body,
+                decoration: InputDecoration(
+                  hintText: l[advanced ? 'historySearch' : 'historySearchApp'],
+                  prefixIcon: const Icon(Icons.search, size: McwSize.iconMd),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                ),
+                onChanged: (value) => setState(() => search = value),
+              );
+              final filters = Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final value in ['all', 'microphone', 'camera'])
+                    ChoiceChip(
+                      label: Text(l[value == 'all' ? 'viewAllResources' : value]),
+                      selected: resource == value,
+                      onSelected: (_) => setState(() => resource = value),
                     ),
-                  ],
+                  FilterChip(
+                    label: Text(l['active']),
+                    selected: confirmedOnly,
+                    onSelected: (value) => setState(() => confirmedOnly = value),
+                  ),
+                ],
+              );
+              final count = Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.surfaceSubtle,
+                  borderRadius: McwRadius.pillBorder,
+                  border: Border.all(color: c.borderSubtle),
                 ),
-                Text(
-                  '${l['historyLoaded']}: ${entries.length} / ${client.entries.length}',
-                  style: c.numeric,
+                child: Text(
+                  '${entries.length} / ${client.entries.length} ${l['historyResultsCount']}',
+                  style: c.numeric.copyWith(fontSize: 11.5),
                 ),
-              ],
-            ),
-            const SizedBox(height: McwSpace.sm),
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (constraints.maxWidth < 520) ...[
+                    searchField,
+                    const SizedBox(height: McwSpace.sm),
+                    Align(alignment: Alignment.centerLeft, child: count),
+                  ] else
+                    Row(
+                      children: [
+                        Expanded(child: searchField),
+                        const SizedBox(width: McwSpace.md),
+                        count,
+                      ],
+                    ),
+                  const SizedBox(height: McwSpace.sm),
+                  filters,
+                ],
+              );
+            }),
+            const SizedBox(height: McwSpace.sm + 2),
             if (entries.isEmpty)
               McwSurface(
                 key: const ValueKey('history.empty'),
@@ -147,24 +205,69 @@ class _HistoryPanelState extends State<HistoryPanel> {
               )
             else
               McwSurface(
-                padding: const EdgeInsets.symmetric(horizontal: McwSpace.panelPadding, vertical: 2),
-                child: Column(
-                  key: const ValueKey('history.records'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < entries.length; i++) ...[
-                      if (i > 0) Divider(color: c.borderSubtle, height: 1),
-                      _HistoryRecord(
-                        key: ValueKey('history.entry.$i'),
-                        entry: entries[i],
-                        labels: l,
-                        advanced: advanced,
-                      ),
+                padding: EdgeInsets.zero,
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final tableMode = constraints.maxWidth >= 620 && textScale <= 1.35;
+                  return Column(
+                    key: const ValueKey('history.records'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (tableMode)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: c.surfaceSubtle,
+                            border: Border(bottom: BorderSide(color: c.borderSubtle)),
+                          ),
+                          child: Row(
+                            children: [
+                              const SizedBox(width: 36),
+                              if (advanced) ...[
+                                Expanded(
+                                  flex: 3,
+                                  child: Text(l['historyColResource'], style: c.sectionLabel),
+                                ),
+                                Expanded(
+                                  flex: 3,
+                                  child: Text(l['historyColEvent'], style: c.sectionLabel),
+                                ),
+                              ] else
+                                Expanded(
+                                  flex: 6,
+                                  child: Text(l['historyColEvent'], style: c.sectionLabel),
+                                ),
+                              Expanded(
+                                flex: 4,
+                                child: Text(l['historyColApp'], style: c.sectionLabel),
+                              ),
+                              SizedBox(
+                                width: 148,
+                                child: Text(
+                                  l['historyColTime'],
+                                  style: c.sectionLabel,
+                                  textAlign: TextAlign.right,
+                                ),
+                              ),
+                              const SizedBox(width: 28),
+                            ],
+                          ),
+                        ),
+                      for (var i = 0; i < entries.length; i++) ...[
+                        if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                        _HistoryRecord(
+                          key: ValueKey('history.entry.$i'),
+                          entry: entries[i],
+                          labels: l,
+                          advanced: advanced,
+                          tableMode: tableMode,
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  );
+                }),
               ),
-            const SizedBox(height: McwSpace.sm),
+            const SizedBox(height: McwSpace.sm + 2),
             Wrap(
               spacing: 12,
               runSpacing: 6,
@@ -172,17 +275,15 @@ class _HistoryPanelState extends State<HistoryPanel> {
               children: [
                 OutlinedButton.icon(
                   key: const ValueKey('history.more'),
-                  style: mcwCompactButtonStyle(context),
-                  onPressed: client.canLoadMore
-                      ? () => client.loadMore()
-                      : null,
-                  icon: const Icon(Icons.expand_more, size: McwSize.iconSm),
+                  style: mcwSecondaryButtonStyle(context),
+                  onPressed: client.canLoadMore ? () => client.loadMore() : null,
+                  icon: const Icon(Icons.expand_more, size: McwSize.iconMd),
                   label: Text(l['historyMore']),
                 ),
                 if (!client.historyStale &&
                     client.nextCursor == null &&
                     client.historyStatus.state == QueryState.succeeded)
-                  Text(l['historyEnd'], style: c.caption),
+                  Text(l['historyEnd'], style: c.muted),
               ],
             ),
           ],
@@ -192,20 +293,33 @@ class _HistoryPanelState extends State<HistoryPanel> {
   );
 }
 
-class _HistoryRecord extends StatelessWidget {
-  const _HistoryRecord({super.key, required this.entry, required this.labels, required this.advanced});
+class _HistoryRecord extends StatefulWidget {
+  const _HistoryRecord({
+    super.key,
+    required this.entry,
+    required this.labels,
+    required this.advanced,
+    required this.tableMode,
+  });
   final HistoryEntry entry;
   final Labels labels;
   final bool advanced;
+  final bool tableMode;
+
+  @override
+  State<_HistoryRecord> createState() => _HistoryRecordState();
+}
+
+class _HistoryRecordState extends State<_HistoryRecord> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final c = McwColors.of(context);
-    final material = MaterialLocalizations.of(context);
+    final entry = widget.entry;
+    final labels = widget.labels;
     final localTime = DateTime.parse(entry.observedAt).toLocal();
-    final date = material.formatCompactDate(localTime);
-    final time = material.formatTimeOfDay(TimeOfDay.fromDateTime(localTime),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+    final timeText = formatLocalDateTime(context, localTime);
     final action = switch (entry.activity) {
       'active' when const ['start', 'update', 'stop'].contains(entry.action) => labels[entry.action],
       'active' => labels['active'],
@@ -225,88 +339,182 @@ class _HistoryRecord extends StatelessWidget {
                 ? McwStatusTone.warning
                 : McwStatusTone.unknown;
     final (_, iconColor, bg, border) = c.toneColors(tone);
-    final details = Wrap(
-      spacing: 14,
-      runSpacing: 3,
-      children: [
-        if (application != null && !showApplication) SelectableText(application, style: c.caption),
-        SelectableText(entry.observedAt, style: c.numeric.copyWith(fontSize: 11, color: c.textMuted)),
-        Text('${labels['historyActivity']}: ${labels[entry.activity]}', style: c.caption),
-        Text('${labels['confidence']}: ${labels[entry.confidence]}', style: c.caption),
-        Text('${labels['historyPid']}: ${entry.pid ?? labels['unknown']}', style: c.numeric.copyWith(fontSize: 11, color: c.textMuted)),
-      ],
+
+    final iconBox = Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: McwRadius.smBorder,
+        border: Border.all(color: border),
+      ),
+      child: Icon(
+        entry.resource == 'microphone'
+            ? Icons.mic_none
+            : entry.resource == 'camera'
+                ? Icons.videocam_outlined
+                : Icons.event_note_outlined,
+        size: 14,
+        color: iconColor,
+      ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+
+    final chevron = Icon(
+      _expanded ? Icons.expand_more : Icons.chevron_right,
+      size: 17,
+      color: c.textMuted,
+    );
+
+    final detailDrawer = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(50, 8, 14, 10),
+      decoration: BoxDecoration(
+        color: c.surfaceSubtle,
+        border: Border(top: BorderSide(color: c.borderSubtle)),
+      ),
+      child: Wrap(
+        spacing: 18,
+        runSpacing: 4,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                margin: const EdgeInsets.only(top: 1),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: McwRadius.badgeBorder,
-                  border: Border.all(color: border),
-                ),
-                child: Icon(
-                  entry.resource == 'microphone'
-                      ? Icons.mic_none
-                      : entry.resource == 'camera'
-                          ? Icons.videocam_outlined
-                          : Icons.event_note_outlined,
-                  size: 14,
-                  color: iconColor,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+          if (application != null && !showApplication)
+            SelectableText(application, style: c.secondary),
+          SelectableText(
+            entry.observedAt,
+            style: c.numeric.copyWith(fontSize: 11.5, color: c.textMuted),
+          ),
+          Text('${labels['historyActivity']}: ${labels[entry.activity]}', style: c.secondary),
+          Text('${labels['confidence']}: ${labels[entry.confidence]}', style: c.secondary),
+          Text(
+            '${labels['historyPid']}: ${entry.pid ?? labels['unknown']}',
+            style: c.numeric.copyWith(fontSize: 11.5, color: c.textSecondary),
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          hoverColor: c.navHover,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: McwSize.historyRowMinHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              child: widget.tableMode
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        if (showApplication)
-                          Text(application, style: c.body.copyWith(fontWeight: FontWeight.w600)),
-                        SelectableText(
-                          '${labels[entry.resource]} · $action',
-                          style: showApplication ? c.secondary : c.bodyStrong,
+                        iconBox,
+                        const SizedBox(width: 10),
+                        if (widget.advanced) ...[
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              labels[entry.resource],
+                              style: c.body.copyWith(fontWeight: FontWeight.w500),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              action,
+                              style: c.secondary.copyWith(
+                                color: isActive && !isStop ? c.active : c.textSecondary,
+                                fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ] else
+                          Expanded(
+                            flex: 6,
+                            child: Text(
+                              '${labels[entry.resource]} · $action',
+                              style: c.body.copyWith(
+                                color: isActive && !isStop
+                                    ? c.active
+                                    : entry.activity == 'ready'
+                                        ? c.warning
+                                        : c.textPrimary,
+                                fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        Expanded(
+                          flex: 4,
+                          child: Text(
+                            (showApplication || (widget.advanced && application != null))
+                                ? application
+                                : '—',
+                            style: (showApplication || (widget.advanced && application != null))
+                                ? c.bodyStrong
+                                : c.muted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 148,
+                          child: Text(
+                            timeText,
+                            style: c.numeric.copyWith(fontSize: 12),
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Tooltip(
+                          message: labels['details'],
+                          child: chevron,
+                        ),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        iconBox,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (showApplication)
+                                    Text(application, style: c.bodyStrong),
+                                  Text(
+                                    '${labels[entry.resource]} · $action',
+                                    style: showApplication ? c.secondary : c.bodyStrong,
+                                  ),
+                                ],
+                              ),
+                              Text(timeText, style: c.numeric.copyWith(fontSize: 11.5, color: c.textMuted)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: labels['details'],
+                          child: chevron,
                         ),
                       ],
                     ),
-                    if (advanced) ...[
-                      const SizedBox(height: 3),
-                      details,
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: McwSpace.sm),
-              Text(
-                '$date · $time',
-                style: c.numeric.copyWith(fontSize: 11.5),
-              ),
-            ],
-          ),
-          if (!advanced)
-            Padding(
-              padding: const EdgeInsets.only(left: 33),
-              child: ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(labels['details'], style: c.caption),
-                children: [Align(alignment: Alignment.centerLeft, child: details)],
-              ),
             ),
-        ],
-      ),
+          ),
+        ),
+        if (_expanded || (widget.advanced && !widget.tableMode)) detailDrawer,
+      ],
     );
   }
 }
@@ -325,45 +533,52 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
     animation: client,
     builder: (context, _) {
       final l = Labels(locale);
+      final c = McwColors.of(context);
       final report = client.report;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Card(
-            children: [
-              Text(l['reportTitle'], style: McwColors.of(context).cardTitle),
-              const SizedBox(height: 4),
-              Text(l['reportScope'], style: McwColors.of(context).secondary),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Semantics(identifier: 'diagnostics.run', enabled: client.canRequest,
-                    child: OutlinedButton.icon(
-                    key: const ValueKey('diagnostics.run'),
-                    style: mcwTonalButtonStyle(context),
-                    onPressed: client.canRequest
-                        ? () => client.refreshDiagnostics()
-                        : null,
-                    icon: const Icon(Icons.fact_check_outlined, size: McwSize.iconSm),
-                    label: Text(l[report == null ? 'reportRun' : 'queryRefresh']),
-                  )),
-                  OutlinedButton.icon(
-                    key: const ValueKey('diagnostics.copy'),
-                    style: mcwCompactButtonStyle(context),
-                    onPressed: report != null ? () => copyNativeDiagnostics(context, client, l) : null,
-                    icon: const Icon(Icons.copy_outlined, size: McwSize.iconSm),
-                    label: Text(l['copyDiagnostics'])),
-                ],
-              ),
-              _Availability(client: client, labels: l),
-              _Status(
-                status: client.diagnosticsStatus,
-                labels: l,
-                name: 'diagnostics',
-              ),
-            ],
+          McwSurface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l['reportTitle'], style: c.cardTitle),
+                const SizedBox(height: 4),
+                Text(l['reportScope'], style: c.secondary),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Semantics(
+                      identifier: 'diagnostics.run',
+                      enabled: client.canRequest,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('diagnostics.run'),
+                        style: mcwTonalButtonStyle(context),
+                        onPressed: client.canRequest ? () => client.refreshDiagnostics() : null,
+                        icon: const Icon(Icons.fact_check_outlined, size: McwSize.iconMd),
+                        label: Text(l[report == null ? 'reportRun' : 'queryRefresh']),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('diagnostics.copy'),
+                      style: mcwSecondaryButtonStyle(context),
+                      onPressed: report != null ? () => copyNativeDiagnostics(context, client, l) : null,
+                      icon: const Icon(Icons.copy_outlined, size: McwSize.iconMd),
+                      label: Text(l['copyDiagnostics']),
+                    ),
+                  ],
+                ),
+                _Availability(client: client, labels: l),
+                _Status(
+                  status: client.diagnosticsStatus,
+                  labels: l,
+                  name: 'diagnostics',
+                  hideSuccess: true,
+                ),
+              ],
+            ),
           ),
           if (client.diagnosticsStale)
             _Warning(
@@ -371,110 +586,108 @@ class DetailedDiagnosticsPanel extends StatelessWidget {
               text: l['reportPrevious'],
             ),
           if (report != null) ...[
-            const SizedBox(height: 10),
-            _Card(
+            const SizedBox(height: McwSpace.cardGap),
+            McwSurface(
               key: const ValueKey('diagnostics.report'),
-              children: [
-                Wrap(
-                  spacing: 18,
-                  runSpacing: 5,
-                  children: [
-                    SelectableText(
-                      '${l['reportVersion']}: ${report.engineVersion}',
-                    ),
-                    SelectableText(
-                      '${l['reportPlatform']}: ${report.platform}',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                SelectableText(
-                  '${l['observedAt']}: ${report.observedAt}',
-                  style: McwColors.of(context).numeric,
-                ),
-                if (report.incomplete) _Warning(text: l['reportIncomplete']),
-                if (report.checks.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(l['reportNoChecks'], style: McwColors.of(context).secondary),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 18,
+                    runSpacing: 5,
+                    children: [
+                      SelectableText('${l['reportVersion']}: ${report.engineVersion}', style: c.bodyStrong),
+                      SelectableText('${l['reportPlatform']}: ${report.platform}', style: c.body),
+                    ],
                   ),
-                for (final check in report.checks)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Column(
+                  const SizedBox(height: 4),
+                  SelectableText('${l['observedAt']}: ${report.observedAt}', style: c.numeric),
+                  if (report.incomplete) _Warning(text: l['reportIncomplete']),
+                  if (report.checks.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(l['reportNoChecks'], style: c.secondary),
+                    ),
+                  for (final check in report.checks) ...[
+                    const SizedBox(height: 12),
+                    Divider(color: c.borderSubtle, height: 1),
+                    const SizedBox(height: 10),
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              switch (check.status) {
-                                DiagnosticStatus.ok =>
-                                  Icons.check_circle_outline,
-                                DiagnosticStatus.warning =>
-                                  Icons.warning_amber_outlined,
-                                DiagnosticStatus.error => Icons.error_outline,
-                                DiagnosticStatus.unknown => Icons.help_outline,
-                              },
-                              size: 16,
-                              color: switch (check.status) {
-                                DiagnosticStatus.ok => McwColors.of(context).protectedIcon,
-                                DiagnosticStatus.warning => McwColors.of(context).warningIcon,
-                                DiagnosticStatus.error => McwColors.of(context).activeIcon,
-                                DiagnosticStatus.unknown => McwColors.of(context).unknownIcon,
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: SelectableText(
-                                '${l[check.name]} · ${l['check${check.status.name}']}',
-                                style: McwColors.of(context).bodyStrong,
-                              ),
-                            ),
-                          ],
+                        Icon(
+                          switch (check.status) {
+                            DiagnosticStatus.ok => Icons.check_circle_outline,
+                            DiagnosticStatus.warning => Icons.warning_amber_outlined,
+                            DiagnosticStatus.error => Icons.error_outline,
+                            DiagnosticStatus.unknown => Icons.help_outline,
+                          },
+                          size: 16,
+                          color: switch (check.status) {
+                            DiagnosticStatus.ok => c.protectedIcon,
+                            DiagnosticStatus.warning => c.warningIcon,
+                            DiagnosticStatus.error => c.activeIcon,
+                            DiagnosticStatus.unknown => c.unknownIcon,
+                          },
                         ),
-                        const SizedBox(height: 5),
-                        if (check.name == 'notification_authorization') ...[
-                          SelectableText(l[switch (check.detail.split(';').first.trim()) {
-                            'macos_authorization=not_determined' => 'macosNotificationsNotDetermined',
-                            'macos_authorization=denied' => 'macosNotificationsDenied',
-                            'macos_authorization=authorized' => 'macosNotificationsAuthorized',
-                            'macos_authorization=authorized_without_alerts' => 'macosNotificationsNoAlerts',
-                            'macos_authorization=provisional' => 'macosNotificationsProvisional',
-                            _ => 'macosNotificationsUnknown',
-                          }]),
-                          SelectableText(l['macosBannerUnverified']),
-                          if (Platform.isMacOS && !client.diagnosticsStale &&
-                              (check.detail.contains('macos_authorization=denied') ||
-                               check.detail.contains('macos_authorization=authorized_without_alerts')))
-                            OutlinedButton.icon(icon: const Icon(Icons.settings_outlined),
-                              onPressed: () => _openNotificationSettings(context, l),
-                              label: Text(l['openNotificationSettings'])),
-                        ],
-                        SelectableText(check.detail),
-                        if (check.remedy != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: SelectableText(
-                              '${l['reportRemedy']}: ${check.remedy}',
-                            ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SelectableText(
+                            '${l[check.name]} · ${l['check${check.status.name}']}',
+                            style: c.bodyStrong,
                           ),
+                        ),
                       ],
                     ),
-                  ),
-                if (report.limitations.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    l['reportLimitations'],
-                    style: McwColors.of(context).bodyStrong,
-                  ),
-                  for (final limitation in report.limitations)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: SelectableText(limitation, style: McwColors.of(context).secondary),
-                    ),
+                    const SizedBox(height: 5),
+                    if (check.name == 'notification_authorization') ...[
+                      SelectableText(l[switch (check.detail.split(';').first.trim()) {
+                        'macos_authorization=not_determined' => 'macosNotificationsNotDetermined',
+                        'macos_authorization=denied' => 'macosNotificationsDenied',
+                        'macos_authorization=authorized' => 'macosNotificationsAuthorized',
+                        'macos_authorization=authorized_without_alerts' => 'macosNotificationsNoAlerts',
+                        'macos_authorization=provisional' => 'macosNotificationsProvisional',
+                        _ => 'macosNotificationsUnknown',
+                      }], style: c.body),
+                      SelectableText(l['macosBannerUnverified'], style: c.secondary),
+                      if (Platform.isMacOS && !client.diagnosticsStale &&
+                          (check.detail.contains('macos_authorization=denied') ||
+                           check.detail.contains('macos_authorization=authorized_without_alerts')))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.settings_outlined, size: McwSize.iconMd),
+                              onPressed: () => _openNotificationSettings(context, l),
+                              label: Text(l['openNotificationSettings']),
+                            ),
+                          ),
+                        ),
+                    ],
+                    SelectableText(check.detail, style: c.secondary),
+                    if (check.remedy != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: SelectableText(
+                          '${l['reportRemedy']}: ${check.remedy}',
+                          style: c.secondary.copyWith(color: c.textPrimary),
+                        ),
+                      ),
+                  ],
+                  if (report.limitations.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Divider(color: c.borderSubtle, height: 1),
+                    const SizedBox(height: 10),
+                    Text(l['reportLimitations'], style: c.bodyStrong),
+                    for (final limitation in report.limitations)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: SelectableText(limitation, style: c.secondary),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ],
         ],
@@ -490,15 +703,24 @@ Future<void> _openNotificationSettings(BuildContext context, Labels labels) asyn
   try {
     await Process.start('/usr/bin/open', [application], mode: ProcessStartMode.detached);
   } on ProcessException {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(labels['macosNotificationsDenied'])));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(labels['macosNotificationsDenied'])),
+      );
+    }
   }
 }
 
 class AutostartPanel extends StatefulWidget {
-  const AutostartPanel({super.key, required this.client, required this.locale});
+  const AutostartPanel({
+    super.key,
+    required this.client,
+    required this.locale,
+    this.advanced = true,
+  });
   final ConsultationClient client;
   final String locale;
+  final bool advanced;
   @override
   State<AutostartPanel> createState() => _AutostartPanelState();
 }
@@ -521,11 +743,9 @@ class _AutostartPanelState extends State<AutostartPanel> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        constraints: const BoxConstraints(maxWidth: 540),
+        constraints: const BoxConstraints(maxWidth: 520),
         scrollable: true,
-        title: Text(
-          l[requested ? 'autostartConfirmEnable' : 'autostartConfirmDisable'],
-        ),
+        title: Text(l[requested ? 'autostartConfirmEnable' : 'autostartConfirmDisable']),
         content: Text(l['autostartConfirmScope']),
         actions: [
           TextButton(
@@ -533,11 +753,14 @@ class _AutostartPanelState extends State<AutostartPanel> {
             onPressed: () => Navigator.pop(context, false),
             child: Text(l['autostartCancel']),
           ),
-          Semantics(identifier: 'autostart.confirm', child: FilledButton(
-            key: const ValueKey('autostart.confirm'),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l['autostartConfirm']),
-          )),
+          Semantics(
+            identifier: 'autostart.confirm',
+            child: FilledButton(
+              key: const ValueKey('autostart.confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l['autostartConfirm']),
+            ),
+          ),
         ],
       ),
     );
@@ -560,83 +783,129 @@ class _AutostartPanelState extends State<AutostartPanel> {
     builder: (context, _) {
       final client = widget.client;
       final l = Labels(widget.locale);
+      final c = McwColors.of(context);
       final native = client.autostart;
       final enabled = native?.enabled;
-      final theme = Theme.of(context);
-      return _Card(
-        children: [
-          Text(l['autostartTitle'], style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(l['autostartScope']),
-          const SizedBox(height: 10),
-          Semantics(
-            key: const ValueKey('autostart.actual'),
-            liveRegion: true,
-            child: Text(
-              '${l['autostartActual']}: ${l[enabled == null
-                  ? 'unknown'
-                  : enabled
-                  ? 'autostartEnabled'
-                  : 'autostartDisabled']}',
-              style: theme.textTheme.titleSmall,
-            ),
-          ),
-          if (client.autostartStale)
-            _Warning(
-              key: const ValueKey('autostart.stale'),
-              text: l['autostartPrevious'],
-            ),
-          if (native?.reason?.isNotEmpty ?? false)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: SelectableText(native!.reason!),
-            ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Semantics(identifier: 'autostart.refresh', enabled: client.canRequest && !_confirming,
-                child: OutlinedButton.icon(
-                key: const ValueKey('autostart.refresh'),
-                onPressed: client.canRequest && !_confirming
-                    ? () => client.refreshAutostart()
-                    : null,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(l['queryRefresh']),
-              )),
-              Semantics(identifier: 'autostart.change',
-                enabled: client.canSetAutostart && !_confirming, button: true,
-                child: OutlinedButton.icon(
-                key: const ValueKey('autostart.change'),
-                onPressed: client.canSetAutostart && !_confirming
-                    ? _confirm
-                    : null,
-                icon: const Icon(Icons.power_settings_new, size: 18),
-                label: Text(
-                  l[enabled == null
-                      ? 'autostartChange'
-                      : enabled
-                      ? 'autostartDisable'
-                      : 'autostartEnable'],
+      final tone = enabled == true
+          ? McwStatusTone.protected
+          : enabled == false
+              ? McwStatusTone.unknown
+              : McwStatusTone.warning;
+      final statusText = widget.advanced
+          ? '${l['autostartActual']}: ${l[enabled == null ? 'unknown' : enabled ? 'autostartEnabled' : 'autostartDisabled']}'
+          : '${l['autostartSimpleLabel']} · ${l[enabled == null ? 'unknown' : enabled ? 'autostartSimpleEnabled' : 'autostartSimpleDisabled']}';
+      return McwSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(builder: (context, constraints) {
+              final badge = Semantics(
+                key: const ValueKey('autostart.actual'),
+                liveRegion: true,
+                child: McwStatusBadge(
+                  label: statusText,
+                  tone: tone,
+                  icon: enabled == true
+                      ? Icons.check_circle_outline
+                      : enabled == false
+                          ? Icons.power_settings_new
+                          : Icons.help_outline,
                 ),
-              )),
-            ],
-          ),
-          _Availability(client: client, labels: l),
-          if (client.autostartDisabledReason != null &&
-              client.autostartDisabledReason != client.disabledReason)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                l[client.autostartDisabledReason!],
-                style: theme.textTheme.bodySmall,
+              );
+              final headerText = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l['autostartTitle'], style: c.cardTitle),
+                  const SizedBox(height: 3),
+                  Text(l['autostartScope'], style: c.secondary),
+                ],
+              );
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              if (constraints.maxWidth < 600 || textScale > 1.3) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    headerText,
+                    const SizedBox(height: 8),
+                    badge,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: headerText),
+                  const SizedBox(width: McwSpace.md),
+                  Flexible(child: Align(alignment: Alignment.topRight, child: badge)),
+                ],
+              );
+            }),
+            if (client.autostartStale)
+              _Warning(
+                key: const ValueKey('autostart.stale'),
+                text: l['autostartPrevious'],
               ),
+            if (native?.reason?.isNotEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: SelectableText(native!.reason!, style: c.secondary),
+              ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Semantics(
+                  identifier: 'autostart.refresh',
+                  enabled: client.canRequest && !_confirming,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('autostart.refresh'),
+                    style: mcwSecondaryButtonStyle(context),
+                    onPressed: client.canRequest && !_confirming
+                        ? () => client.refreshAutostart()
+                        : null,
+                    icon: const Icon(Icons.refresh, size: McwSize.iconMd),
+                    label: Text(l['queryRefresh']),
+                  ),
+                ),
+                Semantics(
+                  identifier: 'autostart.change',
+                  enabled: client.canSetAutostart && !_confirming,
+                  button: true,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('autostart.change'),
+                    style: enabled == true
+                        ? mcwSecondaryButtonStyle(context)
+                        : mcwTonalButtonStyle(context),
+                    onPressed: client.canSetAutostart && !_confirming ? _confirm : null,
+                    icon: const Icon(Icons.power_settings_new, size: McwSize.iconMd),
+                    label: Text(
+                      l[enabled == null
+                          ? 'autostartChange'
+                          : enabled
+                              ? 'autostartDisable'
+                              : 'autostartEnable'],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          if (_confirmationChanged)
-            _Warning(text: l['autostartConfirmationChanged']),
-          _Status(status: client.autostartStatus, labels: l, name: 'autostart'),
-        ],
+            _Availability(client: client, labels: l),
+            if (client.autostartDisabledReason != null &&
+                client.autostartDisabledReason != client.disabledReason)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(l[client.autostartDisabledReason!], style: c.muted),
+              ),
+            if (_confirmationChanged) _Warning(text: l['autostartConfirmationChanged']),
+            _Status(
+              status: client.autostartStatus,
+              labels: l,
+              name: 'autostart',
+              hideSuccess: true,
+            ),
+          ],
+        ),
       );
     },
   );
@@ -647,27 +916,24 @@ class _Availability extends StatelessWidget {
   final ConsultationClient client;
   final Labels labels;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (client.disabledReason != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            labels[client.disabledReason!],
-            style: Theme.of(context).textTheme.bodySmall,
+  Widget build(BuildContext context) {
+    final c = McwColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (client.disabledReason != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(labels[client.disabledReason!], style: c.muted),
           ),
-        ),
-      if (client.reason?.isNotEmpty ?? false)
-        Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: SelectableText(
-            client.reason!,
-            style: Theme.of(context).textTheme.bodySmall,
+        if (client.reason?.isNotEmpty ?? false)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: SelectableText(client.reason!, style: c.muted),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _Status extends StatelessWidget {
@@ -675,43 +941,58 @@ class _Status extends StatelessWidget {
     required this.status,
     required this.labels,
     required this.name,
+    this.hideSuccess = false,
   });
   final QueryStatus status;
   final Labels labels;
   final String name;
+  final bool hideSuccess;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (status.busy)
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: LinearProgressIndicator(
-            value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+  Widget build(BuildContext context) {
+    final c = McwColors.of(context);
+    final showState = status.state != QueryState.idle &&
+        !(hideSuccess && status.state == QueryState.succeeded && status.localIssue == null);
+    final isWarning = const [
+      QueryState.failed,
+      QueryState.rejected,
+      QueryState.uncertain,
+    ].contains(status.state);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (status.busy)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: LinearProgressIndicator(
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
           ),
-        ),
-      if (status.state != QueryState.idle)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Semantics(
-            key: ValueKey('$name.status'),
-            liveRegion: true,
-            child: Text(labels['query${status.state.name}']),
+        if (showState)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              key: ValueKey('$name.status'),
+              liveRegion: true,
+              child: McwNoticeBanner(
+                text: labels['query${status.state.name}'],
+                tone: isWarning ? McwStatusTone.active : McwStatusTone.info,
+              ),
+            ),
           ),
-        ),
-      if (status.localIssue != null) _Warning(text: labels[status.localIssue!]),
-      if (status.code != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: SelectableText('${labels['queryCode']}: ${status.code}'),
-        ),
-      if (status.detail != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: SelectableText(status.detail!),
-        ),
-    ],
-  );
+        if (status.localIssue != null) _Warning(text: labels[status.localIssue!]),
+        if (status.code != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: SelectableText('${labels['queryCode']}: ${status.code}', style: c.muted),
+          ),
+        if (status.detail != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: SelectableText(status.detail!, style: c.secondary),
+          ),
+      ],
+    );
+  }
 }
 
 class _Warning extends StatelessWidget {
@@ -724,19 +1005,6 @@ class _Warning extends StatelessWidget {
       text: text,
       tone: McwStatusTone.warning,
       selectable: true,
-    ),
-  );
-}
-
-class _Card extends StatelessWidget {
-  const _Card({super.key, required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => McwSurface(
-    padding: const EdgeInsets.all(McwSpace.panelPadding),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
     ),
   );
 }

@@ -34,12 +34,30 @@ bool FlutterWindow::OnCreate() {
   window_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        HWND hwnd = GetHandle();
         if (call.method_name() == "setTheme" && call.arguments() &&
             std::holds_alternative<bool>(*call.arguments())) {
           SetFrameTheme(std::get<bool>(*call.arguments()));
           result->Success();
         } else if (call.method_name() == "systemAppsDark") {
           result->Success(flutter::EncodableValue(SystemAppsDark()));
+        } else if (call.method_name() == "startDrag") {
+          if (hwnd) {
+            ReleaseCapture();
+            PostMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+          }
+          result->Success();
+        } else if (call.method_name() == "minimize") {
+          if (hwnd) ShowWindow(hwnd, SW_MINIMIZE);
+          result->Success();
+        } else if (call.method_name() == "toggleMaximize") {
+          if (hwnd) ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+          result->Success();
+        } else if (call.method_name() == "isMaximized") {
+          result->Success(flutter::EncodableValue(hwnd ? (IsZoomed(hwnd) != FALSE) : false));
+        } else if (call.method_name() == "close") {
+          if (hwnd) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+          result->Success();
         } else {
           result->NotImplemented();
         }
@@ -72,6 +90,45 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_NCCALCSIZE && wparam == TRUE) {
+    // Integrate a custom 40 px Flutter title bar while preserving native
+    // resize borders, Windows Snap, rounded corners and multi-monitor DPI.
+    auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+    const LONG original_top = params->rgrc[0].top;
+    DefWindowProcW(hwnd, message, wparam, lparam);
+    if (IsZoomed(hwnd)) {
+      MONITORINFO mi = {};
+      mi.cbSize = sizeof(mi);
+      if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+        params->rgrc[0] = mi.rcWork;
+      }
+    } else {
+      params->rgrc[0].top = original_top;
+    }
+    return 0;
+  }
+  if (message == WM_NCHITTEST && !IsZoomed(hwnd)) {
+    const LRESULT hit = DefWindowProcW(hwnd, message, wparam, lparam);
+    if (hit == HTCLIENT) {
+      POINT pt = {static_cast<LONG>(static_cast<short>(LOWORD(lparam))),
+                  static_cast<LONG>(static_cast<short>(HIWORD(lparam)))};
+      RECT rc = {};
+      GetWindowRect(hwnd, &rc);
+      const UINT dpi = FlutterDesktopGetDpiForHWND(hwnd);
+      const int resize_border = MulDiv(5, dpi > 0 ? dpi : 96, 96);
+      if (pt.y >= rc.top && pt.y < rc.top + resize_border) {
+        if (pt.x < rc.left + resize_border * 2) return HTTOPLEFT;
+        if (pt.x >= rc.right - resize_border * 2) return HTTOPRIGHT;
+        return HTTOP;
+      }
+    }
+    return hit;
+  }
+  if (message == WM_SIZE && window_channel_) {
+    window_channel_->InvokeMethod(
+        "windowMaximized",
+        std::make_unique<flutter::EncodableValue>(IsZoomed(hwnd) != FALSE));
+  }
   if ((message == WM_SETTINGCHANGE || message == WM_THEMECHANGED) &&
       window_channel_) {
     window_channel_->InvokeMethod("systemAppsDark",

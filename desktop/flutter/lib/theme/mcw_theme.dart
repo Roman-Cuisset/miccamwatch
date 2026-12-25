@@ -4,28 +4,33 @@ import 'package:flutter/material.dart';
 
 import 'design_tokens.dart';
 
-/// Semantic color palette exposed as a [ThemeExtension] for light and dark modes.
-///
-/// Neutral slate/graphite surfaces inspired by high-trust desktop utilities,
-/// paired with restrained semantic accents verified for WCAG 2.1 AA contrast.
+/// Rich, layered desktop palette with MicCamWatch's privacy emerald identity
+/// and Octelyo-grade navy-slate/cool-slate surface hierarchy (WCAG AA tuned).
 @immutable
 class McwColors extends ThemeExtension<McwColors> {
   const McwColors({
     required this.dark,
     required this.background,
+    required this.titleBar,
     required this.sidebar,
     required this.surface,
+    required this.surfaceElevated,
     required this.surfaceSubtle,
-    required this.surfaceHover,
+    required this.controlBg,
+    required this.controlHover,
+    required this.navHover,
     required this.border,
     required this.borderSubtle,
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
+    required this.disabledText,
     required this.accent,
     required this.accentHover,
-    required this.accentSoft,
+    required this.accentText,
+    required this.accentTint,
     required this.accentForeground,
+    required this.secondaryAccent,
     required this.active,
     required this.activeIcon,
     required this.activeTint,
@@ -45,23 +50,32 @@ class McwColors extends ThemeExtension<McwColors> {
     required this.info,
     required this.infoTint,
     required this.infoBorder,
+    required this.closeHover,
+    required this.overlayBackdrop,
   });
 
   final bool dark;
   final Color background;
+  final Color titleBar;
   final Color sidebar;
   final Color surface;
+  final Color surfaceElevated;
   final Color surfaceSubtle;
-  final Color surfaceHover;
+  final Color controlBg;
+  final Color controlHover;
+  final Color navHover;
   final Color border;
   final Color borderSubtle;
   final Color textPrimary;
   final Color textSecondary;
   final Color textMuted;
+  final Color disabledText;
   final Color accent;
   final Color accentHover;
-  final Color accentSoft;
+  final Color accentText;
+  final Color accentTint;
   final Color accentForeground;
+  final Color secondaryAccent;
   final Color active;
   final Color activeIcon;
   final Color activeTint;
@@ -81,86 +95,118 @@ class McwColors extends ThemeExtension<McwColors> {
   final Color info;
   final Color infoTint;
   final Color infoBorder;
+  final Color closeHover;
+  final Color overlayBackdrop;
 
   static const McwColors light = McwColors(
     dark: false,
-    background: Color(0xFFF5F6F8),
-    sidebar: Color(0xFFF0F2F5),
+    background: Color(0xFFF5F7FA),
+    titleBar: Color(0xFFFFFFFF),
+    sidebar: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF1F3F6),
-    surfaceHover: Color(0xFFE7EAEF),
-    border: Color(0xFFDFE3E8),
-    borderSubtle: Color(0xFFECEFF3),
-    textPrimary: Color(0xFF202632),
-    textSecondary: Color(0xFF525C6A),
-    textMuted: Color(0xFF646E7C),
-    accent: Color(0xFF1D6F5B),
-    accentHover: Color(0xFF185E4D),
-    accentSoft: Color(0xFFE6F2EE),
+    surfaceElevated: Color(0xFFF8FAFC),
+    surfaceSubtle: Color(0xFFF1F5F9),
+    controlBg: Color(0xFFF1F5F9),
+    controlHover: Color(0xFFE2E8F0),
+    navHover: Color(0xFFEEF2F7),
+    border: Color(0xFFD8E0EB),
+    borderSubtle: Color(0xFFE8EDF4),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF334155),
+    textMuted: Color(0xFF526277),
+    disabledText: Color(0xFF94A3B8),
+    accent: Color(0xFF059669),
+    accentHover: Color(0xFF047857),
+    accentText: Color(0xFF047857),
+    accentTint: Color(0x1A10B981),
     accentForeground: Color(0xFFFFFFFF),
-    active: Color(0xFFB92E2E),
-    activeIcon: Color(0xFFDC4545),
-    activeTint: Color(0xFFFCECEC),
-    activeBorder: Color(0xFFF2C8C8),
-    protected: Color(0xFF1B7653),
-    protectedIcon: Color(0xFF25966B),
-    protectedTint: Color(0xFFE6F4EE),
-    protectedBorder: Color(0xFFBEE0D1),
-    warning: Color(0xFF8C6010),
-    warningIcon: Color(0xFFD49A28),
-    warningTint: Color(0xFFFCF3DC),
-    warningBorder: Color(0xFFEBDCAB),
-    unknown: Color(0xFF4D5B6E),
+    secondaryAccent: Color(0xFF0F766E),
+    active: Color(0xFFDC2626),
+    activeIcon: Color(0xFFDC2626),
+    activeTint: Color(0x14DC2626),
+    activeBorder: Color(0x52DC2626),
+    protected: Color(0xFF15803D),
+    protectedIcon: Color(0xFF16A34A),
+    protectedTint: Color(0x1615803D),
+    protectedBorder: Color(0x4715803D),
+    warning: Color(0xFFB45309),
+    warningIcon: Color(0xFFD97706),
+    warningTint: Color(0x18B45309),
+    warningBorder: Color(0x52D97706),
+    unknown: Color(0xFF475569),
     unknownIcon: Color(0xFF64748B),
-    unknownTint: Color(0xFFEEF1F5),
-    unknownBorder: Color(0xFFD8DEE6),
-    info: Color(0xFF1F5FA6),
-    infoTint: Color(0xFFEAF2FB),
-    infoBorder: Color(0xFFC8DCF2),
+    unknownTint: Color(0x12475569),
+    unknownBorder: Color(0xFFD8E0EB),
+    info: Color(0xFF0369A1),
+    infoTint: Color(0x160369A1),
+    infoBorder: Color(0x470369A1),
+    closeHover: Color(0xFFE11D48),
+    overlayBackdrop: Color(0x660F172A),
   );
 
   static const McwColors darkPalette = McwColors(
     dark: true,
-    background: Color(0xFF111318),
-    sidebar: Color(0xFF15181F),
-    surface: Color(0xFF1B1E25),
-    surfaceSubtle: Color(0xFF22262F),
-    surfaceHover: Color(0xFF2B303B),
-    border: Color(0xFF30343D),
-    borderSubtle: Color(0xFF252932),
-    textPrimary: Color(0xFFE5E7EB),
-    textSecondary: Color(0xFFA0A7B4),
-    textMuted: Color(0xFF808896),
-    accent: Color(0xFF3CB58A),
-    accentHover: Color(0xFF4AC498),
-    accentSoft: Color(0xFF183129),
-    accentForeground: Color(0xFF0C1A15),
-    active: Color(0xFFF57C7C),
-    activeIcon: Color(0xFFEC5B5B),
-    activeTint: Color(0xFF351D20),
-    activeBorder: Color(0xFF5C2D31),
-    protected: Color(0xFF52CC9A),
-    protectedIcon: Color(0xFF33B27E),
-    protectedTint: Color(0xFF162F26),
-    protectedBorder: Color(0xFF285343),
-    warning: Color(0xFFEDC05A),
-    warningIcon: Color(0xFFDDA635),
-    warningTint: Color(0xFF322713),
-    warningBorder: Color(0xFF57441F),
-    unknown: Color(0xFF9EAAB9),
-    unknownIcon: Color(0xFF7B889B),
-    unknownTint: Color(0xFF232832),
-    unknownBorder: Color(0xFF343B47),
-    info: Color(0xFF7BB3F0),
-    infoTint: Color(0xFF182536),
-    infoBorder: Color(0xFF284160),
+    background: Color(0xFF0F172A),
+    titleBar: Color(0xFF0B1221),
+    sidebar: Color(0xFF0B1221),
+    surface: Color(0xFF151F33),
+    surfaceElevated: Color(0xFF1C2942),
+    surfaceSubtle: Color(0xFF111A2C),
+    controlBg: Color(0xFF1A263D),
+    controlHover: Color(0xFF233351),
+    navHover: Color(0xFF1B2740),
+    border: Color(0xFF26344E),
+    borderSubtle: Color(0xFF1E2B42),
+    textPrimary: Color(0xFFF8FAFC),
+    textSecondary: Color(0xFFAEBFD4),
+    textMuted: Color(0xFF8FA3BD),
+    disabledText: Color(0xFF64748B),
+    accent: Color(0xFF10B981),
+    accentHover: Color(0xFF34D399),
+    accentText: Color(0xFF6EE7B7),
+    accentTint: Color(0x2410B981),
+    accentForeground: Color(0xFF0B1221),
+    secondaryAccent: Color(0xFF14B8A6),
+    active: Color(0xFFF87171),
+    activeIcon: Color(0xFFF87171),
+    activeTint: Color(0x1FF87171),
+    activeBorder: Color(0x5CF87171),
+    protected: Color(0xFF34D399),
+    protectedIcon: Color(0xFF34D399),
+    protectedTint: Color(0x1F34D399),
+    protectedBorder: Color(0x4D34D399),
+    warning: Color(0xFFFBBF24),
+    warningIcon: Color(0xFFFBBF24),
+    warningTint: Color(0x1FFBBF24),
+    warningBorder: Color(0x5CFBBF24),
+    unknown: Color(0xFFAEBFD4),
+    unknownIcon: Color(0xFF8FA3BD),
+    unknownTint: Color(0x1894A3B8),
+    unknownBorder: Color(0xFF26344E),
+    info: Color(0xFF38BDF8),
+    infoTint: Color(0x1F38BDF8),
+    infoBorder: Color(0x4D38BDF8),
+    closeHover: Color(0xFFE11D48),
+    overlayBackdrop: Color(0xB0060B16),
   );
 
   static McwColors of(BuildContext context) =>
       Theme.of(context).extension<McwColors>() ??
       (Theme.of(context).brightness == Brightness.dark ? darkPalette : light);
 
-  static String? get _fontFamily => Platform.isWindows ? 'Segoe UI' : null;
+  static String? get fontFamily => Platform.isWindows ? 'Segoe UI Variable Text' : null;
+  static String? get displayFontFamily =>
+      Platform.isWindows ? 'Segoe UI Variable Display' : null;
+  static const List<String> fontFallbacks = <String>[
+    'Segoe UI',
+    'Microsoft YaHei UI',
+    'Yu Gothic UI',
+    'Noto Sans',
+    'PingFang SC',
+    'Hiragino Sans',
+    'DejaVu Sans',
+    'sans-serif',
+  ];
 
   (Color fg, Color icon, Color bg, Color border) toneColors(McwStatusTone tone) => switch (tone) {
     McwStatusTone.active => (active, activeIcon, activeTint, activeBorder),
@@ -170,71 +216,114 @@ class McwColors extends ThemeExtension<McwColors> {
     McwStatusTone.info => (info, info, infoTint, infoBorder),
   };
 
-  TextStyle get pageTitle => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 22,
-    height: 1.25,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.3,
-    color: textPrimary,
+  TextStyle _text({
+    required double size,
+    required FontWeight weight,
+    required Color color,
+    double height = 1.38,
+    double letterSpacing = 0.0,
+    bool display = false,
+    bool tabular = false,
+  }) => TextStyle(
+    fontFamily: display ? displayFontFamily : fontFamily,
+    fontFamilyFallback: fontFallbacks,
+    fontSize: size,
+    height: height,
+    fontWeight: weight,
+    letterSpacing: letterSpacing,
+    color: color,
+    fontFeatures: tabular ? kTabularFigures : null,
   );
 
-  TextStyle get sectionTitle => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 15,
+  TextStyle get pageTitle => _text(
+    size: 24,
+    weight: FontWeight.w600,
+    color: textPrimary,
+    height: 1.22,
+    letterSpacing: -0.35,
+    display: true,
+  );
+
+  TextStyle get pageSubtitle => _text(
+    size: 13,
+    weight: FontWeight.w400,
+    color: textSecondary,
+    height: 1.4,
+  );
+
+  TextStyle get sectionTitle => _text(
+    size: 15,
+    weight: FontWeight.w600,
+    color: textPrimary,
     height: 1.3,
-    fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
-    color: textPrimary,
   );
 
-  TextStyle get cardTitle => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 14,
-    height: 1.3,
-    fontWeight: FontWeight.w600,
+  TextStyle get cardTitle => _text(
+    size: 14,
+    weight: FontWeight.w600,
     color: textPrimary,
+    height: 1.32,
   );
 
-  TextStyle get body => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 13,
-    height: 1.4,
-    fontWeight: FontWeight.w400,
+  TextStyle get heroValue => _text(
+    size: 20,
+    weight: FontWeight.w600,
     color: textPrimary,
+    height: 1.22,
+    letterSpacing: -0.25,
+    display: true,
   );
 
-  TextStyle get bodyStrong => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 13,
-    height: 1.4,
-    fontWeight: FontWeight.w600,
+  TextStyle get body => _text(
+    size: 13,
+    weight: FontWeight.w400,
     color: textPrimary,
+    height: 1.42,
   );
 
-  TextStyle get secondary => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 12,
-    height: 1.35,
-    fontWeight: FontWeight.w400,
+  TextStyle get bodyStrong => _text(
+    size: 13,
+    weight: FontWeight.w600,
+    color: textPrimary,
+    height: 1.38,
+  );
+
+  TextStyle get secondary => _text(
+    size: 12.5,
+    weight: FontWeight.w400,
     color: textSecondary,
+    height: 1.4,
   );
 
-  TextStyle get caption => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 11,
-    height: 1.25,
-    fontWeight: FontWeight.w500,
+  TextStyle get muted => _text(
+    size: 11.5,
+    weight: FontWeight.w400,
     color: textMuted,
+    height: 1.35,
   );
 
-  TextStyle get numeric => TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 12,
+  TextStyle get caption => _text(
+    size: 11.5,
+    weight: FontWeight.w500,
+    color: textMuted,
     height: 1.3,
-    fontWeight: FontWeight.w500,
-    fontFeatures: kTabularFigures,
+  );
+
+  TextStyle get sectionLabel => _text(
+    size: 11.5,
+    weight: FontWeight.w600,
     color: textSecondary,
+    height: 1.25,
+    letterSpacing: 0.25,
+  );
+
+  TextStyle get numeric => _text(
+    size: 12,
+    weight: FontWeight.w500,
+    color: textSecondary,
+    height: 1.3,
+    tabular: true,
   );
 
   @override
@@ -245,19 +334,33 @@ class McwColors extends ThemeExtension<McwColors> {
       other is! McwColors ? this : (t < 0.5 ? this : other);
 }
 
-/// Builds the complete desktop-oriented [ThemeData] for MicCamWatch.
+/// Builds the complete Octelyo-grade desktop [ThemeData] for MicCamWatch.
 ThemeData buildMcwTheme(bool dark) {
   final c = dark ? McwColors.darkPalette : McwColors.light;
-  final fontFamily = Platform.isWindows ? 'Segoe UI' : null;
+  final family = McwColors.fontFamily;
+  const fallbacks = McwColors.fontFallbacks;
+
+  TextStyle base(double size, FontWeight weight, Color color,
+      {double height = 1.35, double letterSpacing = 0.0, bool display = false}) =>
+      TextStyle(
+        fontFamily: display ? McwColors.displayFontFamily : family,
+        fontFamilyFallback: fallbacks,
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: height,
+        letterSpacing: letterSpacing,
+      );
+
   final colorScheme = ColorScheme(
     brightness: dark ? Brightness.dark : Brightness.light,
     primary: c.accent,
     onPrimary: c.accentForeground,
-    primaryContainer: c.accentSoft,
-    onPrimaryContainer: c.accent,
-    secondary: c.textSecondary,
-    onSecondary: c.surface,
-    secondaryContainer: c.surfaceSubtle,
+    primaryContainer: c.accentTint,
+    onPrimaryContainer: c.accentText,
+    secondary: c.secondaryAccent,
+    onSecondary: c.accentForeground,
+    secondaryContainer: c.controlBg,
     onSecondaryContainer: c.textPrimary,
     error: c.active,
     onError: Colors.white,
@@ -271,53 +374,40 @@ ThemeData buildMcwTheme(bool dark) {
   );
 
   final textTheme = TextTheme(
-    headlineSmall: c.pageTitle.copyWith(fontFamily: fontFamily),
-    titleLarge: c.sectionTitle.copyWith(fontSize: 16, fontFamily: fontFamily),
-    titleMedium: c.sectionTitle.copyWith(fontFamily: fontFamily),
-    titleSmall: c.cardTitle.copyWith(fontFamily: fontFamily),
-    bodyLarge: c.body.copyWith(fontSize: 14, fontFamily: fontFamily),
-    bodyMedium: c.body.copyWith(fontFamily: fontFamily),
-    bodySmall: c.secondary.copyWith(fontFamily: fontFamily),
-    labelLarge: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 13,
-      height: 1.2,
-      fontWeight: FontWeight.w500,
-      color: c.textPrimary,
-    ),
-    labelMedium: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 12,
-      height: 1.2,
-      fontWeight: FontWeight.w500,
-      color: c.textSecondary,
-    ),
-    labelSmall: c.caption.copyWith(fontFamily: fontFamily),
+    headlineSmall: c.pageTitle,
+    titleLarge: base(18, FontWeight.w600, c.textPrimary, height: 1.28, letterSpacing: -0.2, display: true),
+    titleMedium: c.sectionTitle,
+    titleSmall: c.cardTitle,
+    bodyLarge: base(13.5, FontWeight.w400, c.textPrimary, height: 1.42),
+    bodyMedium: c.body,
+    bodySmall: c.secondary,
+    labelLarge: base(13, FontWeight.w500, c.textPrimary, height: 1.2),
+    labelMedium: base(12.5, FontWeight.w500, c.textSecondary, height: 1.2),
+    labelSmall: c.caption,
   );
 
   final controlShape = RoundedRectangleBorder(borderRadius: McwRadius.controlBorder);
-  final buttonTextStyle = WidgetStatePropertyAll<TextStyle>(
-    TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 13,
-      height: 1.15,
-      fontWeight: FontWeight.w500,
-    ),
+  final primaryTextStyle = WidgetStatePropertyAll<TextStyle>(
+    base(13, FontWeight.w600, c.accentForeground, height: 1.15),
+  );
+  final secondaryTextStyle = WidgetStatePropertyAll<TextStyle>(
+    base(12.5, FontWeight.w500, c.textPrimary, height: 1.15),
   );
 
   return ThemeData(
     useMaterial3: true,
     brightness: dark ? Brightness.dark : Brightness.light,
-    fontFamily: fontFamily,
-    visualDensity: VisualDensity.compact,
+    fontFamily: family,
+    fontFamilyFallback: fallbacks,
+    visualDensity: VisualDensity.standard,
     colorScheme: colorScheme,
     textTheme: textTheme,
     scaffoldBackgroundColor: c.background,
     cardColor: c.surface,
     dividerColor: c.borderSubtle,
     splashFactory: NoSplash.splashFactory,
-    focusColor: c.accent.withValues(alpha: dark ? 0.24 : 0.16),
-    hoverColor: c.surfaceHover.withValues(alpha: 0.7),
+    focusColor: c.accent.withValues(alpha: dark ? 0.25 : 0.16),
+    hoverColor: c.navHover,
     highlightColor: Colors.transparent,
     extensions: [c],
     dividerTheme: DividerThemeData(color: c.borderSubtle, thickness: 1, space: 1),
@@ -326,29 +416,35 @@ ThemeData buildMcwTheme(bool dark) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: McwRadius.panelBorder,
+        borderRadius: McwRadius.cardBorder,
         side: BorderSide(color: c.border),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonStandardHeight)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonPrimaryHeight)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          EdgeInsets.symmetric(horizontal: 15, vertical: 8),
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
         elevation: const WidgetStatePropertyAll(0),
         shape: WidgetStatePropertyAll(controlShape),
-        textStyle: buttonTextStyle,
+        textStyle: primaryTextStyle,
         iconSize: const WidgetStatePropertyAll(McwSize.iconMd),
+        mouseCursor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+        ),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return c.surfaceSubtle;
+          if (states.contains(WidgetState.disabled)) {
+            return c.controlBg;
+          }
           if (states.contains(WidgetState.hovered)) return c.accentHover;
           return c.accent;
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return c.textMuted;
+          if (states.contains(WidgetState.disabled)) return c.disabledText;
           return c.accentForeground;
         }),
         side: WidgetStateProperty.resolveWith((states) {
@@ -356,7 +452,7 @@ ThemeData buildMcwTheme(bool dark) {
             return BorderSide(color: c.textPrimary, width: 1.5);
           }
           if (states.contains(WidgetState.disabled)) {
-            return BorderSide(color: c.border);
+            return BorderSide(color: c.borderSubtle);
           }
           return BorderSide.none;
         }),
@@ -366,21 +462,25 @@ ThemeData buildMcwTheme(bool dark) {
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonStandardHeight)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
         elevation: const WidgetStatePropertyAll(0),
         shape: WidgetStatePropertyAll(controlShape),
-        textStyle: buttonTextStyle,
+        textStyle: secondaryTextStyle,
         iconSize: const WidgetStatePropertyAll(McwSize.iconMd),
+        mouseCursor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+        ),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.hovered)) return c.surfaceHover;
-          if (states.contains(WidgetState.disabled)) return Colors.transparent;
-          return c.surface;
+          if (states.contains(WidgetState.disabled)) return c.surfaceSubtle;
+          if (states.contains(WidgetState.hovered)) return c.controlHover;
+          return c.controlBg;
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return c.textMuted;
+          if (states.contains(WidgetState.disabled)) return c.disabledText;
           return c.textPrimary;
         }),
         side: WidgetStateProperty.resolveWith((states) {
@@ -396,117 +496,127 @@ ThemeData buildMcwTheme(bool dark) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonCompactHeight)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
         shape: WidgetStatePropertyAll(controlShape),
-        textStyle: buttonTextStyle,
+        textStyle: WidgetStatePropertyAll(
+          base(12.5, FontWeight.w500, c.textSecondary, height: 1.15),
+        ),
         iconSize: const WidgetStatePropertyAll(McwSize.iconMd),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return c.textMuted;
+          if (states.contains(WidgetState.disabled)) return c.disabledText;
+          if (states.contains(WidgetState.hovered)) return c.textPrimary;
           return c.textSecondary;
         }),
         overlayColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.hovered)) return c.surfaceHover;
-          if (states.contains(WidgetState.focused)) return c.accentSoft;
+          if (states.contains(WidgetState.hovered)) return c.navHover;
+          if (states.contains(WidgetState.focused)) return c.accentTint;
           return Colors.transparent;
         }),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(30, 30)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
+        minimumSize: const WidgetStatePropertyAll(Size(32, 32)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
         shape: WidgetStatePropertyAll(controlShape),
         iconSize: const WidgetStatePropertyAll(McwSize.iconLg),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return c.textMuted;
+          if (states.contains(WidgetState.disabled)) return c.disabledText;
+          if (states.contains(WidgetState.hovered)) return c.textPrimary;
           return c.textSecondary;
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.hovered)) return c.surfaceHover;
+          if (states.contains(WidgetState.hovered)) return c.navHover;
           return Colors.transparent;
         }),
       ),
     ),
     chipTheme: ChipThemeData(
       showCheckmark: false,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-      shape: controlShape,
+      shape: RoundedRectangleBorder(borderRadius: McwRadius.chipBorder),
       elevation: 0,
       pressElevation: 0,
-      backgroundColor: c.surface,
-      selectedColor: c.accentSoft,
+      backgroundColor: c.controlBg,
+      selectedColor: c.accentTint,
       disabledColor: c.surfaceSubtle,
       side: WidgetStateBorderSide.resolveWith((states) {
         if (states.contains(WidgetState.focused)) {
           return BorderSide(color: c.accent, width: 1.5);
         }
         if (states.contains(WidgetState.selected)) {
-          return BorderSide(color: c.accent.withValues(alpha: dark ? 0.55 : 0.45));
+          return BorderSide(color: c.accent);
         }
         return BorderSide(color: c.border);
       }),
       labelStyle: TextStyle(
-        fontFamily: fontFamily,
+        fontFamily: family,
+        fontFamilyFallback: fallbacks,
         fontSize: 12,
-        height: 1.2,
+        height: 1.15,
+        letterSpacing: 0,
         fontWeight: FontWeight.w500,
         color: WidgetStateColor.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return c.textMuted;
-          if (states.contains(WidgetState.selected)) return c.accent;
+          if (states.contains(WidgetState.disabled)) return c.disabledText;
+          if (states.contains(WidgetState.selected)) return c.accentText;
           return c.textSecondary;
         }),
       ),
       secondaryLabelStyle: TextStyle(
-        fontFamily: fontFamily,
+        fontFamily: family,
+        fontFamilyFallback: fallbacks,
         fontSize: 12,
-        height: 1.2,
-        fontWeight: FontWeight.w500,
-        color: c.accent,
+        height: 1.15,
+        letterSpacing: 0,
+        fontWeight: FontWeight.w600,
+        color: c.accentText,
       ),
       iconTheme: IconThemeData(size: 14, color: c.textSecondary),
     ),
     switchTheme: SwitchThemeData(
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: EdgeInsets.zero,
+      splashRadius: 0,
+      trackOutlineWidth: const WidgetStatePropertyAll(1.5),
       trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) return Colors.transparent;
-        return c.border;
+        if (states.contains(WidgetState.disabled)) return c.borderSubtle;
+        if (states.contains(WidgetState.selected)) return c.accent;
+        return c.textMuted;
       }),
-      trackOutlineWidth: const WidgetStatePropertyAll(1),
       trackColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return c.surfaceSubtle;
         if (states.contains(WidgetState.selected)) return c.accent;
-        return c.surfaceHover;
+        return Colors.transparent;
       }),
       thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.textMuted;
+        if (states.contains(WidgetState.disabled)) return c.disabledText;
         if (states.contains(WidgetState.selected)) return c.accentForeground;
-        return c.textSecondary;
+        return c.textPrimary;
       }),
+      thumbIcon: const WidgetStatePropertyAll(null),
     ),
     listTileTheme: ListTileThemeData(
       dense: true,
       visualDensity: VisualDensity.compact,
-      minVerticalPadding: 4,
+      minVerticalPadding: 6,
       contentPadding: EdgeInsets.zero,
-      titleTextStyle: c.body.copyWith(fontFamily: fontFamily),
-      subtitleTextStyle: c.secondary.copyWith(fontFamily: fontFamily),
+      titleTextStyle: c.body.copyWith(fontWeight: FontWeight.w500),
+      subtitleTextStyle: c.secondary,
     ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
-      fillColor: c.surface,
+      fillColor: c.surfaceSubtle,
       constraints: const BoxConstraints(minHeight: McwSize.inputHeight),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      hintStyle: c.secondary.copyWith(color: c.textMuted, fontFamily: fontFamily),
-      labelStyle: c.secondary.copyWith(fontFamily: fontFamily),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      hintStyle: c.secondary.copyWith(color: c.textMuted),
+      labelStyle: c.secondary,
       prefixIconColor: c.textMuted,
       border: OutlineInputBorder(
         borderRadius: McwRadius.controlBorder,
@@ -530,24 +640,24 @@ ThemeData buildMcwTheme(bool dark) {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: c.surface,
-      elevation: 4,
-      shadowColor: Colors.black.withValues(alpha: dark ? 0.45 : 0.14),
+      color: c.surfaceElevated,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: dark ? 0.5 : 0.14),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: McwRadius.panelBorder,
+        borderRadius: McwRadius.cardCompactBorder,
         side: BorderSide(color: c.border),
       ),
-      textStyle: c.body.copyWith(fontFamily: fontFamily),
+      textStyle: c.body,
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(c.surface),
+        backgroundColor: WidgetStatePropertyAll(c.surfaceElevated),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(4),
-        shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: dark ? 0.45 : 0.14)),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: dark ? 0.5 : 0.14)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(
-          borderRadius: McwRadius.panelBorder,
+          borderRadius: McwRadius.cardCompactBorder,
           side: BorderSide(color: c.border),
         )),
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 4)),
@@ -555,48 +665,44 @@ ThemeData buildMcwTheme(bool dark) {
     ),
     menuButtonTheme: MenuButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
-        textStyle: WidgetStatePropertyAll(c.body.copyWith(fontFamily: fontFamily)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+        textStyle: WidgetStatePropertyAll(c.body),
         foregroundColor: WidgetStatePropertyAll(c.textPrimary),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceElevated,
       surfaceTintColor: Colors.transparent,
-      elevation: 8,
-      shadowColor: Colors.black.withValues(alpha: dark ? 0.5 : 0.18),
+      elevation: 10,
+      shadowColor: Colors.black.withValues(alpha: dark ? 0.55 : 0.2),
       shape: RoundedRectangleBorder(
         borderRadius: McwRadius.dialogBorder,
         side: BorderSide(color: c.border),
       ),
-      titleTextStyle: c.sectionTitle.copyWith(fontSize: 16, fontFamily: fontFamily),
-      contentTextStyle: c.body.copyWith(color: c.textSecondary, fontFamily: fontFamily),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      titleTextStyle: base(17, FontWeight.w600, c.textPrimary, height: 1.28, display: true),
+      contentTextStyle: c.body.copyWith(color: c.textSecondary),
+      actionsPadding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: dark ? const Color(0xFF282D38) : const Color(0xFF202632),
-      contentTextStyle: TextStyle(
-        fontFamily: fontFamily,
-        fontSize: 12.5,
-        color: Colors.white,
-      ),
+      backgroundColor: c.surfaceElevated,
+      contentTextStyle: c.body,
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: McwRadius.controlBorder),
+      shape: RoundedRectangleBorder(
+        borderRadius: McwRadius.controlBorder,
+        side: BorderSide(color: c.border),
+      ),
     ),
     tooltipTheme: TooltipThemeData(
-      waitDuration: const Duration(milliseconds: 450),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      waitDuration: const Duration(milliseconds: 420),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF2B303B) : const Color(0xFF202632),
-        borderRadius: BorderRadius.circular(McwRadius.xs),
+        color: dark ? const Color(0xFF0B1221) : const Color(0xFF0F172A),
+        borderRadius: McwRadius.smBorder,
+        border: Border.all(color: dark ? c.border : Colors.transparent),
       ),
-      textStyle: TextStyle(
-        fontFamily: fontFamily,
-        fontSize: 11.5,
-        color: Colors.white,
-      ),
+      textStyle: base(11.5, FontWeight.w400, Colors.white, height: 1.25),
     ),
     expansionTileTheme: ExpansionTileThemeData(
       tilePadding: EdgeInsets.zero,
@@ -614,8 +720,8 @@ ThemeData buildMcwTheme(bool dark) {
       linearMinHeight: 2,
     ),
     scrollbarTheme: ScrollbarThemeData(
-      thickness: const WidgetStatePropertyAll(6),
-      radius: const Radius.circular(3),
+      thickness: const WidgetStatePropertyAll(7),
+      radius: const Radius.circular(4),
       thumbColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.hovered)) return c.textMuted;
         return c.border;

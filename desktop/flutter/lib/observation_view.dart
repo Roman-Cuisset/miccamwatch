@@ -101,12 +101,15 @@ class ObservationView extends StatelessWidget {
               if (advanced)
                 Text(
                   '${l['confidence']}: ${l[access['confidence'] as String? ?? 'unknown']}',
-                  style: c.caption,
+                  style: c.muted,
                 ),
               if (access['device'] != null)
-                Text(access['device'] as String, style: c.caption),
-              if (advanced && startedRaw != null)
-                Text(startedRaw, style: c.numeric.copyWith(fontSize: 11, color: c.textMuted)),
+                Text(access['device'] as String, style: c.muted),
+              if (advanced && startedAt != null)
+                Text(
+                  formatLocalDateTime(context, startedAt),
+                  style: c.numeric.copyWith(fontSize: 11, color: c.textMuted),
+                ),
             ],
             showDivider: rowIdx < filtered.length - 1,
           ),
@@ -131,16 +134,16 @@ class ObservationView extends StatelessWidget {
       children: [
         if (advanced) ...[
           const SizedBox(height: 2),
-          Text(l['viewFilterScope'], style: c.caption),
-          const SizedBox(height: McwSpace.sm),
+          Text(l['viewFilterScope'], style: c.muted),
+          const SizedBox(height: McwSpace.sm + 2),
           Wrap(
-            spacing: 12,
-            runSpacing: 6,
+            spacing: 14,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Wrap(
                 spacing: 6,
-                runSpacing: 4,
+                runSpacing: 6,
                 children: [
                   for (final kind in const ['all', 'microphone', 'camera'])
                     choice(
@@ -153,10 +156,10 @@ class ObservationView extends StatelessWidget {
               ),
               Wrap(
                 spacing: 6,
-                runSpacing: 4,
+                runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(l['minimumRiskAssessment'], style: c.caption),
+                  Text(l['minimumRiskAssessment'], style: c.muted),
                   for (var i = 0; i < riskNames.length; i++)
                     choice(
                       'observations.risk.${riskNames[i]}',
@@ -168,23 +171,26 @@ class ObservationView extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 4),
           Semantics(
             identifier: 'observations.includeReady',
-            child: SwitchListTile(
-              key: const ValueKey('observations.includeReady'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(l['viewIncludeReady'], style: c.secondary.copyWith(color: c.textPrimary)),
+            child: McwSwitchRow(
+              tileKey: const ValueKey('observations.includeReady'),
+              title: Text(l['viewIncludeReady'], style: c.body),
               value: includeReady,
               onChanged: onIncludeReady,
             ),
           ),
-          Text(l['applicationPolicyScope'], style: c.caption),
+          Text(l['applicationPolicyScope'], style: c.muted),
           const SizedBox(height: McwSpace.sm),
           Divider(color: c.borderSubtle, height: 1),
         ],
         if (rows.isEmpty)
-          McwEmptyState(icon: Icons.inbox_outlined, message: l['viewNoMatchingRows'])
+          McwEmptyState(
+            icon: Icons.radar_outlined,
+            message: l['emptyAppsTitle'],
+            detail: advanced ? l['viewNoMatchingRows'] : l['emptyAppsDetail'],
+          )
         else
           ...rows,
       ],

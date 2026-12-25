@@ -17,6 +17,18 @@ namespace {
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
+#ifndef DWMWA_CAPTION_COLOR
+#define DWMWA_CAPTION_COLOR 35
+#endif
+#ifndef DWMWCP_ROUND
+#define DWMWCP_ROUND 2
+#endif
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr const wchar_t kFrameKey[] = L"Software\\MicCamWatch\\FlutterWindow";
@@ -369,4 +381,14 @@ void Win32Window::UpdateTheme(HWND const window) {
   // DWM styling is per-window and never writes system/user theme state.
   DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
                         &enabled, sizeof(enabled));
+  DWORD corner_preference = DWMWCP_ROUND;
+  DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE,
+                        &corner_preference, sizeof(corner_preference));
+  // COLORREF is 0x00BBGGRR: match the integrated title bar and border tokens.
+  COLORREF caption_color = dark_frame_ ? RGB(0x0B, 0x12, 0x21) : RGB(0xFF, 0xFF, 0xFF);
+  COLORREF border_color = dark_frame_ ? RGB(0x26, 0x34, 0x4E) : RGB(0xD8, 0xE0, 0xEB);
+  DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR,
+                        &caption_color, sizeof(caption_color));
+  DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR,
+                        &border_color, sizeof(border_color));
 }

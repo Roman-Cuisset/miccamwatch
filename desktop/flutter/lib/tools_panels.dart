@@ -178,12 +178,12 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
         : state.flag('can_mute') && state.text('microphone') != 'muted' ? 'microphone_mute' : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (!client.operational || (state != null && kind == null))
-        Text(l['deviceCommandUnavailable'], style: McwColors.of(context).secondary),
+        Text(l['deviceCommandUnavailable'], style: McwColors.of(context).muted),
       if (client.operational && state == null)
         OutlinedButton.icon(
-          style: mcwCompactButtonStyle(context),
+          style: mcwSecondaryButtonStyle(context),
           onPressed: enabled ? () => _query(const ToolsRequest.controls()) : null,
-          icon: const Icon(Icons.refresh, size: McwSize.iconSm), label: Text(l['checkDeviceControls'])),
+          icon: const Icon(Icons.refresh, size: McwSize.iconMd), label: Text(l['checkDeviceControls'])),
       if (kind != null)
         FilledButton.tonalIcon(
           key: ValueKey('tools.$kind'),
@@ -196,10 +196,13 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
           }, size: McwSize.iconMd),
           label: Text(l[_simpleAction(kind)])),
       if (busy) Padding(padding: const EdgeInsets.only(top: 6),
-        child: Text(l['actionPending'], style: McwColors.of(context).secondary)),
+        child: Text(l['actionPending'], style: McwColors.of(context).muted)),
       if (issue != null)
-        Semantics(liveRegion: true,
-          child: Text(issue!, style: McwColors.of(context).secondary.copyWith(color: McwColors.of(context).active))),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Semantics(liveRegion: true,
+            child: Text(issue!, style: McwColors.of(context).secondary.copyWith(color: McwColors.of(context).active))),
+        ),
     ]);
   }
 
@@ -221,9 +224,10 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
       Widget controlled(String kind, IconData icon, bool available) => action(kind, icon,
         controlsEnabled && available ? () => _apply(NativeControl.action(kind)) : null);
       Widget lock(String label, String field, bool supported) => Semantics(
-        identifier: 'tools.$field', enabled: controlsEnabled && supported, child: SwitchListTile(
-        key: ValueKey('tools.$field'), contentPadding: EdgeInsets.zero, dense: true,
-        title: Text(l[label]), value: state!.flag(field),
+        identifier: 'tools.$field', enabled: controlsEnabled && supported, child: McwSwitchRow(
+        tileKey: ValueKey('tools.$field'),
+        title: Text(l[label], style: McwColors.of(context).body.copyWith(fontWeight: FontWeight.w500)),
+        value: state!.flag(field),
         onChanged: controlsEnabled && supported ? (value) {
           _apply(NativeControl.lock(
             microphone: field == 'lock_microphone' ? value : state.flag('lock_microphone'),
@@ -278,7 +282,7 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
               Text(l['cameraLegacyWarning']),
               const SizedBox(height: 8),
               TextField(controller: cameraInstance, maxLength: 2048, buildCounter: _hideCounter,
-                decoration: InputDecoration(labelText: l['cameraInstance'], border: const OutlineInputBorder(), isDense: true)),
+                decoration: InputDecoration(labelText: l['cameraInstance'], isDense: true)),
               action('camera_restore_legacy', Icons.history,
                 controlsEnabled && state.flag('can_camera') ? () {
                   try { _apply(NativeControl.restoreLegacyCamera(cameraInstance.text)); }
@@ -374,7 +378,7 @@ class _NativeToolsPanelState extends State<NativeToolsPanel> {
           ]),
           const SizedBox(height: 12),
           TextField(controller: policyPath, maxLength: 1024, buildCounter: _hideCounter,
-            decoration: InputDecoration(labelText: l['policyFile'], border: const OutlineInputBorder(), isDense: true)),
+            decoration: InputDecoration(labelText: l['policyFile'], isDense: true)),
           action('validatePolicy', Icons.rule, enabled ? () => _query(ToolsRequest.validatePolicy(
             policyPath.text.isEmpty ? null : policyPath.text)) : null),
           Text(l['policyValidationScope']),
@@ -438,7 +442,6 @@ class _ToolCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: McwSpace.cardGap),
       child: McwSurface(
-        padding: const EdgeInsets.all(McwSpace.panelPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -145,7 +145,6 @@ class _ObservationSessionPanelState extends State<ObservationSessionPanel> {
       };
       final c = McwColors.of(context);
       return McwSurface(
-        padding: const EdgeInsets.all(McwSpace.panelPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -171,7 +170,7 @@ class _ObservationSessionPanelState extends State<ObservationSessionPanel> {
                 ),
               ],
             ),
-            const SizedBox(height: McwSpace.sm),
+            const SizedBox(height: McwSpace.sm + 2),
             Wrap(
               spacing: McwSpace.xl,
               runSpacing: 4,
@@ -191,15 +190,15 @@ class _ObservationSessionPanelState extends State<ObservationSessionPanel> {
               ],
             ),
             if (operational) ...[
-              const SizedBox(height: McwSpace.sm),
+              const SizedBox(height: McwSpace.md),
               Divider(color: c.borderSubtle, height: 1),
-              const SizedBox(height: McwSpace.sm),
+              const SizedBox(height: McwSpace.md),
               LayoutBuilder(builder: (context, constraints) {
                 final selector = Container(
                   height: McwSize.buttonStandardHeight,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: c.surface,
+                    color: c.controlBg,
                     borderRadius: McwRadius.controlBorder,
                     border: Border.all(color: c.border),
                   ),
@@ -208,6 +207,7 @@ class _ObservationSessionPanelState extends State<ObservationSessionPanel> {
                       key: const ValueKey('session.cadence'),
                       value: selected,
                       isDense: true,
+                      dropdownColor: c.surfaceElevated,
                       style: c.numeric.copyWith(color: c.textPrimary),
                       items: options
                           .map(
