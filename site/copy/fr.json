@@ -20,7 +20,7 @@
   "thanks": "Remerciements",
   "allReleases": "Toutes les versions",
   "footer": "Surveillance locale du microphone et de la caméra. Logiciel libre sous licence MIT.",
-  "caption": "MicCamWatch v0.22.2 sur Windows. Captures en anglais, en lecture seule.",
+  "caption": "MicCamWatch v0.24.0 sur Windows. Données de démonstration — s’adapte automatiquement au thème clair ou sombre.",
   "platformLine": "Windows, Linux et macOS",
   "openSource": "Gratuit et open source",
   "matrix": "Compatibilité par système",
@@ -77,12 +77,12 @@
     "Validation matérielle|Couverture partielle|ARM64 testé en CI. GPU et Wayland non qualifiés|Veille et autorisations persistantes non qualifiées"
   ],
   "photos": [
-    "Vue d’ensemble · Clair|État du microphone et de la caméra en thème clair.",
-    "Vue d’ensemble · Sombre|État du microphone et de la caméra en thème sombre.",
-    "Contrôles|Page des contrôles du microphone et de la caméra en mode lecture seule.",
-    "Historique|Les événements enregistrés sur cet appareil.",
-    "Réglages|Préférences de langue, de démarrage et d’alertes.",
-    "Menu résident · v0.22.2|Menu natif Windows en français de MicCamWatch v0.22.2."
+    "Vue d’ensemble · Clair|Cartes microphone et caméra actives en thème clair.",
+    "Vue d’ensemble · Sombre|Cartes microphone et caméra actives en thème sombre.",
+    "Contrôles et règles|Protections par application et session d’observation.",
+    "Historique|Historique local avec recherche et filtres.",
+    "Réglages|Onglets, interrupteurs Fluent et démarrage automatique.",
+    "Menu résident · v0.22.2|Capture historique du menu natif Windows en français."
   ],
   "platformSetup": [
     "Pour Windows x64, choisissez le MSI par utilisateur ou extrayez le ZIP complet dans un dossier qui vous appartient.",

@@ -20,7 +20,7 @@
   "thanks": "Acknowledgements",
   "allReleases": "All releases",
   "footer": "Local microphone and camera monitoring. Open source under the MIT license.",
-  "caption": "MicCamWatch v0.22.2 on Windows. English screenshots from a read-only session.",
+  "caption": "MicCamWatch v0.24.0 on Windows. Demo app names shown — automatically matches your light or dark theme.",
   "platformLine": "Windows, Linux and macOS",
   "openSource": "Free and open source",
   "matrix": "Platform compatibility",
@@ -77,12 +77,12 @@
     "Hardware validation|Partial coverage|ARM64 tested in CI. GPU and Wayland outside qualification|Sleep and persistent permissions outside qualification"
   ],
   "photos": [
-    "Overview · Light|Microphone and camera status in the light theme.",
-    "Overview · Dark|Microphone and camera status in the dark theme.",
-    "Controls|Microphone and camera controls shown in a read-only session.",
-    "History|Events recorded on this device.",
-    "Settings|Language, startup, and notification preferences.",
-    "Native tray · v0.22.2|The French Windows tray menu in MicCamWatch v0.22.2."
+    "Overview · Light|Microphone and camera active cards in the light theme.",
+    "Overview · Dark|Microphone and camera active cards in the dark theme.",
+    "Controls & rules|Per-app protections and observation session controls.",
+    "History|Local activity history with search and filters.",
+    "Settings|Category tabs, Fluent switches, and startup status.",
+    "Native tray · v0.22.2|Historical French Windows tray menu."
   ],
   "platformSetup": [
     "On Windows x64, choose the per-user MSI or extract the whole ZIP into a folder you own.",

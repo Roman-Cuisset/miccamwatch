@@ -102,10 +102,10 @@ test("language switching and search metadata keep the equivalent inner page", ()
   const origin = 'https://miccamwatch.pages.dev';
   const xml = sitemap(origin);
   const locations = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-  assert.equal(locations.length, 49);
+  assert.equal(locations.length, 112);
   assert.equal(new Set(locations).size, locations.length);
   assert.ok(locations.every(url => /^\/(en|fr|de|es|ru|ja|zh)\//.test(new URL(url).pathname)));
-  for (const page of ['features', 'download', 'documentation', 'news', 'privacy', 'reference']) {
+  for (const page of ['features', 'download', 'documentation', 'news', 'privacy', 'reference', 'docs/getting-started', 'docs/installation', 'docs/protections', 'docs/cli', 'docs/architecture']) {
     const target = `/zh/${page}`;
     assert.ok(languageLinks('fr', `${page}.html`).includes(`href="${target}" lang="zh-Hans"`));
     assert.ok(pageMetadata(origin, 'zh', `${page}.html`).includes(`rel="canonical" href="${origin}${target}"`));
@@ -161,5 +161,14 @@ test("the theme button remains usable if storage is unavailable", () => {
   for (const mode of ["system", "dark", "light", "system"]) {
     assert.equal(page.control["aria-label"], mode);
     page.click();
+  }
+});
+
+test("all seven documentation catalogs share identical schema, slugs, and section ids", async () => {
+  const { validateDocCatalog } = await import('./docs-render.mjs');
+  const en = JSON.parse(readFileSync(new URL('./docs/en.json', import.meta.url), 'utf8'));
+  for (const lang of languages) {
+    const doc = JSON.parse(readFileSync(new URL(`./docs/${lang.code}.json`, import.meta.url), 'utf8'));
+    assert.doesNotThrow(() => validateDocCatalog(doc, lang.code, en));
   }
 });

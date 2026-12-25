@@ -1,34 +1,56 @@
 {
-  "release": "0.17.1",
-  "flutter": {
-    "release": "0.22.2",
-    "source": "https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.2",
-    "package": "miccamwatch-hybrid-windows-x86_64.zip",
-    "sha256": "cc5a5afa1ee49b6d35c1f1a9f9014ba9bff74d7bd2d23d0a94418ff721cd374d",
-    "screens": ["flutter-light.webp", "flutter-dark.webp", "flutter-controls.webp", "flutter-history.webp", "flutter-settings.webp"],
-    "scope": "English screenshots supplied by the maintainer on 2026-12-08, showing MicCamWatch v0.22.2 on Windows in read-only mode. The overview and empty history views are cropped before app identifiers or timestamps. Re-encoded as WebP without cursor or halo.",
-    "share": "share-v0222.png combines the official MicCamWatch favicon, text and the two genuine overview captures."
+  "current": {
+    "release": "0.24.0",
+    "source": "https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0",
+    "screens": [
+      "v024-overview-dark.webp",
+      "v024-overview-light.webp",
+      "v024-controls-dark.webp",
+      "v024-controls-light.webp",
+      "v024-history-dark.webp",
+      "v024-history-light.webp",
+      "v024-settings-dark.webp",
+      "v024-settings-light.webp"
+    ],
+    "scope": "Authentic MicCamWatch v0.24.0 Flutter desktop interface captures extracted from the isolated demo boards committed in 08349d9. Synthetic demo names (Zoom Workplace, Microsoft Teams, Discord, OBS Studio, Google Chrome, Windows Camera, USB Studio Microphone, HD Pro Webcam) are used — no personal data, real history, usernames, private paths, or network details. Re-encoded as optimized WebP (q=91).",
+    "share": "share-v024.png combines the official MicCamWatch logo, v0.24.0 badge, and both Overview dark/light captures at 1200x630.",
+    "diagrams": {
+      "architecture-light.svg": "Original MicCamWatch v0.24.0 architecture diagram for light theme.",
+      "architecture-dark.svg": "Original MicCamWatch v0.24.0 architecture diagram for dark theme."
+    }
   },
-  "flutter-tray.webp": {
-    "kind": "Native Windows tray menu screenshot supplied by the maintainer",
-    "release": "0.22.2",
-    "scope": "French menu captured on 2026-12-08. Re-encoded as WebP."
-  },
-  "tray-windows.png": {
-    "kind": "actual installed native Windows tray menu",
-    "date": "2026-10-12",
-    "scope": "Windows 125% DPI; requested microphone protection inactive and camera Allow; ready pipeline metadata, not capture proof; no private media or user identifiers"
-  },
-  "top-windows.png": {
-    "kind": "rendered actual native ConPTY terminal cells",
-    "source": "https://github.com/Roman-Cuisset/miccamwatch/actions/runs/38152020817",
-    "frame": "fr-150x40-resized.json",
-    "scope": "Actual release mcw top, French, 150 columns; disposable zero-device Windows runner, SDK mute unknown; renderer preserves captured cell text/color using local fonts; not physical capture/blocking proof"
-  },
-  "social.png": {
-    "kind": "product share card with actual tray menu",
-    "productRelease": "0.17.2",
-    "variants": ["social.png", "social-en.png", "social-de.png", "social-es.png", "social-ja.png", "social-zh.png", "social-ru.png"],
-    "scope": "Localized typographic artwork for product release 0.17.2 with an unchanged explicitly historical 0.17.1 Windows tray screenshot; not separate or localized application screenshots"
+  "historical": {
+    "flutter-v0222": {
+      "release": "0.22.2",
+      "source": "https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.2",
+      "package": "miccamwatch-hybrid-windows-x86_64.zip",
+      "sha256": "cc5a5afa1ee49b6d35c1f1a9f9014ba9bff74d7bd2d23d0a94418ff721cd374d",
+      "screens": ["flutter-light.webp", "flutter-dark.webp", "flutter-controls.webp", "flutter-history.webp", "flutter-settings.webp"],
+      "share": "share-v0222.png",
+      "scope": "Historical English screenshots of MicCamWatch v0.22.2 on Windows in read-only mode, retained for provenance."
+    },
+    "flutter-tray.webp": {
+      "kind": "Native Windows tray menu screenshot supplied by the maintainer",
+      "release": "0.22.2",
+      "scope": "Historical French native menu captured on 2026-12-08. Re-encoded as WebP."
+    },
+    "tray-windows.png": {
+      "kind": "actual installed native Windows tray menu",
+      "release": "0.17.1",
+      "date": "2026-10-12",
+      "scope": "Historical Windows 125% DPI capture; no private media or user identifiers."
+    },
+    "top-windows.png": {
+      "kind": "rendered actual native ConPTY terminal cells",
+      "source": "https://github.com/Roman-Cuisset/miccamwatch/actions/runs/38152020817",
+      "frame": "fr-150x40-resized.json",
+      "scope": "Actual release mcw top, French, 150 columns; disposable zero-device Windows runner."
+    },
+    "social.png": {
+      "kind": "product share card with actual tray menu",
+      "productRelease": "0.17.2",
+      "variants": ["social.png", "social-en.png", "social-de.png", "social-es.png", "social-ja.png", "social-zh.png", "social-ru.png"],
+      "scope": "Historical localized typographic share cards retained for provenance."
+    }
   }
 }

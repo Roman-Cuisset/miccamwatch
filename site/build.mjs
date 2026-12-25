@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { escapeMarkup, indexablePages, languages, languageLinks, localizedPage, pageMetadata, sitemap, validateCatalog } from './localization.mjs';
 import { mainPages, presentation } from './presentation.mjs';
+import { docSlugs } from './docs-manifest.mjs';
+import { buildSearchIndex, validateDocCatalog } from './docs-render.mjs';
 
 // Run from any working directory. Node is needed only for this local export.
 const root = await fs.realpath(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
@@ -210,6 +212,18 @@ async function readPresentationCopy() {
   return new Map(result);
 }
 
+async function readDocsCatalogs() {
+  await requireDirectory(path.join(sourceDirectory, 'docs'));
+  const english = JSON.parse((await readRegularFile(path.join(sourceDirectory, 'docs', 'en.json'))).toString('utf8'));
+  validateDocCatalog(english, 'en', english);
+  const result = await Promise.all(languages.map(async ({ code }) => {
+    const doc = code === 'en' ? english
+      : JSON.parse((await readRegularFile(path.join(sourceDirectory, 'docs', `${code}.json`))).toString('utf8'));
+    return [code, validateDocCatalog(doc, code, english)];
+  }));
+  return new Map(result);
+}
+
 function safeRelative(filename) {
   return typeof filename === 'string' && filename.length > 0 &&
     filename.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..' && !/[\\:\x00-\x1f]/.test(part));
@@ -328,6 +342,7 @@ async function build() {
   const installer = await publishedInstaller(release);
   const catalogs = await readCatalogs();
   const copy = await readPresentationCopy();
+  const docsCatalogs = await readDocsCatalogs();
   await requireDirectory(path.join(sourceDirectory, 'templates'));
   const templates = new Map();
   for (const filename of ['index.html', '404.html', 'privacy.html']) {
@@ -339,8 +354,12 @@ async function build() {
   if (!privacyMain) throw new Error('Could not locate the audited privacy article.');
   await requireDirectory(path.join(sourceDirectory, 'assets'));
   const assets = await walk(path.join(sourceDirectory, 'assets'));
-  for (const required of ['tray-windows.png', 'top-windows.png', 'share-v0222.png',
-    ...['light', 'dark', 'controls', 'history', 'settings', 'tray'].map(name => `flutter-${name}.webp`)]) {
+  for (const required of ['tray-windows.png', 'top-windows.png', 'share-v024.png',
+    'architecture-light.svg', 'architecture-dark.svg',
+    'v024-overview-light.webp', 'v024-overview-dark.webp',
+    'v024-controls-light.webp', 'v024-controls-dark.webp',
+    'v024-history-light.webp', 'v024-history-dark.webp',
+    'v024-settings-light.webp', 'v024-settings-dark.webp']) {
     if (!assets.some((entry) => entry.relative === required && !entry.directory)) throw new Error(`Missing required real site asset: assets/${required}`);
   }
 
@@ -367,14 +386,22 @@ async function build() {
       await writeGenerated(stage, filename, renderText(bytes.toString('utf8'), filename, release, origin), generated);
     }
     for (const catalog of catalogs) {
+      const doc = docsCatalogs.get(catalog.language);
+      await writeGenerated(stage, `assets/search-${catalog.language}.js`, buildSearchIndex(doc, catalog.language, release), generated);
       for (const filename of [...mainPages, 'privacy.html', 'reference.html', '404.html']) {
         const localized = filename === '404.html' || filename === 'reference.html'
           ? localizedPage(filename === '404.html' ? templates.get(filename) : reference, catalog, filename)
-          : presentation({ file: filename, catalog, t: copy.get(catalog.language), release, legacyIds,
+          : presentation({ file: filename, catalog, t: copy.get(catalog.language), release, legacyIds, doc,
             privacyBody: filename === 'privacy.html' ? localizedPage(privacyMain, catalog, filename) : undefined });
         const rendered = renderText(localized, filename, filename === 'privacy.html' ? privacyRelease : release, origin, catalog, privacy);
         await writeGenerated(stage, `${catalog.language}/${filename}`, rendered, generated);
         if (catalog.language === 'en' && filename === '404.html') await writeGenerated(stage, filename, rendered, generated);
+      }
+      for (const slug of docSlugs) {
+        const filename = `docs/${slug}.html`;
+        const html = presentation({ file: filename, catalog, t: copy.get(catalog.language), release, legacyIds: [], doc, docSlug: slug });
+        const rendered = renderText(html, filename, release, origin, catalog, privacy);
+        await writeGenerated(stage, `${catalog.language}/${filename}`, rendered, generated);
       }
     }
     for (const asset of assets) {

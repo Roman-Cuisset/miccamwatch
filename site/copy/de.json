@@ -20,7 +20,7 @@
   "thanks": "Danksagung",
   "allReleases": "Alle Versionen",
   "footer": "Lokale Überwachung von Mikrofon und Kamera. Open Source unter der MIT-Lizenz.",
-  "caption": "MicCamWatch v0.22.2 unter Windows. Englische Aufnahmen aus einer schreibgeschützten Sitzung.",
+  "caption": "MicCamWatch v0.24.0 unter Windows. Demo-App-Namen — passt sich automatisch dem hellen oder dunklen Design an.",
   "platformLine": "Windows, Linux und macOS",
   "openSource": "Kostenlos und quelloffen",
   "matrix": "Kompatibilität nach System",
@@ -77,12 +77,12 @@
     "Hardwareprüfung|Teilweise geprüft|ARM64 in CI, GPU und Wayland offen|Ruhezustand und dauerhafte Freigaben offen"
   ],
   "photos": [
-    "Übersicht · Hell|Status von Mikrofon und Kamera im hellen Design.",
-    "Übersicht · Dunkel|Status von Mikrofon und Kamera im dunklen Design.",
-    "Steuerung|Mikrofon- und Kamerafunktionen in einer schreibgeschützten Sitzung.",
-    "Verlauf|Auf diesem Gerät gespeicherte Ereignisse.",
-    "Einstellungen|Sprache, Start und Benachrichtigungen.",
-    "Tray-Menü · v0.22.2|Das französische Windows-Tray-Menü von MicCamWatch v0.22.2."
+    "Übersicht · Hell|Aktive Mikrofon- und Kamerakarten im hellen Design.",
+    "Übersicht · Dunkel|Aktive Mikrofon- und Kamerakarten im dunklen Design.",
+    "Steuerung & Regeln|App-Schutzregeln und Beobachtungssitzung.",
+    "Verlauf|Lokaler Aktivitätsverlauf mit Suche und Filtern.",
+    "Einstellungen|Kategorie-Tabs, Fluent-Schalter und Autostart-Status.",
+    "Tray-Menü · v0.22.2|Historische Aufnahme des französischen Windows-Tray-Menüs."
   ],
   "platformSetup": [
     "Unter Windows x64 steht das MSI für den aktuellen Benutzer oder ein vollständiges portables ZIP bereit.",

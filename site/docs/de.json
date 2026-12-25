@@ -1,0 +1,500 @@
+{
+  "ui": {
+    "menuLabel": "Dokumentation",
+    "searchLabel": "Dokumentation durchsuchen",
+    "searchPlaceholder": "Doku durchsuchen…",
+    "searchEmpty": "Keine passenden Themen gefunden.",
+    "onThisPage": "Auf dieser Seite",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "pagination": "Dokumentationsnavigation",
+    "readGuide": "Anleitung lesen",
+    "startHere": "Mit „Erste Schritte“ beginnen",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
+  },
+  "groups": {
+    "start": "Einstieg & Alltag",
+    "control": "Schutz & Datenschutz",
+    "reference": "Referenz & Technik"
+  },
+  "hub": {
+    "kicker": "Dokumentation",
+    "title": "Alles, was Sie für MicCamWatch brauchen",
+    "lead": "Verständliche Anleitungen für den Alltag und kompakte Referenzen für Fortgeschrittene — Installation, Statusanzeigen, Schutzfunktionen und Fehlerbehebung direkt auf dieser Website.",
+    "navTitle": "Dokumentations-Startseite",
+    "techTitle": "Suchen Sie den Quellcode oder detaillierte technische Spezifikationen?",
+    "techText": "Ausführliche technische Verträge, Qualifikationsberichte und Problemverfolgung bleiben auf [GitHub]({repo}) und in der beibehaltenen [technischen Referenz](/{lang}/reference)."
+  },
+  "pages": {
+    "getting-started": {
+      "navTitle": "Erste Schritte",
+      "title": "Erste Schritte",
+      "summary": "Was MicCamWatch beobachtet, was jeder Status bedeutet und wie Sie die App zum ersten Mal starten.",
+      "description": "Verstehen Sie, was MicCamWatch tut, wie sich Mikrofon- und Kamerastatus deuten lassen und wie Sie in wenigen Minuten starten.",
+      "sections": [
+        {
+          "id": "what-it-is",
+          "title": "Was MicCamWatch ist",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch ist eine kostenlose Open-Source-Desktop-Anwendung, die in Echtzeit anzeigt, welche Programme Ihr **Mikrofon** und Ihre **Kamera** verwenden. Sie läuft lokal auf Ihrem Computer und zeichnet niemals Ton, Video oder Bildschirmfotos auf." },
+            { "type": "ul", "items": [
+              "**Beobachtet Systemsignale:** liest native APIs (WASAPI und Media Foundation unter Windows, PipeWire/V4L2 unter Linux, CoreAudio/CoreMediaIO unter macOS).",
+              "**Benachrichtigt Sie lokal:** sendet optionale native Desktop-Benachrichtigungen und sanfte synthetisierte Signaltöne, wenn eine Aufnahme startet oder endet.",
+              "**Bietet echte Systemkontrollen:** schaltet unterstützte Mikrofoneingänge stumm, sperrt unterstützte Kameras und verwaltet App-spezifische Regeln für kompatible paketierte Windows-Apps.",
+              "**Behält alles auf Ihrem Gerät:** Einstellungen, Regeln und der optionale Verlauf bleiben in lokalen Dateien — ganz ohne Telemetrie."
+            ] }
+          ]
+        },
+        {
+          "id": "cannot-guarantee",
+          "title": "Was die Anwendung nicht garantieren kann",
+          "blocks": [
+            { "type": "callout", "tone": "warn", "title": "Keine Beobachtung ist kein Beweis für Stille", "text": "Wenn ein Betriebssystem, ein Treiber oder eine virtuelle Kamera eine Aufnahme vor öffentlichen APIs verbirgt, kann MicCamWatch sie nicht sehen. Prüfen Sie neben dem Aktivitätsstatus immer auch den Zustand der Erfassungsmodule." },
+            { "type": "ul", "items": [
+              "Es untersucht weder Audioströme noch Kamerabilder oder den Inhalt von Netzwerkpaketen.",
+              "Es installiert keine Kernel-Treiber, injiziert keinen Code in andere Anwendungen und umgeht niemals Sicherheitsgrenzen des Systems (TCC, SIP, SmartScreen, Gatekeeper).",
+              "Unter macOS wird Kameraaktivität auf **Geräteebene** gemeldet, ohne die konkret zugreifende Anwendung zu identifizieren.",
+              "Unter Windows lassen sich klassische Desktop-Apps (Win32) nicht einzeln über ConsentStore sperren — nutzen Sie dafür die globalen Kontrollen."
+            ] }
+          ]
+        },
+        {
+          "id": "statuses",
+          "title": "Statusanzeigen verstehen",
+          "blocks": [
+            { "type": "p", "text": "Jede Mikrofon- und Kamerakarte kombiniert ein Symbol, eine Farbe und eine klare Textbezeichnung, damit Sie bestätigte Nutzung sicher von unvollständigen Signalen unterscheiden können." },
+            { "type": "table", "headers": ["Status", "Bedeutung", "Erforderliche Aktion"], "rows": [
+              ["[[active:Aktiv]]", "Vom Betriebssystem bestätigte Aufnahmeaktivität.", "Prüfen Sie den angezeigten App-Namen und die Dauer. Bei unerwartetem Zugriff stummschalten oder sperren."],
+              ["[[partial:Bereit]]", "Eine Pipeline oder ein Geräte-Handle ist geöffnet, eine aktive Aufnahme ist jedoch nicht bestätigt.", "Oft normal im Leerlauf einer App. Kein Beweis dafür, dass Ton oder Video übertragen wird."],
+              ["[[no:Unbekannt]]", "Dem Erfassungsmodul fehlen ausreichende Daten, um Aktivität oder Leerlauf zu bestätigen.", "Öffnen Sie die Diagnose oder führen Sie `mcw doctor` aus, um den Grund für die unvollständige Abdeckung zu sehen."],
+              ["[[info:Nicht verfügbar]]", "Die für Überwachung oder Steuerung nötige Systemquelle oder Hilfskomponente fehlt oder wurde verweigert.", "Prüfen Sie Berechtigungen, PipeWire-/Helper-Einrichtung oder die Verfügbarkeit der Hardware."]
+            ] }
+          ]
+        },
+        {
+          "id": "first-launch",
+          "title": "Download und erster Start",
+          "blocks": [
+            { "type": "ol", "items": [
+              "Öffnen Sie die Seite [Download](/{lang}/download) und wählen Sie das offizielle Paket für Ihr Betriebssystem und Ihre CPU-Architektur.",
+              "Prüfen Sie vor dem Ausführen die Datei-Prüfsumme anhand von `SHA256SUMS`. Folgen Sie der [Installationsanleitung](/{lang}/docs/installation).",
+              "Starten Sie MicCamWatch über das **Startmenü** (Windows), **Programme / Finder** (macOS) oder Ihren **Anwendungsstarter** bzw. `mcw tray open` (Linux).",
+              "Die **Übersicht** öffnet sich und zeigt die Statuskarten für Mikrofon und Kamera nebeneinander."
+            ] },
+            { "type": "figure", "image": "overview", "caption": "MicCamWatch v{{VERSION}} Übersicht (passt sich an das gewählte helle oder dunkle Design an). Es werden Beispiel-App-Namen gezeigt.", "alt": "MicCamWatch v0.24.0 Übersicht mit aktiven Mikrofon- und Kamerakarten sowie beobachteten Anwendungen" }
+          ]
+        },
+        {
+          "id": "settings-alerts",
+          "title": "Einstellungen und erste Benachrichtigungen",
+          "blocks": [
+            { "type": "p", "text": "Öffnen Sie **Einstellungen** in der linken Seitenleiste, um Design (System, Hell, Dunkel), Anzeigemodus (Einfach oder Erweitert), Sprache der Oberfläche (7 Sprachen), Autostart und Benachrichtigungen festzulegen." },
+            { "type": "p", "text": "Benachrichtigungen sind standardmäßig in knapper, gut lesbarer Form aktiviert (z. B. *„Zoom Workplace verwendet Ihre Kamera.“*). Führen Sie `mcw notifications test` im Terminal aus, um zu prüfen, ob Ihr Betriebssystem die Hinweise korrekt darstellt." }
+          ]
+        }
+      ]
+    },
+    "installation": {
+      "navTitle": "Installation & Updates",
+      "title": "Installation und Updates",
+      "summary": "Offizielle Einrichtung, Überprüfung, Aktualisierung und Entfernung für Windows, Linux und macOS.",
+      "description": "Installieren, überprüfen, aktualisieren und deinstallieren Sie MicCamWatch v{{VERSION}} sicher unter Windows, Linux und macOS.",
+      "sections": [
+        {
+          "id": "verify",
+          "title": "Download überprüfen",
+          "blocks": [
+            { "type": "p", "text": "Jede Veröffentlichung auf GitHub enthält `SHA256SUMS` und eine Build-Herkunftsattestierung. Prüfen Sie vor der Installation immer genau die Datei, die zu Ihrem System und Ihrer Architektur passt." },
+            { "type": "code", "lang": "powershell", "content": "# Windows PowerShell\nGet-FileHash .\\miccamwatch-hybrid-windows-x86_64.msi -Algorithm SHA256" },
+            { "type": "code", "lang": "sh", "content": "# Linux\nsha256sum --check --ignore-missing SHA256SUMS\n\n# macOS\nshasum -a 256 miccamwatch-hybrid-macos-aarch64.dmg" },
+            { "type": "p", "text": "Die exakten Prüfsummen und Dateigrößen für **v{{VERSION}}** finden Sie auf der Seite [Download](/{lang}/download#sha256)." }
+          ]
+        },
+        {
+          "id": "windows",
+          "title": "Windows (x64)",
+          "blocks": [
+            { "type": "h3", "text": "Option 1 — Offizieller MSI-Installer (empfohlen)" },
+            { "type": "p", "text": "Laden Sie `miccamwatch-hybrid-windows-x86_64.msi` herunter und führen Sie die Datei mit Ihrem normalen Benutzerkonto aus. Sie installiert nach `%LOCALAPPDATA%\\Programs\\MicCamWatch`, ergänzt den Benutzer-`PATH` und legt eine Startmenü-Verknüpfung an, die das Flutter-Fenster öffnet." },
+            { "type": "h3", "text": "Option 2 — Portables ZIP" },
+            { "type": "p", "text": "Entpacken Sie das **gesamte** Archiv `miccamwatch-hybrid-windows-x86_64.zip` in einen Ordner, der Ihnen gehört. Behalten Sie `mcw.exe`, `mcw-tray.exe`, `miccamwatch-bundle.json` und den Ordner `desktop/` zusammen. Portable Installationen ändern `PATH` nicht." },
+            { "type": "h3", "text": "Option 3 — WinGet" },
+            { "type": "callout", "tone": "info", "title": "WinGet-Status: v{{WINGET_VERSION}} indexiert (v{{VERSION}} ausstehend)", "text": "Der WinGet-Katalog führt derzeit **v{{WINGET_VERSION}}**. Das Update auf **v{{VERSION}}** ist als Pull Request [microsoft/winget-pkgs#517433]({wingetPr}) offen. Nutzen Sie WinGet für v{{VERSION}} erst, nachdem dieser Pull Request zusammengeführt wurde." },
+            { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
+            { "type": "h3", "text": "Autostart, Updates und Deinstallation" },
+            { "type": "ul", "items": [
+              "**Autostart:** standardmäßig deaktiviert. Aktivieren Sie ihn unter **Einstellungen → Start** oder per `mcw autostart enable`. v{{VERSION}} bereinigt ältere wörtliche `\\\\?\\`-Pfade sauber.",
+              "**Vor einem Update oder der Deinstallation:** geben Sie alle von MicCamWatch gehaltenen Mikrofon-/Kameraschutzmaßnahmen ausdrücklich frei (`mcw unmute`, `mcw camera allow`, und entfernen Sie bei Bedarf temporäre App-Regeln), und beenden Sie dann das Tray (`mcw tray stop`).",
+              "**MSI-Upgrade & -Entfernung:** führen Sie für ein Upgrade das neuere MSI aus oder deinstallieren Sie über **Windows-Einstellungen → Apps**. Ein direktes MSI-Downgrade von v0.24.0 auf v0.23.0 ist blockiert — deinstallieren Sie zuerst v0.24.0 (lokale Daten in `%APPDATA%` und `%LOCALAPPDATA%` bleiben erhalten).",
+              "**Unsignierte Binärdateien:** Windows-Programme und MSI tragen keine Authenticode-Signatur. SmartScreen kann eine Warnung anzeigen — lassen Sie den Systemschutz aktiviert und fügen Sie niemals pauschale Antiviren-Ausnahmen hinzu."
+            ] }
+          ]
+        },
+        {
+          "id": "linux",
+          "title": "Linux (x64 & ARM64)",
+          "blocks": [
+            { "type": "p", "text": "Wählen Sie `linux-x86_64.tar.gz` für reguläre 64-Bit-PCs oder `linux-aarch64.tar.gz` für 64-Bit-ARM-Systeme. Die gehostete CI prüft ARM64-Builds, physische ARM-Einplatinenrechner und Kamerahardware sind jedoch nicht pauschal zertifiziert." },
+            { "type": "ul", "items": [
+              "**Voraussetzungen:** `glibc 2.35+`, PipeWire-Benutzersitzung (`pw-dump`), GTK 3, EGL und OpenGL ES (`libgles2` unter Ubuntu/Debian) für das grafische Fenster.",
+              "**Desktop & Tray:** erfordert eine grafische Sitzung mit einem StatusNotifierItem-Host (XFCE, KDE, GNOME mit AppIndicator-Erweiterung usw.) und einem Benachrichtigungsdienst (`notify-send`).",
+              "**Berechtigungen:** die Überwachung läuft strikt mit Ihren normalen Benutzerrechten. Die optionale USB-Kamerasperre über `uvcvideo` setzt eine separat vom Administrator installierte Hilfskomponente und eine ausdrückliche Polkit-Freigabe voraus — führen Sie `mcw` niemals als root aus.",
+              "**Headless- / Wayland-Grenzen:** CLI-Überwachung funktioniert ohne GTK 3. Wayland und Linux-GPU-Beschleunigung liegen außerhalb der formalen Qualifikation."
+            ] },
+            { "type": "code", "lang": "sh", "content": "# Installation des Hybrid-Bundles (mit geprüfter Archiv-SHA-256)\nmkdir -p \"$HOME/.local/opt\"\npython3 installer/hybrid_linux_install.py --root \"$HOME/.local/opt/miccamwatch\" \\\n  install ./miccamwatch-hybrid-linux-x86_64.tar.gz --sha256 <SHA256>" },
+            { "type": "p", "text": "Um ein verwaltetes Hybrid-Bundle sicher zu deinstallieren, geben Sie übernommene Schutzmaßnahmen frei und führen Sie `\"$HOME/.local/opt/miccamwatch/bundle/mcw\" uninstall` aus. Rollback-Befehle finden Sie in [HYBRID_DISTRIBUTION.md]({repo}/blob/main/docs/HYBRID_DISTRIBUTION.md)." }
+          ]
+        },
+        {
+          "id": "macos",
+          "title": "macOS (Apple Silicon & Intel)",
+          "blocks": [
+            { "type": "p", "text": "Wählen Sie **Apple Silicon** (`aarch64`) für Macs mit M1–M4 oder **Intel** (`x86_64`) für ältere Intel-Macs. Zielbasis ist **macOS 15+**." },
+            { "type": "ol", "items": [
+              "Prüfen Sie die DMG-Prüfsumme und öffnen Sie anschließend `miccamwatch-hybrid-macos-<arch>.dmg`.",
+              "Ziehen Sie **MicCamWatch.app** nach `/Applications` (ersetzen Sie immer das gesamte App-Bundle).",
+              "Starten Sie die App über den Finder oder `/Applications`. Das Symbol in der Menüleiste startet gemeinsam mit dem Desktop-Fenster."
+            ] },
+            { "type": "callout", "tone": "warn", "title": "Hinweis zu Signatur und Gatekeeper", "text": "macOS-Builds tragen derzeit eine **Ad-hoc-Versiegelung** ohne Apple Developer ID-Signatur oder Notarisierung. Gatekeeper kann den ersten Start blockieren. Deaktivieren Sie niemals SIP und umgehen Sie keine systemweiten Sicherheitsfunktionen." },
+            { "type": "ul", "items": [
+              "**Berechtigungen:** Benachrichtigungen erfordern die macOS-Freigabe. App-spezifische Kamerasperren sind nicht verfügbar, da `TCC.db` durch SIP geschützt ist.",
+              "**Update & Entfernung:** beenden Sie die App über die Menüleiste, bevor Sie `/Applications/MicCamWatch.app` durch eine neuere Kopie ersetzen oder in den Papierkorb legen. Bewahren Sie die vorherige Kopie bis zur erfolgreichen Prüfung auf."
+            ] }
+          ]
+        }
+      ]
+    },
+    "using": {
+      "navTitle": "MicCamWatch nutzen",
+      "title": "MicCamWatch nutzen",
+      "summary": "Rundgang durch Übersicht, Verlauf, Einstellungen, Profile, Designs und das Hintergrund-Tray.",
+      "description": "Erfahren Sie, wie Sie MicCamWatch v{{VERSION}} bedienen: Übersichtskarten, Verlauf, Einstellungen, einfacher vs. erweiterter Modus, Designs und Tray.",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "Übersicht und aktive Apps",
+          "blocks": [
+            { "type": "p", "text": "Die Seite **Übersicht** stellt den Zustand von Mikrofon und Kamera in den Mittelpunkt. Beide Hauptkarten zeigen **alle bestätigten aktiven Anwendungen gleichzeitig** mit verständlichen Namen, schreibgeschützten lokalen Symbolen (sofern verfügbar) und der beobachteten Nutzungsdauer." },
+            { "type": "p", "text": "Lässt sich ein aktiver Aufnahmestrom keinem konkreten Prozess eindeutig zuordnen, zeigt MicCamWatch **Nicht identifizierte Anwendung** an, statt zu raten." },
+            { "type": "figure", "image": "overview", "caption": "Übersicht mit gleichzeitigen aktiven Mikrofon- und Kamerakarten, Liste der beobachteten Anwendungen und Schnellzugriff auf den Schutz pro Anwendung.", "alt": "MicCamWatch v0.24.0 Übersicht" }
+          ]
+        },
+        {
+          "id": "history",
+          "title": "Verlauf",
+          "blocks": [
+            { "type": "p", "text": "Die Ansicht **Verlauf** listet Start- und Stoppereignisse chronologisch in **Ortszeit** auf — mit Sofortsuche nach Anwendungsname und Ressourcenfiltern (Beides, Mikrofon, Kamera, Aktiv beobachtet). Klicken Sie auf eine Zeile, um technische Details aufzuklappen." },
+            { "type": "figure", "image": "history", "caption": "Lokaler Aktivitätsverlauf mit Suche, Filtern und Hinweis auf nicht zugeordneten Kamerastream.", "alt": "MicCamWatch v0.24.0 Verlaufsansicht" }
+          ]
+        },
+        {
+          "id": "settings-modes",
+          "title": "Einstellungen, Modi, Designs und Profile",
+          "blocks": [
+            { "type": "p", "text": "**Einstellungen** ist übersichtlich in horizontale Reiter gegliedert: **Alle**, **Darstellung**, **Hinweise**, **Start** und **Updates** (sowie **Erweitert** im erweiterten Modus)." },
+            { "type": "ul", "items": [
+              "**Einfacher Modus (Standard):** klare Bezeichnungen, knappe Benachrichtigungen und nur die wichtigsten Alltagskontrollen.",
+              "**Erweiterter Modus:** schaltet **Steuerung** (Beobachtungssitzung, globale Aktionen, Sperrrichtlinie, Netzwerk-Metadaten) und **Diagnose** (Zustand der Erfassungsmodule und technische Details) frei.",
+              "**Designs:** wählen Sie **System**, **Hell** oder **Dunkel**. Unter Windows fügt sich eine abgestimmte 40-px-Titelleiste mit abgerundeten Ecken nahtlos ein.",
+              "**Datenschutzprofile:** *Ausgewogen*, *Privat*, *Besprechung* und *Entwicklung* steuern die Risikobewertung. Sie gewähren keine zusätzlichen Systemrechte und schalten Hardware niemals stillschweigend ab."
+            ] },
+            { "type": "figure", "image": "settings", "caption": "Einstellungsbereich mit Kategoriereitern, Fluent-40×20-Schaltern, Sprachauswahl und Autostart-Status.", "alt": "MicCamWatch v0.24.0 Einstellungsansicht" }
+          ]
+        },
+        {
+          "id": "tray-background",
+          "title": "Fenster schließen vs. Überwachung beenden",
+          "blocks": [
+            { "type": "callout", "tone": "tip", "title": "Die residente Engine bleibt aktiv", "text": "Das Schließen des MicCamWatch-Desktopfensters **beendet nicht** die Hintergrundüberwachung und hebt aktive Schutzmaßnahmen nicht auf. Öffnen Sie das Fenster erneut über das Symbol im Infobereich bzw. der Menüleiste oder mit `mcw tray open`." },
+            { "type": "p", "text": "Um die Überwachung vollständig zu stoppen, wählen Sie **Beenden** im Tray-Menü oder führen Sie `mcw tray stop` aus — denken Sie daran, dass das Beenden des Trays aktive Schutzmaßnahmen nicht automatisch entfernt." },
+            { "type": "figure", "image": "tray", "caption": "Historisches französisches natives Windows-Tray-Menü (v0.22.2). Das Menü bietet sofortigen Status, Schutzschalter, Profile und das erneute Öffnen des Fensters.", "alt": "Natives Windows-Tray-Menü von MicCamWatch auf Französisch" }
+          ]
+        }
+      ]
+    },
+    "protections": {
+      "navTitle": "Schutz & Steuerung",
+      "title": "Schutz und Steuerung",
+      "summary": "Beobachtung vs. Schutz, Stummschaltung vs. Sperre, Windows-App-Regeln und ehrliche Systemgrenzen.",
+      "description": "Verstehen Sie globale Schutzfunktionen, Regeln für paketierte Windows-Apps, Sitzungssperr-Aktionen und sichere Wiederherstellung in MicCamWatch v{{VERSION}}.",
+      "sections": [
+        {
+          "id": "concepts",
+          "title": "Beobachtung vs. Schutz (und Stummschaltung vs. Verbot)",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**Beobachtung** liest vom Betriebssystem bereitgestellte Signale aus, um Aktivität anzuzeigen. Sie verändert nichts.",
+              "**Schutz** fordert das Betriebssystem ausdrücklich auf, eine unterstützte Einschränkung anzuwenden, und liest anschließend den tatsächlichen Zustand zurück.",
+              "**Mikrofon stummschalten** schaltet einen Audioendpunkt über den Systemmixer stumm. Die Berechtigung einer App zum Aufnehmen wird dadurch **nicht** entzogen, und Exklusiv-/ASIO-Modi können die Software-Stummschaltung umgehen.",
+              "**Kamera verweigern / sperren** deaktiviert den Zugriff auf Ebene des unterstützten Betriebssystems oder USB-Treibers und verhindert in diesem Geltungsbereich das Öffnen neuer Aufnahmeströme."
+            ] }
+          ]
+        },
+        {
+          "id": "per-app",
+          "title": "Schutz pro Anwendung (paketierte Windows-Apps)",
+          "blocks": [
+            { "type": "p", "text": "Unter Windows x64 verwaltet MicCamWatch v{{VERSION}} einzelne Mikrofon- und Kameraberechtigungen für **paketierte Apps** (MSIX, Microsoft Store, AppContainer) über `HKCU\\...\\CapabilityAccessManager\\ConsentStore`." },
+            { "type": "p", "text": "Die Erkennung kombiniert `ConsentStore` mit den installierten `AppxManifest.xml`-Fähigkeiten, sodass kompatible Apps angezeigt werden, **noch bevor** sie jemals auf ein Gerät zugreifen. Nutzen Sie den Filter **Nur kompatible**, um sich auf steuerbare Apps zu konzentrieren." },
+            { "type": "figure", "image": "controls", "caption": "Bereich Steuerung & Schutz pro Anwendung mit aktiver Regel, Hinweis zur globalen Win32-Grenze und Filter „Nur kompatible“.", "alt": "MicCamWatch v0.24.0 Steuerung und Schutz pro Anwendung" },
+            { "type": "callout", "tone": "warn", "title": "Klassische Win32-Desktop-Apps lassen sich nicht einzeln sperren", "text": "Geprüft unter Windows 11 26H2: Das Setzen von `Deny` unter `ConsentStore\\NonPackaged` verhindert **nicht**, dass klassische Win32-Programme über WASAPI Audio aufnehmen. MicCamWatch kennzeichnet Win32-Apps daher nur informativ — verwenden Sie dafür die **globale** Stummschaltung oder Kamerasperre." }
+          ]
+        },
+        {
+          "id": "platform-limits",
+          "title": "Globale Kontrollen im Plattformvergleich",
+          "blocks": [
+            { "type": "table", "headers": ["Steuerung", "Windows x64", "Linux x64 / ARM64", "macOS Intel / Apple Silicon"], "rows": [
+              ["Globale Mikrofon-Stummschaltung", "[[ok:Verfügbar]] (WASAPI-Endpunktwächter)", "[[partial:Teilweise]] (PipeWire-Sitzungsquellen)", "[[partial:Teilweise]] (beschreibbare Eingänge)"],
+              ["Globale Kamerasperre", "[[ok:Verfügbar]] (PnP, UAC-Bestätigung)", "[[partial:Teilweise]] (USB UVC + Polkit-Helfer)", "[[partial:Teilweise]] (manuelles Einschränkungsprofil)"],
+              ["App-spezifische Sperre", "[[partial:Nur Paket-Apps]] (MSIX/Store)", "[[no:Nicht verfügbar]] (wartet auf Live-Qualifikation)", "[[no:Nicht verfügbar]] (durch TCC/SIP geschützt)"],
+              ["Aktionen bei Sitzungssperre", "[[ok:Verfügbar]] (Mikro & opt. Kamera)", "[[partial:Nur Mikro]] (logind-Sitzung)", "[[no:Nicht verfügbar]] (kein öffentliches Sperrsignal)"]
+            ] }
+          ]
+        },
+        {
+          "id": "restoration",
+          "title": "Wiederherstellung nur eigener Änderungen und Konflikte",
+          "blocks": [
+            { "type": "p", "text": "Vor dem Anwenden einer App-Regel oder globalen Kamerasperre speichert MicCamWatch den **exakten Vorzustand** (`previous_value`). Wenn Sie eine Regel entfernen oder auf Zulassen/Einschalten klicken, stellt MicCamWatch **ausschließlich eigene Änderungen** wieder her." },
+            { "type": "p", "text": "War eine App bereits durch Sie, eine Administration oder eine globale Systemrichtlinie gesperrt (`MIC_ROOT = Deny` oder `CAM_ROOT = Deny`), weigert sich MicCamWatch, diese zu überschreiben oder stillschweigend wieder freizugeben. Globale Systemverbote haben stets Vorrang." }
+          ]
+        }
+      ]
+    },
+    "notifications-privacy": {
+      "navTitle": "Hinweise & Datenschutz",
+      "title": "Benachrichtigungen, Verlauf und Datenschutz",
+      "summary": "Einfache vs. detaillierte Hinweise, Signaltöne, lokale Verlaufsrotation und optionale Netzwerk-Metadaten.",
+      "description": "Konfigurieren Sie Benachrichtigungen, synthetisierte Signaltöne, lokale Verlaufsaufbewahrung und optionale lokale Netzwerk-Metadatenkorrelation in MicCamWatch.",
+      "sections": [
+        {
+          "id": "notifications",
+          "title": "Start- und Stopp-Benachrichtigungen",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch v{{VERSION}} sendet moderne native Hinweise mit dem offiziellen MicCamWatch-Symbol (`ToastGeneric` mit `appLogoOverride` unter Windows, `org.freedesktop.Notifications` unter Linux, nativer Helper unter macOS)." },
+            { "type": "ul", "items": [
+              "**Einfache Benachrichtigungen (Standard):** klare, verständliche Formulierungen, z. B. *„Kamera aktiv — Zoom Workplace verwendet Ihre Kamera.“*",
+              "**Detaillierte Benachrichtigungen (optional):** ergänzen technische Metadaten (PID, Elternprozess, Risiko, Sicherheit der Erkennung, Signaturstatus). Aktivierung in den Einstellungen oder Test via `mcw notifications test --detailed`.",
+              "**Hinweise pausieren:** pausiert Benachrichtigungen vorübergehend (1–10.080 Minuten), ohne Beobachtung oder Schutz zu unterbrechen."
+            ] }
+          ]
+        },
+        {
+          "id": "sounds",
+          "title": "Eigene synthetisierte Signaltöne",
+          "blocks": [
+            { "type": "p", "text": "Optionale sanfte Sinustöne werden direkt im Arbeitsspeicher erzeugt (keine mitgelieferten Audiodateien) — mit einer Abklingzeit von 4 Sekunden je Ereignistyp. Mikrofonstart, Kamerastart, Stopp (standardmäßig aus) und Schutzergebnisse lassen sich einzeln ein- oder ausschalten." }
+          ]
+        },
+        {
+          "id": "history-storage",
+          "title": "Lokaler Verlauf und Rotation",
+          "blocks": [
+            { "type": "p", "text": "Bei aktiviertem Verlauf schreibt MicCamWatch Ereignis-Metadaten (Zeitstempel, Ressource, Aktion, App-Name, PID) in eine rotierende lokale JSONL-Datei (`history.jsonl`). Änderungen an App-Regeln werden getrennt in `app-rules-history.jsonl` gespeichert." },
+            { "type": "p", "text": "Den genauen Dateipfad zeigt `mcw history path`; gespeicherte Einträge können Sie jederzeit auf der Seite **Verlauf** oder mit `mcw history clear` löschen." }
+          ]
+        },
+        {
+          "id": "network-correlation",
+          "title": "Optionale lokale Netzwerkkorrelation",
+          "blocks": [
+            { "type": "p", "text": "Standardmäßig deaktiviert (`network_correlation_enabled = false`), zählt diese optionale Funktion aktive TCP/UDP-Sockets von aktiven Mikrofon- oder Kamera-PIDs über `iphlpapi.dll` (Windows) bzw. `/proc/net` (Linux). Unter macOS ist sie ohne erhöhte Rechte nicht verfügbar." },
+            { "type": "callout", "tone": "warn", "title": "Netzwerkaktivität beweist keine Ton- oder Bildübertragung", "text": "Viele Programme halten Hintergrundverbindungen für Chat, Synchronisation oder Updates offen. Gleichzeitige Netzwerk-Metadaten und Mikrofon-/Kameraaktivität sind lediglich ein diagnostischer Anhaltspunkt — MicCamWatch untersucht niemals Paket-Inhalte." }
+          ]
+        },
+        {
+          "id": "privacy-guarantees",
+          "title": "Datenschutzgarantien und externe Anfragen",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**Keine Medienaufzeichnung:** MicCamWatch öffnet niemals Mikrofon-Audiopuffer oder Webcam-Bilder.",
+              "**Keine Telemetrie und keine Konten:** keine Analysen, keine Absturzberichte an Server, kein Cloud-Backend.",
+              "**Nur ausdrückliche Updateprüfungen:** MicCamWatch kontaktiert GitHub Releases ausschließlich dann, wenn automatische Updateprüfungen aktiviert sind oder Sie `mcw update` ausführen.",
+              "**Vollständige Erklärung:** lesen Sie die geprüften Hinweise auf der Seite [Datenschutz](/{lang}/privacy)."
+            ] }
+          ]
+        }
+      ]
+    },
+    "cli": {
+      "navTitle": "CLI & Automatisierung",
+      "title": "CLI und Automatisierung",
+      "summary": "Geprüfte `mcw`-Befehle für Überwachung, Skripte, Diagnose und App-Regeln.",
+      "description": "Referenz für MicCamWatch v{{VERSION}} CLI-Befehle: status, watch, top, doctor, tray, busy, rules, privacy-lock und notifications.",
+      "sections": [
+        {
+          "id": "essentials",
+          "title": "Wichtige Befehle",
+          "blocks": [
+            { "type": "p", "text": "Die globalen Optionen `--lang en|fr|de|es|ja|zh|ru` und `--config PATH` können jedem Unterbefehl vorangestellt werden. Bei portablen Windows-Installationen verwenden Sie `.\\mcw.exe`." },
+            { "type": "table", "headers": ["Befehl", "Zweck"], "rows": [
+              ["`mcw status`", "Aktuell aktive Mikrofon- und Kamerazugriffe ausgeben."],
+              ["`mcw status --json`", "Strukturierte JSON-Ausgabe für Skripte und externe Monitore erzeugen."],
+              ["`mcw watch`", "START-/UPDATE-/STOP-Ereignisse bis Strg+C streamen (unterstützt `--notify`, `--sound`, `--json`, `--log PATH`)."],
+              ["`mcw top`", "Interaktives Live-Dashboard im Terminal starten."],
+              ["`mcw doctor`", "Selbstdiagnose der Erfassungsmodule ausführen und Plattformgrenzen melden."],
+              ["`mcw tray`", "Einzelinstanz-Dienst für das native Tray bzw. die Menüleiste starten."],
+              ["`mcw tray open`", "Das Flutter-Desktopfenster über die laufende Engine öffnen oder wieder öffnen."],
+              ["`mcw busy`", "Erklären, warum ein Mikrofon oder eine Kamera belegt wirkt, inklusive `Ready`-Einträgen und Lücken."],
+              ["`mcw rules apps`", "Erkannte Apps auflisten, die für App-spezifische Datenschutzregeln infrage kommen."],
+              ["`mcw privacy-lock status`", "Unabhängige Zustände für Mikrofon-Stummschaltung, Kamerasperre und globale Systemverbote anzeigen."],
+              ["`mcw notifications test`", "Eine native Testbenachrichtigung senden (`--detailed` ergänzt technische Felder)."]
+            ] }
+          ]
+        },
+        {
+          "id": "examples",
+          "title": "Häufige Arbeitsabläufe",
+          "blocks": [
+            { "type": "code", "lang": "sh", "content": "# Status als JSON prüfen (Exit 0 = nichts beobachtet, 1 = passender Zugriff, 2 = Fehler)\nmcw status --json\n\n# Ereignisse in eine lokale JSONL-Datei mitschreiben\nmcw watch --interval 500 --json --log events.jsonl\n\n# Fähigkeiten und Regeln pro App prüfen\nmcw rules capabilities\nmcw rules apps --json\nmcw rules list\n\n# Belegte Geräte und koordinierten Sperrzustand diagnostizieren\nmcw busy --json\nmcw privacy-lock status --json\n\n# Native Benachrichtigungen testen (einfach vs. detailliert)\nmcw notifications test\nmcw notifications test --detailed" },
+            { "type": "p", "text": "Die Verwaltung von Regeln über die CLI verwendet eindeutige Kennungen (niemals geratene Namen):" },
+            { "type": "code", "lang": "sh", "content": "mcw rules block --app <PFN> --resource camera --duration 120\nmcw rules remove --id <RULE_ID>\nmcw rules expire" }
+          ]
+        },
+        {
+          "id": "tui-figure",
+          "title": "Terminal-Dashboard (`mcw top`)",
+          "blocks": [
+            { "type": "p", "text": "In `mcw top` steuern Sie über `m` (Mikrofon-Stummschaltung umschalten), `b` (Kamera sperren), `a` (Kamera zulassen), `k` (ausgewählte PID nach doppelter Bestätigung beenden), `r` (aktualisieren) und `q` / `Esc` (beenden)." },
+            { "type": "figure", "image": "top", "caption": "Echte ConPTY-Aufnahme von `mcw top` (historische Ausgabe eines französischen CI-Runners ohne physische Geräte).", "alt": "Interaktives Terminal-Dashboard mcw top von MicCamWatch" }
+          ]
+        },
+        {
+          "id": "scripting",
+          "title": "Exit-Codes und Integration",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**Exit `0`:** keine passende Aufnahme beobachtet (kein Beweis, dass keine unbeobachtbare Aufnahme stattfindet).",
+              "**Exit `1`:** mindestens ein passender Aufnahmezugriff wurde beobachtet (oder PID wird bei `explain` aktuell nicht beobachtet).",
+              "**Exit `2`:** Fehler oder nicht verfügbare Abdeckung durch die Erfassungsmodule.",
+              "Die vollständige Optionsspezifikation finden Sie in [docs/USAGE.md]({repo}/blob/main/docs/USAGE.md) und [src/frontends/cli.rs]({repo}/blob/main/src/frontends/cli.rs)."
+            ] }
+          ]
+        }
+      ]
+    },
+    "compatibility": {
+      "navTitle": "Kompatibilität",
+      "title": "Plattformkompatibilität",
+      "summary": "Funktionsverfügbarkeit unter Windows x64, Linux x64/ARM64 sowie macOS Intel/Apple Silicon.",
+      "description": "Exakte Funktionsmatrix für MicCamWatch v{{VERSION}} unter Windows x64, Linux x64, Linux ARM64, macOS Intel und macOS Apple Silicon.",
+      "sections": [
+        {
+          "id": "matrix",
+          "title": "Funktionsmatrix",
+          "blocks": [
+            { "type": "table", "headers": ["Funktion", "Windows x64", "Linux x64", "Linux ARM64", "macOS Intel", "macOS Apple Silicon"], "rows": [
+              ["Bestätigte Basis", "Windows 10 / 11", "glibc 2.35+", "glibc 2.35+", "macOS 15+", "macOS 15+"],
+              ["Mikrofonbeobachtung", "[[ok:Verfügbar]]", "[[ok:Verfügbar]] (PipeWire)", "[[ok:Verfügbar]] (PipeWire)", "[[ok:Verfügbar]] (CoreAudio)", "[[ok:Verfügbar]] (CoreAudio)"],
+              ["Kamerabeobachtung", "[[ok:Verfügbar]]", "[[partial:Teilweise]] (PipeWire/V4L2)", "[[partial:Teilweise]] (PipeWire/V4L2)", "[[partial:Nur Gerät]]", "[[partial:Nur Gerät]]"],
+              ["App-spezifische Sperre", "[[partial:Nur Paket-Apps]]", "[[no:Nicht verfügbar]]", "[[no:Nicht verfügbar]]", "[[no:Nicht verfügbar]]", "[[no:Nicht verfügbar]]"],
+              ["Globale Mikrofon-Stummschaltung", "[[ok:Verfügbar]]", "[[partial:PipeWire-Quelle]]", "[[partial:PipeWire-Quelle]]", "[[partial:Beschreibbarer Eingang]]", "[[partial:Beschreibbarer Eingang]]"],
+              ["Globale Kamerasperre", "[[ok:Verfügbar]] (UAC)", "[[partial:USB UVC + Polkit]]", "[[partial:USB UVC + Polkit]]", "[[partial:Manuelles Profil]]", "[[partial:Manuelles Profil]]"],
+              ["Netzwerk-Metadaten (opt-in)", "[[ok:Verfügbar]]", "[[partial:Gleicher Benutzer]]", "[[partial:Gleicher Benutzer]]", "[[no:Nicht verfügbar]]", "[[no:Nicht verfügbar]]"],
+              ["Native Benachrichtigungen", "[[ok:Verfügbar]]", "[[info:Berechtigung/Dienst]]", "[[info:Berechtigung/Dienst]]", "[[info:Berechtigung]]", "[[info:Berechtigung]]"],
+              ["Flutter-Desktop-UI", "[[ok:Verfügbar]]", "[[info:GTK3 + EGL]]", "[[info:GTK3 + EGL]]", "[[ok:Verfügbar]]", "[[ok:Verfügbar]]"]
+            ] }
+          ]
+        },
+        {
+          "id": "qualification",
+          "title": "Software- vs. Hardware-Qualifikation",
+          "blocks": [
+            { "type": "callout", "tone": "info", "title": "CI-Builds zertifizieren nicht jedes physische Gerät", "text": "GitHub Actions prüft Kompilierung, Paketierung und ausgewählte Software-Abläufe über alle fünf Ziele hinweg. Die physische Qualifikation deckt nicht jede Webcam, jedes USB-Headset, jedes Raspberry-Pi-/SBC-Board, jedes Linux-GPU-/Wayland-Setup und jedes macOS-Ruhezustands-/Benachrichtigungsszenario ab." },
+            { "type": "p", "text": "Ausführliche Nachweise zum Release und historische Testläufe werden in [docs/VALIDATION.md]({repo}/blob/main/docs/VALIDATION.md) und [docs/RELEASE_0.24.0_NOTES.md]({repo}/blob/main/docs/RELEASE_0.24.0_NOTES.md) gepflegt." }
+          ]
+        }
+      ]
+    },
+    "troubleshooting": {
+      "navTitle": "Fehlerbehebung & FAQ",
+      "title": "Fehlerbehebung und FAQ",
+      "summary": "Praktische Lösungen für Erkennung, unbekannte Zustände, Tray, Benachrichtigungen, Autostart und Fehlerberichte.",
+      "description": "Lösen Sie häufige Probleme mit MicCamWatch und finden Sie Antworten auf oft gestellte Fragen.",
+      "sections": [
+        {
+          "id": "common-issues",
+          "title": "Häufige Probleme beheben",
+          "blocks": [
+            { "type": "faq", "items": [
+              { "q": "MicCamWatch erkennt eine Anwendung nicht", "a": "Führen Sie `mcw doctor` aus, um den Zustand der Erfassungsmodule zu prüfen. Manche virtuellen Treiber, exklusiven Audiopfade oder Sandbox-Backends umgehen öffentliche Systemsignale. Stellen Sie unter Linux sicher, dass die App über PipeWire läuft." },
+              { "q": "Der Kamerastatus zeigt Unbekannt", "a": "Eine Beobachtungslücke oder eine nicht verfügbare Sensor-API hat verhindert, einen aktiven oder inaktiven Zustand zu bestätigen. Öffnen Sie **Diagnose** im erweiterten Modus oder führen Sie `mcw busy` aus, um den genauen Grund anzuzeigen." },
+              { "q": "Das Mikrofon erscheint aktiv, aber es wird keine App genannt", "a": "Mitunter bestätigt das Betriebssystem einen Audiostrom, ohne eine verifizierbare Prozess-ID bereitzustellen. MicCamWatch erfindet dann keinen Anwendungsnamen. Prüfen Sie **Verlauf** und `mcw status --json`." },
+              { "q": "Eine App lässt sich nicht einzeln sperren", "a": "Unter Windows unterstützen nur paketierte MSIX-/Store-/AppContainer-Apps native Einzelregeln im `ConsentStore`. Klassische Win32-Apps werden nur informativ markiert — nutzen Sie für sie die globale Stummschaltung oder Kamerasperre. Unter Linux und macOS ist eine App-spezifische Sperre nicht verfügbar." },
+              { "q": "Das Tray-Symbol erscheint nicht", "a": "Prüfen Sie unter Windows den Überlaufpfeil (`^`) in der Taskleiste. Vergewissern Sie sich unter Linux, dass Ihr Desktop einen StatusNotifierItem-Host bereitstellt (z. B. die AppIndicator-Erweiterung unter GNOME). Prüfen Sie den Dienst mit `mcw tray status`." },
+              { "q": "Das grafische Fenster öffnet sich nicht", "a": "Führen Sie `mcw tray open` im Terminal aus, um eventuelle Startfehler zu sehen. Prüfen Sie unter Linux innerhalb einer grafischen Sitzung, ob GTK 3, EGL und `libgles2` installiert sind." },
+              { "q": "Es erscheinen keine Benachrichtigungen", "a": "Prüfen Sie, ob Hinweise aktiviert und nicht pausiert sind (`mcw notifications status`), kontrollieren Sie den Modus „Bitte nicht stören“ / Fokus des Systems und führen Sie `mcw notifications test` aus. Stellen Sie unter Linux sicher, dass ein Benachrichtigungsdienst läuft." },
+              { "q": "Der Autostart funktioniert nicht", "a": "Prüfen Sie **Einstellungen → Start** oder `mcw autostart status`. Vergewissern Sie sich unter Windows im Task-Manager → Autostart-Apps, dass MicCamWatch dort nicht deaktiviert wurde. v{{VERSION}} behebt Abweichungen bei älteren wörtlichen `\\\\?\\`-Run-Schlüsseln." },
+              { "q": "Ein Gerät erscheint als belegt", "a": "Führen Sie `mcw busy` aus, um bestätigte aktive Apps von inaktiven `Ready`-Handles und Beobachtungslücken zu trennen. MicCamWatch beendet Anwendungen niemals automatisch, sofern dies nicht ausdrücklich per Richtlinie konfiguriert wurde." },
+              { "q": "Eine Systemschutzmaßnahme blockiert meine Kamera", "a": "Führen Sie `mcw privacy-lock status` aus, um zu sehen, ob MicCamWatch die Sperre hält oder ob eine globale Windows-/Admin-Richtlinie gesetzt ist. MicCamWatch überschreibt niemals eine bereits bestehende Benutzer- oder Systemsperre." },
+              { "q": "Wie hebe ich eine Schutzmaßnahme wieder auf?", "a": "Nutzen Sie **Zulassen** / **Stummschaltung aufheben** in Übersicht, Steuerung oder dem Tray-Menü, oder entfernen Sie die Einzelregel unter **Schutz pro Anwendung**. Per CLI: `mcw unmute`, `mcw camera allow` oder `mcw rules remove --id <RULE_ID>`." },
+              { "q": "Wie aktualisiere ich sicher?", "a": "Geben Sie eigene Schutzmaßnahmen frei, beenden Sie das Tray (`mcw tray stop`), prüfen Sie die Prüfsumme des neuen Pakets auf [Download](/{lang}/download) und aktualisieren Sie per MSI (Windows), Hybrid-Bundle-Skript (Linux) oder vollständigem Austausch in `/Applications` (macOS)." },
+              { "q": "Wie erfasse ich Diagnosedaten ohne private Informationen offenzulegen?", "a": "Führen Sie `mcw doctor --json` aus und prüfen Sie die Ausgabe vor der Weitergabe. Entfernen Sie persönliche Benutzernamen, lokale Dateipfade, Geräteseriennummern und unbeteiligte App-Namen." },
+              { "q": "Wie melde ich ein Problem?", "a": "Erstellen Sie ein [GitHub-Issue]({repo}/issues) mit Ihrer MicCamWatch-Version, Betriebssystemversion, Installationsart (MSI/ZIP/DMG/TAR.GZ), Schritten zur Reproduktion und bereinigten Diagnosedaten." }
+            ] }
+          ]
+        },
+        {
+          "id": "faq",
+          "title": "Kurze FAQ",
+          "blocks": [
+            { "type": "faq", "items": [
+              { "q": "Zeichnet MicCamWatch mein Mikrofon oder meine Kamera auf?", "a": "Nein. Es liest ausschließlich Metadaten-Signale des Betriebssystems und zeichnet niemals Ton, Video oder Bilder auf." },
+              { "q": "Ist es kostenlos und Open Source?", "a": "Ja. MicCamWatch wird unter der MIT-Lizenz mit vollständigem Quellcode auf GitHub veröffentlicht." },
+              { "q": "Schaltet das Schließen des Fensters den Schutz aus?", "a": "Nein. Überwachung und übernommene Schutzmaßnahmen bleiben in der residenten Engine aktiv, bis Sie sie ausdrücklich freigeben oder das Tray beenden." },
+              { "q": "Kann ich es ohne GitHub nutzen?", "a": "Ja. Diese Dokumentation deckt Installation, Alltagsnutzung, Steuerung, CLI und Fehlerbehebung ab. Downloads liegen mit SHA-256-Prüfung auf GitHub Releases." }
+            ] }
+          ]
+        }
+      ]
+    },
+    "architecture": {
+      "navTitle": "Architektur & Devs",
+      "title": "Architektur und Entwicklerüberblick",
+      "summary": "Wie Rust-Engine, native Integrationen, Flutter-UI, IPC v10 und CLI zusammenspielen.",
+      "description": "Überblick über die Architektur von MicCamWatch v{{VERSION}}: Rust-Engine, native Systemintegrationen, Flutter-Desktop-UI, lokales IPC v10 und Links zur Mitarbeit.",
+      "sections": [
+        {
+          "id": "diagram",
+          "title": "Systemarchitektur",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch trennt privilegierte oder betriebssystemspezifische Beobachtung und Durchsetzung von den Benutzeroberflächen. Die **Rust-Engine** besitzt jedes Erfassungsmodul, jede Regel, jede Benachrichtigung und jeden Wiederherstellungsdatensatz; das **Flutter-Fenster**, das **native Tray** und **CLI/TUI** sind schlanke Clients." },
+            { "type": "figure", "image": "architecture", "caption": "Lokales Architekturdiagramm von MicCamWatch v{{VERSION}} (passt sich automatisch an helles und dunkles Design an).", "alt": "Architekturdiagramm von den System-APIs zur Rust-Kern-Engine, dem lokalen Speicher, IPC v10, Flutter-UI, nativem Tray und CLI" }
+          ]
+        },
+        {
+          "id": "components",
+          "title": "Kernschichten",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**Rust-Kern-Engine (`src/`):** Beobachtungsmodule, Richtlinien-Engine, App-Regeln (`src/rules.rs`), Wächter für eigene Wiederherstellung, Klangsynthesizer (`src/sound_alerts.rs`) und optionale Netzwerk-Socket-Metadaten (`src/network_correlation.rs`).",
+              "**Native Integrationen:** Win32 / WASAPI / Media Foundation / WinRT unter Windows; PipeWire / V4L2 / Polkit-Helfer unter Linux; eingebetteter Swift-Helper für CoreAudio / CoreMediaIO und AppKit unter macOS.",
+              "**Flutter-Desktop-UI (`desktop/flutter/`):** eigener Prozess mit Kommunikation über lokales IPC, gestaltet nach dem gemeinsamen Designsystem (`docs/DESIGN_SYSTEM.md`) in sieben Sprachen.",
+              "**Natives Tray / Menüleiste:** Win32-Infobereich (`mcw-tray.exe`), Linux StatusNotifierItem und macOS-AppKit-Statusmenü.",
+              "**Lokales IPC v10:** authentifizierte Pipe bzw. Socket pro Benutzer mit begrenzten Frames und additiven `tools`-Erweiterungen.",
+              "**CLI & TUI:** `mcw`-Unterbefehle mit strukturierter JSON-/JSONL-Ausgabe sowie das interaktive Dashboard `mcw top`.",
+              "**Lokale Konfiguration & Verlauf:** `settings.toml`, `privacy-settings.toml` (rollback-sichere M3-Nebendatei), `app-rules.json`, `history.jsonl` und `app-rules-history.jsonl`."
+            ] }
+          ]
+        },
+        {
+          "id": "contributing",
+          "title": "Quellcode und Mitwirken",
+          "blocks": [
+            { "type": "p", "text": "Diese Website ergänzt GitHub, damit alltägliche Nutzer niemals ein Repository durchsuchen müssen. Entwickler und Mitwirkende finden alle technischen Verträge, Bauanleitungen, Tests und die Roadmap auf GitHub:" },
+            { "type": "links", "items": [
+              { "label": "Quellcode (GitHub)", "href": "{repo}" },
+              { "label": "docs/ARCHITECTURE.md", "href": "{repo}/blob/main/docs/ARCHITECTURE.md" },
+              { "label": "docs/DESIGN_SYSTEM.md", "href": "{repo}/blob/main/docs/DESIGN_SYSTEM.md" },
+              { "label": "docs/PER_APP_RULES.md", "href": "{repo}/blob/main/docs/PER_APP_RULES.md" },
+              { "label": "docs/ROADMAP.md", "href": "{repo}/blob/main/docs/ROADMAP.md" },
+              { "label": "Issues", "href": "{repo}/issues" }
+            ] }
+          ]
+        }
+      ]
+    }
+  }
+}

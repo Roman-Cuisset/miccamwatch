@@ -69,8 +69,10 @@ function localizedPath(code, suffix = '') {
   return `/${code}/${suffix}`;
 }
 
+import { docPageFiles } from './docs-manifest.mjs';
+
 export const indexablePages = ['index.html', 'features.html', 'download.html',
-  'documentation.html', 'news.html', 'privacy.html', 'reference.html'];
+  'documentation.html', 'news.html', 'privacy.html', 'reference.html', ...docPageFiles];
 const pageSuffix = (filename) => filename === 'index.html' ? '' : filename.slice(0, -5);
 
 export function languageLinks(code, filename) {
@@ -100,7 +102,7 @@ export function pageMetadata(origin, code, filename = 'index.html') {
   if (!origin) return '';
   const suffix = pageSuffix(filename);
   const canonical = `${origin}${localizedPath(code, suffix)}`;
-  const image = `${origin}/assets/share-v0222.png`;
+  const image = `${origin}/assets/share-v024.png`;
   const links = languages.map((language) => `<link rel="alternate" hreflang="${htmlLanguage(language.code)}" href="${origin}${localizedPath(language.code, suffix)}">`);
   const metadata = [
     `<link rel="canonical" href="${canonical}">`,
@@ -116,6 +118,16 @@ export function pageMetadata(origin, code, filename = 'index.html') {
       '@type': 'WebSite',
       name: 'MicCamWatch',
       alternateName: 'MCW',
+      url: canonical,
+    })}</script>`);
+    metadata.push(`<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'MicCamWatch',
+      applicationCategory: 'SecurityApplication',
+      operatingSystem: 'Windows 10, Windows 11, Linux, macOS 15+',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      license: 'https://github.com/Roman-Cuisset/miccamwatch/blob/main/LICENSE',
       url: canonical,
     })}</script>`);
   }

@@ -1,0 +1,500 @@
+{
+  "ui": {
+    "menuLabel": "ドキュメント",
+    "searchLabel": "ドキュメントを検索",
+    "searchPlaceholder": "ドキュメントを検索…",
+    "searchEmpty": "一致するトピックが見つかりませんでした。",
+    "onThisPage": "このページの内容",
+    "previous": "前へ",
+    "next": "次へ",
+    "pagination": "ドキュメントナビゲーション",
+    "readGuide": "ガイドを読む",
+    "startHere": "「はじめに」から読む",
+    "copy": "コピー",
+    "copied": "コピーしました"
+  },
+  "groups": {
+    "start": "導入と日常の使い方",
+    "control": "保護とプライバシー",
+    "reference": "リファレンスと技術情報"
+  },
+  "hub": {
+    "kicker": "ドキュメント",
+    "title": "MicCamWatch を使うためのすべて",
+    "lead": "日常的に使う方向けのわかりやすいガイドと、上級者向けの簡潔なリファレンスをまとめました。インストール、状態の見方、保護機能の管理、トラブルシューティングまで、このサイト上で完結できます。",
+    "navTitle": "ドキュメントホーム",
+    "techTitle": "ソースコードや詳細な技術仕様をお探しですか？",
+    "techText": "詳細な技術仕様、検証レポート、および Issue の管理は [GitHub]({repo}) と既存の[技術リファレンス](/{lang}/reference)で公開しています。"
+  },
+  "pages": {
+    "getting-started": {
+      "navTitle": "はじめに",
+      "title": "はじめに",
+      "summary": "MicCamWatch が何を観測し、各ステータスが何を意味するか、そして初回起動の手順を説明します。",
+      "description": "MicCamWatch の仕組み、マイクとカメラのステータスの読み方、数分で使い始めるための手順を確認できます。",
+      "sections": [
+        {
+          "id": "what-it-is",
+          "title": "MicCamWatch とは",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch は、どのアプリケーションが**マイク**と**カメラ**を使用しているかをリアルタイムで表示する、無料のオープンソースデスクトップアプリです。お使いのコンピューター上でローカルに動作し、音声、映像、スクリーンショットを記録することは一切ありません。" },
+            { "type": "ul", "items": [
+              "**システム信号を観測:** OS のネイティブ API（Windows では WASAPI と Media Foundation、Linux では PipeWire/V4L2、macOS では CoreAudio/CoreMediaIO）を読み取ります。",
+              "**ローカルで通知:** キャプチャの開始時と停止時に、任意のネイティブデスクトップ通知や穏やかな合成チャイムでお知らせします。",
+              "**OS 標準の制御機能を提供:** 対応するマイク入力のミュート、対応カメラのブロック、互換性のある Windows パッケージアプリ向けのアプリ別ルール管理を行います。",
+              "**すべてをお使いの端末内に保持:** 設定、ルール、任意の履歴はローカルファイルに保存され、テレメトリ送信はゼロです。"
+            ] }
+          ]
+        },
+        {
+          "id": "cannot-guarantee",
+          "title": "保証できないこと",
+          "blocks": [
+            { "type": "callout", "tone": "warn", "title": "観測されないことは、動作していない証明にはなりません", "text": "OS、ドライバー、または仮想カメラが公開 API からキャプチャ動作を隠している場合、MicCamWatch はそれを検出できません。アクティビティ状態とあわせて、必ずコレクターの健全性も確認してください。" },
+            { "type": "ul", "items": [
+              "音声ストリーム、カメラのフレーム、ネットワークパケットの内容を検査することはありません。",
+              "カーネルドライバーのインストール、他アプリへのコードインジェクション、OS のセキュリティ境界（TCC、SIP、SmartScreen、Gatekeeper）の回避は行いません。",
+              "macOS では、カメラの動作は**デバイス単位**で報告され、どのアプリが撮影しているかまでは特定されません。",
+              "Windows では、従来のデスクトップアプリ（Win32）を ConsentStore 経由で個別にブロックすることはできません。これらには全体の制御機能をご利用ください。"
+            ] }
+          ]
+        },
+        {
+          "id": "statuses",
+          "title": "ステータスの見方",
+          "blocks": [
+            { "type": "p", "text": "マイクおよびカメラの各カードでは、アイコン・色・わかりやすいテキストラベルを組み合わせており、確認済みの使用状況と不完全な信号を明確に見分けられます。" },
+            { "type": "table", "headers": ["ステータス", "意味", "必要な対応"], "rows": [
+              ["[[active:アクティブ]]", "OS からキャプチャ動作が確認済みとして報告されています。", "表示されているアプリ名と経過時間を確認してください。心当たりがない場合はミュートまたはブロックしてください。"],
+              ["[[partial:準備完了]]", "パイプラインまたはデバイスハンドルは開いていますが、実際のキャプチャ動作は確認されていません。", "アプリが待機状態のときによく見られる正常な状態です。音声や映像が流れている証拠ではありません。"],
+              ["[[no:不明]]", "アクティブか待機状態かを確定するための十分な情報をコレクターが取得できていません。", "**診断**を開くか、`mcw doctor` を実行して監視範囲が不完全な理由を確認してください。"],
+              ["[[info:利用不可]]", "監視または制御に必要な OS の情報源やヘルパーが存在しないか、アクセスが拒否されています。", "アクセス許可、PipeWire やヘルパーの設定、ハードウェアの利用可否を確認してください。"]
+            ] }
+          ]
+        },
+        {
+          "id": "first-launch",
+          "title": "ダウンロードと初回起動",
+          "blocks": [
+            { "type": "ol", "items": [
+              "[ダウンロード](/{lang}/download)ページを開き、お使いの OS と CPU アーキテクチャに対応する公式パッケージを選択します。",
+              "実行する前に `SHA256SUMS` でファイルのチェックサムを検証してください。手順は[インストールガイド](/{lang}/docs/installation)に従います。",
+              "**スタートメニュー**（Windows）、**アプリケーション / Finder**（macOS）、または**デスクトップランチャー** / `mcw tray open`（Linux）から MicCamWatch を起動します。",
+              "**概要**画面が開き、マイクとカメラのステータスカードが並んで表示されます。"
+            ] },
+            { "type": "figure", "image": "overview", "caption": "MicCamWatch v{{VERSION}} の概要画面（選択したライトまたはダークテーマに適応します）。表示されているアプリ名はデモ用の例です。", "alt": "MicCamWatch v0.24.0 の概要画面。アクティブなマイク・カメラカードと観測されたアプリ一覧を表示" }
+          ]
+        },
+        {
+          "id": "settings-alerts",
+          "title": "設定と初回通知",
+          "blocks": [
+            { "type": "p", "text": "左サイドバーから**設定**を開くと、テーマ（システム、ライト、ダーク）、表示モード（シンプル表示または詳細表示）、表示言語（7言語）、自動起動、通知設定を選択できます。" },
+            { "type": "p", "text": "通知は初期状態で有効になっており、簡潔で読みやすいモード（例：*「Zoom Workplace がカメラを使用しています。」*）で表示されます。OS が MicCamWatch のアラートを正しく表示するか確認するには、ターミナルで `mcw notifications test` を実行してください。" }
+          ]
+        }
+      ]
+    },
+    "installation": {
+      "navTitle": "インストールと更新",
+      "title": "インストールと更新",
+      "summary": "Windows、Linux、macOS 向けの公式セットアップ、検証、更新、アンインストール手順。",
+      "description": "Windows、Linux、macOS で MicCamWatch v{{VERSION}} をインストール、検証、更新、および安全にアンインストールする方法。",
+      "sections": [
+        {
+          "id": "verify",
+          "title": "ダウンロードファイルの検証",
+          "blocks": [
+            { "type": "p", "text": "GitHub 上の各リリースには `SHA256SUMS` とビルドプロヴェナンスのアテステーションが付属しています。インストールする前に、お使いのシステムとアーキテクチャに一致する正確なファイルを必ず検証してください。" },
+            { "type": "code", "lang": "powershell", "content": "# Windows PowerShell\nGet-FileHash .\\miccamwatch-hybrid-windows-x86_64.msi -Algorithm SHA256" },
+            { "type": "code", "lang": "sh", "content": "# Linux\nsha256sum --check --ignore-missing SHA256SUMS\n\n# macOS\nshasum -a 256 miccamwatch-hybrid-macos-aarch64.dmg" },
+            { "type": "p", "text": "**v{{VERSION}}** の正確なハッシュ値とファイルサイズは[ダウンロード](/{lang}/download#sha256)ページに掲載しています。" }
+          ]
+        },
+        {
+          "id": "windows",
+          "title": "Windows (x64)",
+          "blocks": [
+            { "type": "h3", "text": "方法 1 — 公式 MSI インストーラー（推奨）" },
+            { "type": "p", "text": "`miccamwatch-hybrid-windows-x86_64.msi` をダウンロードし、通常のユーザーアカウントで実行します。`%LOCALAPPDATA%\\Programs\\MicCamWatch` 配下にインストールされ、ユーザーの `PATH` に追加されるほか、Flutter ウィンドウを開くスタートメニューショートカットが作成されます。" },
+            { "type": "h3", "text": "方法 2 — ポータブル ZIP" },
+            { "type": "p", "text": "`miccamwatch-hybrid-windows-x86_64.zip` アーカイブ**全体**を、自身が所有するフォルダーに展開してください。`mcw.exe`、`mcw-tray.exe`、`miccamwatch-bundle.json`、および `desktop/` フォルダーは必ず同じ場所にまとめておきます。ポータブル版は `PATH` を編集しません。" },
+            { "type": "h3", "text": "方法 3 — WinGet" },
+            { "type": "callout", "tone": "info", "title": "WinGet の状況：v{{WINGET_VERSION}} が登録済み（v{{VERSION}} は承認待ち）", "text": "現在 WinGet カタログに登録されているのは **v{{WINGET_VERSION}}** です。**v{{VERSION}}** への更新は [microsoft/winget-pkgs#517433]({wingetPr}) でオープン中となっています。v{{VERSION}} に WinGet を使用する場合は、そのプルリクエストがマージされてからにしてください。" },
+            { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
+            { "type": "h3", "text": "自動起動、更新、アンインストール" },
+            { "type": "ul", "items": [
+              "**自動起動:** 初期設定では無効です。**設定 → 起動** または `mcw autostart enable` で有効化できます。v{{VERSION}} では従来の逐語的パス（`\\\\?\\`）がクリーンに正規化されます。",
+              "**更新やアンインストールの前に:** プログラムが管理しているマイクやカメラの保護を明示的に解除し（`mcw unmute`、`mcw camera allow`、必要であれば一時的なアプリ別ルールも削除）、その後トレイを終了します（`mcw tray stop`）。",
+              "**MSI のアップグレードと削除:** 新しい MSI を実行してアップグレードするか、**Windows の設定 → アプリ**からアンインストールします。v0.24.0 から v0.23.0 への直接の MSI ダウングレードはブロックされるため、先に v0.24.0 をアンインストールしてください（`%APPDATA%` および `%LOCALAPPDATA%` 内のローカルデータは保持されます）。",
+              "**未署名バイナリ:** Windows 実行ファイルおよび MSI には Authenticode 署名がありません。SmartScreen が警告を表示する場合がありますが、プラットフォームの保護機能は有効なまま維持し、むやみにウイルス対策ソフトの除外設定を追加しないでください。"
+            ] }
+          ]
+        },
+        {
+          "id": "linux",
+          "title": "Linux (x64 & ARM64)",
+          "blocks": [
+            { "type": "p", "text": "標準的な 64 ビット PC には `linux-x86_64.tar.gz`、64 ビット ARM システムには `linux-aarch64.tar.gz` を選択してください。ARM64 のビルドはホスト型 CI で検証されていますが、すべての物理 ARM SBC やカメラハードウェアでの動作保証までは行っていません。" },
+            { "type": "ul", "items": [
+              "**前提条件:** `glibc 2.35+`、ユーザー PipeWire セッション（`pw-dump`）、およびグラフィカルウィンドウ表示用の GTK 3、EGL、OpenGL ES（Ubuntu/Debian では `libgles2`）。",
+              "**デスクトップとトレイ:** StatusNotifierItem ホスト（XFCE、KDE、AppIndicator 拡張機能を入れた GNOME など）を備えたグラフィカルセッションと、通知デーモン（`notify-send`）が必要です。",
+              "**権限:** 監視は厳密に通常ユーザー権限で実行されます。任意の USB `uvcvideo` カメラブロック機能を使うには、管理者が別途導入するヘルパーと明示的な Polkit の承認が必要です。`mcw` を root で実行しないでください。",
+              "**ヘッドレス / Wayland の制限:** CLI での監視は GTK 3 なしで動作します。Wayland および Linux での GPU アクセラレーションは正式な検証対象外です。"
+            ] },
+            { "type": "code", "lang": "sh", "content": "# ハイブリッドバンドルのインストール（検証済みアーカイブの SHA-256 を使用）\nmkdir -p \"$HOME/.local/opt\"\npython3 installer/hybrid_linux_install.py --root \"$HOME/.local/opt/miccamwatch\" \\\n  install ./miccamwatch-hybrid-linux-x86_64.tar.gz --sha256 <SHA256>" },
+            { "type": "p", "text": "管理下のハイブリッドバンドルを安全にアンインストールするには、適用中の保護を解除したうえで `\"$HOME/.local/opt/miccamwatch/bundle/mcw\" uninstall` を実行します。ロールバック用コマンドについては [HYBRID_DISTRIBUTION.md]({repo}/blob/main/docs/HYBRID_DISTRIBUTION.md) をご覧ください。" }
+          ]
+        },
+        {
+          "id": "macos",
+          "title": "macOS (Apple Silicon & Intel)",
+          "blocks": [
+            { "type": "p", "text": "M1〜M4 搭載 Mac では **Apple Silicon**（`aarch64`）、従来の Intel Mac では **Intel**（`x86_64`）を選択してください。対象ベースラインは **macOS 15 以降**です。" },
+            { "type": "ol", "items": [
+              "DMG のチェックサムを検証してから、`miccamwatch-hybrid-macos-<arch>.dmg` を開きます。",
+              "**MicCamWatch.app** を `/Applications` にドラッグします（更新時も必ずアプリバンドル全体を置き換えてください）。",
+              "Finder または `/Applications` から起動します。デスクトップウィンドウとともにメニューバー項目も起動します。"
+            ] },
+            { "type": "callout", "tone": "warn", "title": "署名と Gatekeeper に関する注意", "text": "現在の macOS ビルドには **アドホック署名（ad hoc seal）** のみが施されており、Apple Developer ID 署名や公証（notarization）はありません。初回起動時に Gatekeeper がブロックする場合があります。SIP を無効化したり、OS のセキュリティ制御をシステム全体で回避したりしないでください。" },
+            { "type": "ul", "items": [
+              "**アクセス権限:** 通知には macOS の許可が必要です。`TCC.db` が SIP によって保護されているため、アプリ単位のカメラブロックは利用できません。",
+              "**更新と削除:** `/Applications/MicCamWatch.app` を新しい版で置き換える、あるいはゴミ箱へ移動する前に、必ずメニューバーからアプリを終了してください。動作確認が取れるまでは以前のコピーを保管しておくことをおすすめします。"
+            ] }
+          ]
+        }
+      ]
+    },
+    "using": {
+      "navTitle": "MicCamWatch の使い方",
+      "title": "MicCamWatch の使い方",
+      "summary": "概要、履歴、設定、プロファイル、テーマ、バックグラウンド常駐トレイの案内。",
+      "description": "MicCamWatch v{{VERSION}} の画面操作（概要カード、履歴、設定、シンプル表示と詳細表示、テーマ、常駐トレイ）を解説します。",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "概要とアクティブなアプリ",
+          "blocks": [
+            { "type": "p", "text": "**概要**ページでは、マイクとカメラの状態が画面中央にわかりやすく表示されます。両方の主要カードには、**確認済みのすべてのアクティブなアプリケーションが同時に**表示され、わかりやすいアプリ名、ローカルの読み取り専用アイコン（取得可能な場合）、および観測された経過時間が表示されます。" },
+            { "type": "p", "text": "アクティブなキャプチャストリームを特定のプロセスに帰属できない場合、MicCamWatch は推測で名前を出さず、**特定できないアプリケーション**（Unidentified application）と表示します。" },
+            { "type": "figure", "image": "overview", "caption": "マイクとカメラのアクティブカード、観測されたアプリ一覧、アプリ別保護へのクイックアクセスを備えた概要画面。", "alt": "MicCamWatch v0.24.0 の概要画面" }
+          ]
+        },
+        {
+          "id": "history",
+          "title": "履歴",
+          "blocks": [
+            { "type": "p", "text": "**履歴**ビューでは、開始および停止イベントが**ローカル時刻**で時系列に表示され、アプリ名での即時検索やリソース別の絞り込み（両方、マイク、カメラ、アクティブ観測）が可能です。任意の行をクリックすると技術的な詳細を展開できます。" },
+            { "type": "figure", "image": "history", "caption": "検索、フィルター、およびプロセス未特定のカメラストリーム表示を備えたローカル活動履歴。", "alt": "MicCamWatch v0.24.0 の履歴画面" }
+          ]
+        },
+        {
+          "id": "settings-modes",
+          "title": "設定、モード、テーマ、プロファイル",
+          "blocks": [
+            { "type": "p", "text": "**設定**は水平タブで整理されています：**すべて**、**外観**、**通知・警告**、**起動**、**アップデート**（詳細表示モードではさらに**詳細**タブが追加）。" },
+            { "type": "ul", "items": [
+              "**シンプル表示（既定）:** わかりやすいラベル、簡潔な通知、日常的な操作のみを表示します。",
+              "**詳細表示:** **制御**（観測セッション、全体操作、ロックポリシー、ネットワークメタデータ）および**診断**（コレクターの健全性と技術詳細）が利用可能になります。",
+              "**テーマ:** **システム**、**ライト**、**ダーク**から選択できます。Windows 版では、テーマに合わせた角丸付きの 40 px 統合タイトルバーを備えています。",
+              "**プライバシープロファイル:** *バランス*、*プライベート*、*会議*、*開発* の 4 種類があり、リスクの評価基準を調整します。プロファイルによって追加の OS 権限が付与されたり、ハードウェアが黙って無効化されたりすることはありません。"
+            ] },
+            { "type": "figure", "image": "settings", "caption": "カテゴリタブ、Fluent 40×20 スイッチ、言語セレクター、自動起動ステータスを備えた設定パネル。", "alt": "MicCamWatch v0.24.0 の設定画面" }
+          ]
+        },
+        {
+          "id": "tray-background",
+          "title": "ウィンドウを閉じる操作と監視の停止の違い",
+          "blocks": [
+            { "type": "callout", "tone": "tip", "title": "常駐エンジンは動作し続けます", "text": "MicCamWatch のデスクトップウィンドウを閉じても、バックグラウンドの監視は停止せず、有効な保護も解除されません。ウィンドウを再度開くには、システムトレイ／メニューバーのアイコンをクリックするか、`mcw tray open` を実行します。" },
+            { "type": "p", "text": "監視を完全に停止するには、トレイメニューの**終了**を使うか、`mcw tray stop` を実行してください。なお、トレイを停止しても有効中の保護は自動的には解除されません。" },
+            { "type": "figure", "image": "tray", "caption": "過去のフランス語版 Windows ネイティブトレイメニュー（v0.22.2）。現在の状態の即時確認、保護の切り替え、プロファイル変更、ウィンドウの再表示が行えます。", "alt": "フランス語表示の MicCamWatch Windows ネイティブトレイメニュー" }
+          ]
+        }
+      ]
+    },
+    "protections": {
+      "navTitle": "保護と制御",
+      "title": "保護と制御",
+      "summary": "監視と保護の違い、ミュートとアクセス拒否の違い、Windows のアプリ別ルール、および OS 上の正確な制約について。",
+      "description": "MicCamWatch v{{VERSION}} における全体保護、Windows パッケージアプリ向けのアプリ別ルール、セッションロック時の動作、安全な復元を解説します。",
+      "sections": [
+        {
+          "id": "concepts",
+          "title": "監視と保護（およびミュートとアクセス拒否）の違い",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**監視（Monitoring）** は OS が公開する信号を読み取ってアクティビティを報告します。システムの状態を変更することは一切ありません。",
+              "**保護（Protection）** は対応している制限を適用するよう OS に明示的に要求し、その実際の状態を読み戻して確認します。",
+              "**マイクのミュート（Mute）** は OS のミキサーを通じてオーディオエンドポイントを消音します。アプリのキャプチャ権限を取り消すものでは**なく**、排他モードや ASIO 経路ではソフトウェアミュートがバイパスされる場合があります。",
+              "**カメラの拒否／ブロック（Deny / Block）** は対応する OS または USB ドライバーレベルでアクセスを無効化し、その範囲内でキャプチャストリームが開かれるのを防ぎます。"
+            ] }
+          ]
+        },
+        {
+          "id": "per-app",
+          "title": "アプリ別の保護（Windows パッケージアプリ）",
+          "blocks": [
+            { "type": "p", "text": "Windows x64 では、MicCamWatch v{{VERSION}} が `HKCU\\...\\CapabilityAccessManager\\ConsentStore` を通じて、**パッケージアプリ**（MSIX、Microsoft Store、AppContainer）の個別のマイク・カメラ権限を管理します。" },
+            { "type": "p", "text": "アプリ検出では `ConsentStore` とインストール済みの `AppxManifest.xml` の機能宣言を組み合わせており、互換アプリがまだ一度もデバイスにアクセスしたことが**なくても**一覧に表示されます。**互換アプリのみ**フィルターを使うと制御可能なアプリに絞り込めます。" },
+            { "type": "figure", "image": "controls", "caption": "適用中のルール、Win32 の全体境界に関する注意、および「互換アプリのみ」フィルターを表示した制御・アプリ別保護パネル。", "alt": "MicCamWatch v0.24.0 の制御およびアプリ別保護画面" },
+            { "type": "callout", "tone": "warn", "title": "従来の Win32 デスクトップアプリは個別にブロックできません", "text": "Windows 11 26H2 で検証済み：`ConsentStore\\NonPackaged` 配下に `Deny` を書き込んでも、従来の Win32 実行ファイルが WASAPI 経由で音声をキャプチャするのを防ぐことは**できません**。MicCamWatch では Win32 アプリを情報表示専用として区別しており、これらには**全体**のミュートまたはカメラブロックをご使用ください。" }
+          ]
+        },
+        {
+          "id": "platform-limits",
+          "title": "プラットフォーム別の全体制御対応状況",
+          "blocks": [
+            { "type": "table", "headers": ["制御機能", "Windows x64", "Linux x64 / ARM64", "macOS Intel / Apple Silicon"], "rows": [
+              ["全体のマイクミュート", "[[ok:利用可能]]（WASAPI エンドポイントガード）", "[[partial:一部対応]]（PipeWire セッションソース）", "[[partial:一部対応]]（変更可能な入力デバイス）"],
+              ["全体のカメラブロック", "[[ok:利用可能]]（PnP、UAC 承認）", "[[partial:一部対応]]（USB UVC + Polkit ヘルパー）", "[[partial:一部対応]]（手動の制限プロファイル）"],
+              ["アプリ別のブロック", "[[partial:パッケージアプリのみ]]（MSIX/Store）", "[[no:利用不可]]（実機検証待ち）", "[[no:利用不可]]（TCC/SIP により保護）"],
+              ["セッションロック時の動作", "[[ok:利用可能]]（マイクおよび任意のカメラ）", "[[partial:マイクのみ]]（logind セッション）", "[[no:利用不可]]（公開ロック信号なし）"]
+            ] }
+          ]
+        },
+        {
+          "id": "restoration",
+          "title": "所有分のみの復元と競合の扱い",
+          "blocks": [
+            { "type": "p", "text": "アプリ別ルールや全体のカメラブロックを適用する前に、MicCamWatch は**変更前の正確な状態**（`previous_value`）を記録します。ルールを削除したり「許可」／「ミュート解除」をクリックしたりすると、MicCamWatch は**自身が管理・変更した箇所のみ**を元に戻します。" },
+            { "type": "p", "text": "対象アプリがすでにユーザー自身、管理者、または OS 全体のポリシー（`MIC_ROOT = Deny` や `CAM_ROOT = Deny`）によって拒否されていた場合、MicCamWatch はそれを上書きしたり、黙って再有効化したりしません。OS 全体の拒否設定が常に優先されます。" }
+          ]
+        }
+      ]
+    },
+    "notifications-privacy": {
+      "navTitle": "通知とプライバシー",
+      "title": "通知、履歴、プライバシー",
+      "summary": "シンプル表示と詳細表示のアラート、合成サウンド、ローカル履歴のローテーション、オプトインのネットワークメタデータ。",
+      "description": "MicCamWatch の通知、合成サウンドアラート、ローカル履歴の保持、および任意のローカルネットワークメタデータ相関を設定する方法。",
+      "sections": [
+        {
+          "id": "notifications",
+          "title": "開始・停止時の通知",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch v{{VERSION}} は公式の MicCamWatch アイコン付きでモダンなネイティブ通知を送信します（Windows では `appLogoOverride` 付きの `ToastGeneric`、Linux では `org.freedesktop.Notifications`、macOS ではネイティブヘルパー）。" },
+            { "type": "ul", "items": [
+              "**シンプル通知（既定）:** わかりやすい表現で通知します（例：*「カメラが使用中です — Zoom Workplace がカメラを使用しています。」*）。",
+              "**詳細通知（オプトイン）:** 技術的なメタデータ（PID、親プロセス、リスク、信頼度、署名状態）を追加します。設定で切り替えるか、`mcw notifications test --detailed` でテストできます。",
+              "**通知の一時停止:** 監視や保護を止めることなく、通知のみを一時停止（1〜10,080 分）できます。"
+            ] }
+          ]
+        },
+        {
+          "id": "sounds",
+          "title": "オリジナルの合成サウンドアラート",
+          "blocks": [
+            { "type": "p", "text": "任意の穏やかなサイン波チャイムをメモリ上で直接生成します（音声ファイルは一切同梱していません）。イベント種別ごとに 4 秒のクールダウンがあります。マイク開始、カメラ開始、停止（初期状態ではオフ）、および保護結果を個別にオン／オフできます。" }
+          ]
+        },
+        {
+          "id": "history-storage",
+          "title": "ローカル履歴とローテーション",
+          "blocks": [
+            { "type": "p", "text": "履歴が有効な場合、MicCamWatch はイベントのメタデータ（タイムスタンプ、リソース、アクション、アプリ名、PID）をローテーション式のローカル JSONL ファイル（`history.jsonl`）に書き込みます。アプリ別ルールの変更履歴は `app-rules-history.jsonl` に分けて保存されます。" },
+            { "type": "p", "text": "正確なファイルパスは `mcw history path` で確認でき、記録された履歴はいつでも**履歴**ページまたは `mcw history clear` から消去できます。" }
+          ]
+        },
+        {
+          "id": "network-correlation",
+          "title": "任意のローカルネットワーク相関",
+          "blocks": [
+            { "type": "p", "text": "初期設定では無効（`network_correlation_enabled = false`）になっているこのオプトイン機能は、Windows の `iphlpapi.dll` または Linux の `/proc/net` を使用して、アクティブなマイク／カメラの PID に関連付けられたアクティブな TCP/UDP ソケット数をカウントします。macOS では特権なしで実行できないため利用できません。" },
+            { "type": "callout", "tone": "warn", "title": "ネットワーク通信は音声や映像の送信を証明するものではありません", "text": "多くのアプリケーションは、チャット、同期、アップデートのためにバックグラウンド接続を開いたままにします。ネットワークメタデータとマイク／カメラの動作が同時に確認されても、それは診断上の手がかりにすぎません。MicCamWatch がパケットの中身を検査することは決してありません。" }
+          ]
+        },
+        {
+          "id": "privacy-guarantees",
+          "title": "プライバシー保証と外部通信",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**メディアの記録なし:** MicCamWatch がマイクの音声バッファーやウェブカメラのフレームを開くことはありません。",
+              "**テレメトリ・アカウント不要:** アナリティクス、クラッシュレポートの送信、クラウドバックエンドはありません。",
+              "**明示的な更新確認のみ:** MicCamWatch が GitHub Releases に接続するのは、自動更新確認が有効になっている場合か、ユーザーが `mcw update` を実行した場合のみです。",
+              "**ポリシー全文:** 監査済みの告知は[プライバシー](/{lang}/privacy)ページをご確認ください。"
+            ] }
+          ]
+        }
+      ]
+    },
+    "cli": {
+      "navTitle": "CLI と自動化",
+      "title": "CLI と自動化",
+      "summary": "監視、スクリプト連携、診断、アプリ別ルール管理のための検証済み `mcw` コマンド。",
+      "description": "MicCamWatch v{{VERSION}} の CLI コマンドリファレンス：status、watch、top、doctor、tray、busy、rules、privacy-lock、notifications。",
+      "sections": [
+        {
+          "id": "essentials",
+          "title": "主要コマンド",
+          "blocks": [
+            { "type": "p", "text": "グローバルオプション `--lang en|fr|de|es|ja|zh|ru` および `--config PATH` は、任意のサブコマンドの前に指定できます。Windows ポータブル版では `.\\mcw.exe` として呼び出してください。" },
+            { "type": "table", "headers": ["コマンド", "用途"], "rows": [
+              ["`mcw status`", "現在アクティブなマイクとカメラのアクセス状況を表示します。"],
+              ["`mcw status --json`", "スクリプトや外部監視ツール向けに構造化された JSON 出力を返します。"],
+              ["`mcw watch`", "Ctrl+C が押されるまで START / UPDATE / STOP イベントをストリーミングします（`--notify`、`--sound`、`--json`、`--log PATH` に対応）。"],
+              ["`mcw top`", "対話型のターミナルライブダッシュボードを起動します。"],
+              ["`mcw doctor`", "コレクターの自己診断を実行し、プラットフォーム上の制限事項を報告します。"],
+              ["`mcw tray`", "単一インスタンスのネイティブトレイ／メニューバーサービスを起動します。"],
+              ["`mcw tray open`", "実行中のエンジンを使って Flutter デスクトップウィンドウを開く、または再表示します。"],
+              ["`mcw busy`", "マイクやカメラが使用中（busy）に見える理由を、`Ready` 状態のエントリや観測の空白を含めて説明します。"],
+              ["`mcw rules apps`", "アプリ別プライバシールールの対象として検出されたアプリを一覧表示します。"],
+              ["`mcw privacy-lock status`", "マイクのミュート、カメラのブロック、および OS 全体の拒否状態をそれぞれ独立して表示します。"],
+              ["`mcw notifications test`", "サンプルのネイティブ通知を送信します（技術フィールドを含める場合は `--detailed` を追加）。"]
+            ] }
+          ]
+        },
+        {
+          "id": "examples",
+          "title": "一般的なワークフロー",
+          "blocks": [
+            { "type": "code", "lang": "sh", "content": "# ステータスを JSON で確認（終了コード 0 = 観測なし、1 = 該当アクセスあり、2 = エラー）\nmcw status --json\n\n# イベントをローカルの JSONL ファイルにストリーム出力\nmcw watch --interval 500 --json --log events.jsonl\n\n# アプリ別の機能とルールを確認\nmcw rules capabilities\nmcw rules apps --json\nmcw rules list\n\n# 使用中デバイスと連携ロック状態を診断\nmcw busy --json\nmcw privacy-lock status --json\n\n# ネイティブ通知をテスト（シンプル表示 / 詳細表示）\nmcw notifications test\nmcw notifications test --detailed" },
+            { "type": "p", "text": "CLI からルールを管理する際は、推測された名前ではなく明示的な識別子を使用します：" },
+            { "type": "code", "lang": "sh", "content": "mcw rules block --app <PFN> --resource camera --duration 120\nmcw rules remove --id <RULE_ID>\nmcw rules expire" }
+          ]
+        },
+        {
+          "id": "tui-figure",
+          "title": "ターミナルダッシュボード (`mcw top`)",
+          "blocks": [
+            { "type": "p", "text": "`mcw top` の画面内では、`m`（マイクミュートの切り替え）、`b`（カメラのブロック）、`a`（カメラの許可）、`k`（二重確認のうえ選択中の PID を終了）、`r`（更新）、`q` / `Esc`（終了）が利用できます。" },
+            { "type": "figure", "image": "top", "caption": "`mcw top` の実際の ConPTY キャプチャ（物理デバイスなしの過去のフランス語 CI ランナー出力）。", "alt": "MicCamWatch 対話型ターミナルダッシュボード mcw top" }
+          ]
+        },
+        {
+          "id": "scripting",
+          "title": "終了コードと外部連携",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**終了コード `0`:** 該当するキャプチャは観測されませんでした（観測不能なキャプチャが存在しないことの証明ではありません）。",
+              "**終了コード `1`:** 少なくとも 1 件の該当キャプチャアクセスが観測されました（または `explain` で指定した PID が現在観測されていません）。",
+              "**終了コード `2`:** エラー、またはコレクターのカバレッジが利用不可です。",
+              "全オプションの詳細な仕様は [docs/USAGE.md]({repo}/blob/main/docs/USAGE.md) および [src/frontends/cli.rs]({repo}/blob/main/src/frontends/cli.rs) を参照してください。"
+            ] }
+          ]
+        }
+      ]
+    },
+    "compatibility": {
+      "navTitle": "互換性",
+      "title": "プラットフォーム互換性",
+      "summary": "Windows x64、Linux x64/ARM64、macOS Intel/Apple Silicon における機能対応状況。",
+      "description": "Windows x64、Linux x64、Linux ARM64、macOS Intel、macOS Apple Silicon にわたる MicCamWatch v{{VERSION}} の正確な機能マトリックス。",
+      "sections": [
+        {
+          "id": "matrix",
+          "title": "機能マトリックス",
+          "blocks": [
+            { "type": "table", "headers": ["機能", "Windows x64", "Linux x64", "Linux ARM64", "macOS Intel", "macOS Apple Silicon"], "rows": [
+              ["確認済みベースライン", "Windows 10 / 11", "glibc 2.35+", "glibc 2.35+", "macOS 15+", "macOS 15+"],
+              ["マイク観測", "[[ok:利用可能]]", "[[ok:利用可能]] (PipeWire)", "[[ok:利用可能]] (PipeWire)", "[[ok:利用可能]] (CoreAudio)", "[[ok:利用可能]] (CoreAudio)"],
+              ["カメラ観測", "[[ok:利用可能]]", "[[partial:一部対応]] (PipeWire/V4L2)", "[[partial:一部対応]] (PipeWire/V4L2)", "[[partial:デバイス単位のみ]]", "[[partial:デバイス単位のみ]]"],
+              ["アプリ別ブロック", "[[partial:パッケージアプリのみ]]", "[[no:利用不可]]", "[[no:利用不可]]", "[[no:利用不可]]", "[[no:利用不可]]"],
+              ["全体のマイクミュート", "[[ok:利用可能]]", "[[partial:PipeWire ソース]]", "[[partial:PipeWire ソース]]", "[[partial:変更可能な入力]]", "[[partial:変更可能な入力]]"],
+              ["全体のカメラブロック", "[[ok:利用可能]] (UAC)", "[[partial:USB UVC + Polkit]]", "[[partial:USB UVC + Polkit]]", "[[partial:手動プロファイル]]", "[[partial:手動プロファイル]]"],
+              ["ネットワークメタデータ（任意）", "[[ok:利用可能]]", "[[partial:同一ユーザーのみ]]", "[[partial:同一ユーザーのみ]]", "[[no:利用不可]]", "[[no:利用不可]]"],
+              ["ネイティブ通知", "[[ok:利用可能]]", "[[info:権限／デーモンが必要]]", "[[info:権限／デーモンが必要]]", "[[info:権限が必要]]", "[[info:権限が必要]]"],
+              ["Flutter デスクトップ UI", "[[ok:利用可能]]", "[[info:GTK3 + EGL]]", "[[info:GTK3 + EGL]]", "[[ok:利用可能]]", "[[ok:利用可能]]"]
+            ] }
+          ]
+        },
+        {
+          "id": "qualification",
+          "title": "ソフトウェア検証と実機検証について",
+          "blocks": [
+            { "type": "callout", "tone": "info", "title": "CI ビルドはすべての物理デバイスでの動作を保証するものではありません", "text": "GitHub Actions では、5 つのターゲットすべてについてコンパイル、パッケージ化、および選定されたソフトウェアワークフローを検証しています。実機検証は、すべてのウェブカメラ、USB ヘッドセット、Raspberry Pi / SBC ボード、Linux の GPU/Wayland 環境、または macOS のスリープ／通知シナリオを網羅しているわけではありません。" },
+            { "type": "p", "text": "詳細なリリース検証データや過去のテスト実行記録は、[docs/VALIDATION.md]({repo}/blob/main/docs/VALIDATION.md) および [docs/RELEASE_0.24.0_NOTES.md]({repo}/blob/main/docs/RELEASE_0.24.0_NOTES.md) にまとめられています。" }
+          ]
+        }
+      ]
+    },
+    "troubleshooting": {
+      "navTitle": "トラブルシューティング・FAQ",
+      "title": "トラブルシューティングとよくある質問",
+      "summary": "検出漏れ、不明な状態、トレイ、通知、自動起動、および不具合報告に関する実践的な対処法。",
+      "description": "MicCamWatch でよくある問題の解決方法と、頻繁に寄せられる質問への回答をまとめました。",
+      "sections": [
+        {
+          "id": "common-issues",
+          "title": "よくある問題の対処法",
+          "blocks": [
+            { "type": "faq", "items": [
+              { "q": "MicCamWatch が特定のアプリケーションを検出しない", "a": "`mcw doctor` を実行してコレクターの健全性を確認してください。一部の仮想ドライバー、排他モードの音声経路、またはサンドボックス化されたバックエンドは、OS の公開信号をバイパスする場合があります。Linux では、アプリが PipeWire 経由で動作していることを確認してください。" },
+              { "q": "カメラのステータスが「不明」と表示される", "a": "観測の空白、または利用できないセンサー API により、アクティブか待機状態かを確定できませんでした。詳細表示モードで**診断**を開くか、`mcw busy` を実行して正確な理由を確認してください。" },
+              { "q": "マイクはアクティブと表示されるのに、アプリ名が特定されない", "a": "OS がストリーミング中であることは報告しつつ、検証可能なプロセス ID を公開しない場合があります。MicCamWatch は推測でアプリ名を捏造しません。**履歴**画面や `mcw status --json` を確認してください。" },
+              { "q": "アプリを個別にブロックできない", "a": "Windows では、`ConsentStore` によるネイティブのアプリ別ルールに対応しているのはパッケージアプリ（MSIX / Store / AppContainer）のみです。従来の Win32 アプリは情報表示専用としてマークされるため、全体のミュートまたはカメラブロックをご利用ください。Linux と macOS ではアプリ別ブロックは利用できません。" },
+              { "q": "システムトレイアイコンが表示されない", "a": "Windows では、タスクバーのオーバーフロー矢印（`^`）の中を確認してください。Linux では、デスクトップ環境が StatusNotifierItem ホスト（例：GNOME の AppIndicator 拡張機能）を提供しているか確認してください。サービスの状態確認には `mcw tray status` を実行します。" },
+              { "q": "グラフィカルウィンドウが開かない", "a": "ターミナルで `mcw tray open` を実行して起動エラーが出ないか確認してください。Linux では、グラフィカルセッション内に GTK 3、EGL、および `libgles2` がインストールされていることを確認してください。" },
+              { "q": "通知が表示されない", "a": "通知が有効かつ一時停止中でないことを確認し（`mcw notifications status`）、OS の集中モード／応答不可モードを確認したうえで、`mcw notifications test` を実行してください。Linux では通知デーモンが動作している必要があります。" },
+              { "q": "自動起動が動作しない", "a": "**設定 → 起動** または `mcw autostart status` を確認してください。Windows では、タスクマネージャー → スタートアップアプリで MicCamWatch が無効化されていないか確認します。v{{VERSION}} では、従来の逐語的 `\\\\?\\` Run キーの不一致が修正されています。" },
+              { "q": "デバイスが使用中（busy）と表示される", "a": "`mcw busy` を実行して、確認済みのアクティブアプリと待機中の `Ready` ハンドル、および観測の空白を切り分けてください。MicCamWatch がポリシーによる明示的な設定なしにアプリを自動終了することはありません。" },
+              { "q": "OS の保護機能によってカメラがブロックされている", "a": "`mcw privacy-lock status` を実行し、そのブロックを MicCamWatch が管理しているのか、あるいは Windows／管理者による全体ポリシーが設定されているのかを確認してください。MicCamWatch が既存のユーザー設定やシステム拒否を上書きすることはありません。" },
+              { "q": "保護を解除して元の状態に戻すには？", "a": "概要、制御、またはトレイメニューで**許可**／**ミュート解除**を選択するか、**アプリ別保護**配下の個別ルールを削除します。CLI からは `mcw unmute`、`mcw camera allow`、または `mcw rules remove --id <RULE_ID>` を実行してください。" },
+              { "q": "安全にアップデートするには？", "a": "適用中の保護を解除し、トレイを停止して（`mcw tray stop`）、[ダウンロード](/{lang}/download)ページで新しいパッケージのチェックサムを検証したうえで、MSI（Windows）、ハイブリッドバンドルスクリプト（Linux）、または `/Applications` 全体の置き換え（macOS）でアップグレードしてください。" },
+              { "q": "個人情報を晒さずに診断情報を取得するには？", "a": "`mcw doctor --json` を実行し、共有する前に内容を必ず確認してください。個人のユーザー名、ローカルのファイルパス、デバイスのシリアル番号、無関係なアプリ名などは削除してください。" },
+              { "q": "不具合を報告するには？", "a": "お使いの MicCamWatch のバージョン、OS のバージョン、インストール形式（MSI/ZIP/DMG/TAR.GZ）、再現手順、および個人情報を除いた診断情報を添えて、[GitHub Issue]({repo}/issues) を作成してください。" }
+            ] }
+          ]
+        },
+        {
+          "id": "faq",
+          "title": "クイック FAQ",
+          "blocks": [
+            { "type": "faq", "items": [
+              { "q": "MicCamWatch はマイクやカメラの内容を記録しますか？", "a": "いいえ。OS のメタデータ信号のみを読み取り、音声、映像、画像を記録することは一切ありません。" },
+              { "q": "無料でオープンソースですか？", "a": "はい。MicCamWatch は MIT ライセンスのもとで公開されており、完全なソースコードが GitHub 上にあります。" },
+              { "q": "ウィンドウを閉じると保護もオフになりますか？", "a": "いいえ。明示的に保護を解除するかトレイを停止するまで、常駐エンジンが監視と適用中の保護を維持します。" },
+              { "q": "GitHub に詳しくなくても使えますか？", "a": "はい。このドキュメントでインストール、日常の使い方、制御機能、CLI、トラブルシューティングまで一通り網羅しています。ダウンロードファイルは SHA-256 検証付きで GitHub Releases から提供されています。" }
+            ] }
+          ]
+        }
+      ]
+    },
+    "architecture": {
+      "navTitle": "アーキテクチャと開発者情報",
+      "title": "アーキテクチャと開発者向け概要",
+      "summary": "Rust エンジン、ネイティブ統合、Flutter UI、IPC v10、および CLI がどのように連携するか。",
+      "description": "MicCamWatch v{{VERSION}} の全体アーキテクチャ：Rust エンジン、各 OS ネイティブ統合、Flutter デスクトップ UI、ローカル IPC v10、およびコントリビュート用リンク。",
+      "sections": [
+        {
+          "id": "diagram",
+          "title": "システムアーキテクチャ",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch は、特権や OS 固有の観測・制御処理をユーザーインターフェースから分離しています。**Rust エンジン**がすべてのコレクター、ルール、通知、および復元記録を管理し、**Flutter ウィンドウ**、**ネイティブトレイ**、**CLI/TUI** は軽量なクライアントとして動作します。" },
+            { "type": "figure", "image": "architecture", "caption": "MicCamWatch v{{VERSION}} のローカルアーキテクチャ図（ライトテーマとダークテーマに自動適応します）。", "alt": "OS API と Rust コアエンジン、ローカルストレージ、IPC v10、Flutter UI、ネイティブトレイ、CLI を結ぶアーキテクチャ図" }
+          ]
+        },
+        {
+          "id": "components",
+          "title": "コアレイヤー",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**Rust コアエンジン (`src/`):** 観測コレクター、ポリシーエンジン、アプリ別ルール（`src/rules.rs`）、所有分復元ガード、サウンドシンセサイザー（`src/sound_alerts.rs`）、およびオプトインのネットワークソケットメタデータ（`src/network_correlation.rs`）。",
+              "**ネイティブ統合:** Windows では Win32 / WASAPI / Media Foundation / WinRT、Linux では PipeWire / V4L2 / Polkit ヘルパー、macOS では組み込みの Swift CoreAudio / CoreMediaIO ヘルパーおよび AppKit。",
+              "**Flutter デスクトップ UI (`desktop/flutter/`):** ローカル IPC 経由で通信する別プロセスとして動作し、7 言語対応の共通デザインシステム（`docs/DESIGN_SYSTEM.md`）で構築されています。",
+              "**ネイティブトレイ／メニューバー:** Win32 Notification Area（`mcw-tray.exe`）、Linux StatusNotifierItem、macOS AppKit ステータス項目。",
+              "**ローカル IPC v10:** 境界付きフレーム（bounded frames）と追加可能な `tools` 拡張を備えた、ユーザーごとの認証付きパイプ／ソケット。",
+              "**CLI & TUI:** 構造化 JSON/JSONL 出力対応の `mcw` サブコマンド群、および `mcw top` 対話型ダッシュボード。",
+              "**ローカル設定と履歴:** `settings.toml`、`privacy-settings.toml`（ロールバック対応 M3 サイドカー）、`app-rules.json`、`history.jsonl`、および `app-rules-history.jsonl`。"
+            ] }
+          ]
+        },
+        {
+          "id": "contributing",
+          "title": "ソースコードとコントリビュート",
+          "blocks": [
+            { "type": "p", "text": "このウェブサイトは GitHub を補完するもので、一般ユーザーがリポジトリを直接探し回らなくても使えるように作られています。開発者やコントリビューター向けの完全な技術仕様、ビルド手順、テスト、ロードマップは GitHub で公開しています：" },
+            { "type": "links", "items": [
+              { "label": "ソースコード (GitHub)", "href": "{repo}" },
+              { "label": "docs/ARCHITECTURE.md", "href": "{repo}/blob/main/docs/ARCHITECTURE.md" },
+              { "label": "docs/DESIGN_SYSTEM.md", "href": "{repo}/blob/main/docs/DESIGN_SYSTEM.md" },
+              { "label": "docs/PER_APP_RULES.md", "href": "{repo}/blob/main/docs/PER_APP_RULES.md" },
+              { "label": "docs/ROADMAP.md", "href": "{repo}/blob/main/docs/ROADMAP.md" },
+              { "label": "Issues", "href": "{repo}/issues" }
+            ] }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,500 @@
+{
+  "ui": {
+    "menuLabel": "文档",
+    "searchLabel": "搜索文档",
+    "searchPlaceholder": "搜索文档…",
+    "searchEmpty": "未找到匹配的主题。",
+    "onThisPage": "本页目录",
+    "previous": "上一篇",
+    "next": "下一篇",
+    "pagination": "文档导航",
+    "readGuide": "阅读指南",
+    "startHere": "从“快速入门”开始",
+    "copy": "复制",
+    "copied": "已复制"
+  },
+  "groups": {
+    "start": "入门与日常使用",
+    "control": "防护与隐私",
+    "reference": "参考与技术"
+  },
+  "hub": {
+    "kicker": "文档",
+    "title": "使用 MicCamWatch 所需的全部说明",
+    "lead": "面向日常用户的清晰指南与面向进阶用户的精简参考 — 无需离开本网站，即可了解安装方法、状态含义、防护管理及故障排查。",
+    "navTitle": "文档首页",
+    "techTitle": "正在查找源代码或深入的技术规范？",
+    "techText": "详细的技术规范、验证报告和问题追踪仍在 [GitHub]({repo}) 以及保留的[技术参考](/{lang}/reference)中提供。"
+  },
+  "pages": {
+    "getting-started": {
+      "navTitle": "快速入门",
+      "title": "快速入门",
+      "summary": "MicCamWatch 观察什么、各项状态的含义以及如何首次启动。",
+      "description": "了解 MicCamWatch 的功能、如何解读麦克风和摄像头状态，并在几分钟内快速上手。",
+      "sections": [
+        {
+          "id": "what-it-is",
+          "title": "什么是 MicCamWatch",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch 是一款免费开源的桌面应用程序，可实时显示哪些应用正在使用您的**麦克风**和**摄像头**。它完全在您的电脑本地运行，绝不录制音频、视频或屏幕截图。" },
+            { "type": "ul", "items": [
+              "**观察系统信号：**读取原生 API（Windows 上的 WASAPI 与 Media Foundation、Linux 上的 PipeWire/V4L2、macOS 上的 CoreAudio/CoreMediaIO）。",
+              "**本地提醒：**在采集开始或结束时，可发送可选的系统原生桌面通知和柔和的合成提示音。",
+              "**提供真实的操作系统控制：**静音受支持的麦克风输入、阻断受支持的摄像头，并为兼容的 Windows 打包应用管理应用级规则。",
+              "**所有数据保留在本地：**设置、规则和可选的历史记录均保存在本地文件中，零遥测。"
+            ] }
+          ]
+        },
+        {
+          "id": "cannot-guarantee",
+          "title": "它无法保证的内容",
+          "blocks": [
+            { "type": "callout", "tone": "warn", "title": "未观测到活动并不等于绝对静默", "text": "如果操作系统、驱动程序或虚拟摄像头向公共 API 隐藏了采集活动，MicCamWatch 就无法看到它。请务必结合活动状态查看采集器健康状况。" },
+            { "type": "ul", "items": [
+              "它不会检查音频流、摄像头画面或网络数据包载荷。",
+              "它不会安装内核驱动程序、向其他应用注入代码，也不会绕过操作系统安全边界（TCC、SIP、SmartScreen、Gatekeeper）。",
+              "在 macOS 上，摄像头活动仅在**设备级别**报告，无法识别具体是哪个应用在进行采集。",
+              "在 Windows 上，经典桌面（Win32）应用无法通过 ConsentStore 单独阻断 — 请对它们使用全局控制。"
+            ] }
+          ]
+        },
+        {
+          "id": "statuses",
+          "title": "理解各项状态",
+          "blocks": [
+            { "type": "p", "text": "每个麦克风和摄像头卡片都会结合图标、颜色和纯文本标签，帮助您区分已确认的使用情况与不完整的信号。" },
+            { "type": "table", "headers": ["状态", "含义", "建议操作"], "rows": [
+              ["[[active:活跃]]", "操作系统已报告确认的采集活动。", "检查列出的应用名称与持续时间。如属意外访问，请将其静音或阻断。"],
+              ["[[partial:就绪]]", "管线或设备句柄已打开，但尚未确认存在活跃采集。", "应用空闲时通常属于正常状态，不能证明正在传输音频或视频。"],
+              ["[[no:未知]]", "采集器缺少足够信息，无法确认处于活跃或空闲状态。", "打开“诊断”或运行 `mcw doctor`，查看覆盖范围不完整的原因。"],
+              ["[[info:不可用]]", "监测或控制所需的操作系统来源或辅助程序缺失或被拒绝访问。", "检查权限、PipeWire/辅助程序配置或硬件可用性。"]
+            ] }
+          ]
+        },
+        {
+          "id": "first-launch",
+          "title": "下载与首次启动",
+          "blocks": [
+            { "type": "ol", "items": [
+              "打开[下载](/{lang}/download)页面，选择符合您操作系统和 CPU 架构的官方安装包。",
+              "运行前请对照 `SHA256SUMS` 校验文件哈希值，并参考[安装指南](/{lang}/docs/installation)。",
+              "从**开始菜单**（Windows）、**应用程序 / Finder**（macOS），或您的**桌面启动器** / `mcw tray open`（Linux）启动 MicCamWatch。",
+              "随后将打开**概览**界面，并排显示麦克风和摄像头状态卡片。"
+            ] },
+            { "type": "figure", "image": "overview", "caption": "MicCamWatch v{{VERSION}} 概览界面（自动适配您选择的浅色或深色主题）。图中显示为演示应用名称。", "alt": "MicCamWatch v0.24.0 概览界面，显示麦克风和摄像头活跃卡片及已观测到的应用" }
+          ]
+        },
+        {
+          "id": "settings-alerts",
+          "title": "设置与首次通知",
+          "blocks": [
+            { "type": "p", "text": "从左侧边栏打开**设置**，可选择主题（跟随系统、浅色、深色）、显示模式（简洁或高级）、界面语言（7 种语言）、开机自启以及通知偏好。" },
+            { "type": "p", "text": "通知默认以简洁易懂的模式开启（例如：*“Zoom Workplace 正在使用您的摄像头。”*）。可在终端中运行 `mcw notifications test`，确认您的操作系统能够正常显示 MicCamWatch 提醒。" }
+          ]
+        }
+      ]
+    },
+    "installation": {
+      "navTitle": "安装与更新",
+      "title": "安装与更新",
+      "summary": "适用于 Windows、Linux 和 macOS 的官方安装、校验、更新与卸载步骤。",
+      "description": "在 Windows、Linux 和 macOS 上安装、校验、更新并安全卸载 MicCamWatch v{{VERSION}}。",
+      "sections": [
+        {
+          "id": "verify",
+          "title": "校验您的下载文件",
+          "blocks": [
+            { "type": "p", "text": "GitHub 上的每个发行版本均附带 `SHA256SUMS` 和构建来源证明（provenance attestation）。安装前请务必校验与您系统和架构完全匹配的文件。" },
+            { "type": "code", "lang": "powershell", "content": "# Windows PowerShell\nGet-FileHash .\\miccamwatch-hybrid-windows-x86_64.msi -Algorithm SHA256" },
+            { "type": "code", "lang": "sh", "content": "# Linux\nsha256sum --check --ignore-missing SHA256SUMS\n\n# macOS\nshasum -a 256 miccamwatch-hybrid-macos-aarch64.dmg" },
+            { "type": "p", "text": "**v{{VERSION}}** 的精确校验和及文件大小列于[下载](/{lang}/download#sha256)页面。" }
+          ]
+        },
+        {
+          "id": "windows",
+          "title": "Windows (x64)",
+          "blocks": [
+            { "type": "h3", "text": "方式 1 — 官方 MSI 安装包（推荐）" },
+            { "type": "p", "text": "下载 `miccamwatch-hybrid-windows-x86_64.msi` 并以普通用户账户运行。它会安装至 `%LOCALAPPDATA%\\Programs\\MicCamWatch`，添加用户级 `PATH`，并在开始菜单中创建用于打开 Flutter 窗口的快捷方式。" },
+            { "type": "h3", "text": "方式 2 — 便携版 ZIP" },
+            { "type": "p", "text": "将**整个** `miccamwatch-hybrid-windows-x86_64.zip` 压缩包解压到您自己拥有的文件夹中。请将 `mcw.exe`、`mcw-tray.exe`、`miccamwatch-bundle.json` 与 `desktop/` 文件夹放在一起。便携安装不会修改 `PATH`。" },
+            { "type": "h3", "text": "方式 3 — WinGet" },
+            { "type": "callout", "tone": "info", "title": "WinGet 状态：当前已收录 v{{WINGET_VERSION}}（v{{VERSION}} 待合并）", "text": "WinGet 软件源目前收录的是 **v{{WINGET_VERSION}}**。**v{{VERSION}}** 的更新已在 [microsoft/winget-pkgs#517433]({wingetPr}) 中提交（处于待合并状态）。请仅在该 Pull Request 合并后再通过 WinGet 安装 v{{VERSION}}。" },
+            { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
+            { "type": "h3", "text": "开机自启、更新与卸载" },
+            { "type": "ul", "items": [
+              "**开机自启：**默认关闭。可在**设置 → 启动**中开启，或运行 `mcw autostart enable`。v{{VERSION}} 会规范处理旧版 `\\\\?\\` 逐字路径。",
+              "**更新或卸载前：**请先显式释放所有由本应用管理的麦克风/摄像头防护（`mcw unmute`、`mcw camera allow`，如有需要也可移除临时应用级规则），然后退出托盘（`mcw tray stop`）。",
+              "**MSI 升级与卸载：**运行新版 MSI 即可升级，或通过 **Windows 设置 → 应用**卸载。禁止从 v0.24.0 直接通过 MSI 降级至 v0.23.0 — 请先卸载 v0.24.0（`%APPDATA%` 和 `%LOCALAPPDATA%` 中的本地数据会被保留）。",
+              "**未签名二进制文件：**Windows 可执行文件和 MSI 均无 Authenticode 签名。SmartScreen 可能会发出警告 — 请保持系统防护开启，切勿盲目添加杀毒软件排除项。"
+            ] }
+          ]
+        },
+        {
+          "id": "linux",
+          "title": "Linux (x64 与 ARM64)",
+          "blocks": [
+            { "type": "p", "text": "标准 64 位 PC 请选择 `linux-x86_64.tar.gz`，64 位 ARM 系统请选择 `linux-aarch64.tar.gz`。托管 CI 已验证 ARM64 构建，但并非所有物理 ARM 单板机/摄像头硬件都经过全面认证。" },
+            { "type": "ul", "items": [
+              "**运行前提：**`glibc 2.35+`、用户级 PipeWire 会话（`pw-dump`），图形窗口还需 GTK 3、EGL 与 OpenGL ES（Ubuntu/Debian 上为 `libgles2`）。",
+              "**桌面与托盘：**需要带有 StatusNotifierItem 宿主的图形会话（如 XFCE、KDE、带 AppIndicator 扩展的 GNOME 等）以及通知守护进程（`notify-send`）。",
+              "**权限：**监测严格以您的普通用户身份运行。可选的 USB `uvcvideo` 摄像头阻断需要单独由管理员安装的辅助程序以及明确的 Polkit 授权 — 切勿以 root 身份运行 `mcw`。",
+              "**无头环境 / Wayland 限制：**CLI 监测无需 GTK 3 即可工作。Wayland 与 Linux GPU 加速尚在正式验证范围之外。"
+            ] },
+            { "type": "code", "lang": "sh", "content": "# 混合安装包部署（使用已校验的归档 SHA-256）\nmkdir -p \"$HOME/.local/opt\"\npython3 installer/hybrid_linux_install.py --root \"$HOME/.local/opt/miccamwatch\" \\\n  install ./miccamwatch-hybrid-linux-x86_64.tar.gz --sha256 <SHA256>" },
+            { "type": "p", "text": "要安全卸载受管理的混合安装包，请先释放本应用持有的防护，然后运行 `\"$HOME/.local/opt/miccamwatch/bundle/mcw\" uninstall`。回滚命令请参阅 [HYBRID_DISTRIBUTION.md]({repo}/blob/main/docs/HYBRID_DISTRIBUTION.md)。" }
+          ]
+        },
+        {
+          "id": "macos",
+          "title": "macOS (Apple Silicon 与 Intel)",
+          "blocks": [
+            { "type": "p", "text": "M1–M4 Mac 请选择 **Apple Silicon**（`aarch64`），较旧的 Intel Mac 请选择 **Intel**（`x86_64`）。目标基线系统为 **macOS 15+**。" },
+            { "type": "ol", "items": [
+              "校验 DMG 哈希值，然后打开 `miccamwatch-hybrid-macos-<arch>.dmg`。",
+              "将 **MicCamWatch.app** 拖入 `/Applications`（始终替换整个应用包）。",
+              "从 Finder / `/Applications` 启动。菜单栏图标会随桌面窗口一并启动。"
+            ] },
+            { "type": "callout", "tone": "warn", "title": "签名与 Gatekeeper 提示", "text": "macOS 构建版本目前仅包含**临时签名（ad hoc seal）**，没有 Apple Developer ID 签名或公证。Gatekeeper 可能会阻止首次启动。请勿禁用 SIP 或全局绕过操作系统安全控制。" },
+            { "type": "ul", "items": [
+              "**权限：**通知功能需要 macOS 授权。由于 `TCC.db` 受 SIP 保护，应用级摄像头阻断功能不可用。",
+              "**更新与卸载：**在将 `/Applications/MicCamWatch.app` 替换为新版或移至废纸篓前，请先从菜单栏退出应用。建议在确认新版正常前保留旧版副本。"
+            ] }
+          ]
+        }
+      ]
+    },
+    "using": {
+      "navTitle": "使用 MicCamWatch",
+      "title": "使用 MicCamWatch",
+      "summary": "了解概览、历史记录、设置、配置方案、主题以及后台托盘。",
+      "description": "学习如何使用 MicCamWatch v{{VERSION}}：概览卡片、历史记录、设置、简洁与高级模式、主题以及常驻托盘。",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "概览与活跃应用",
+          "blocks": [
+            { "type": "p", "text": "**概览**页面将麦克风和摄像头的健康状态置于最醒目的位置。两张主卡片会**同时显示所有已确认活跃的应用**，附带易读名称、只读本地图标（若可用）以及已观测到的持续时间。" },
+            { "type": "p", "text": "如果活跃的采集流无法归属到具体进程，MicCamWatch 会明确显示**未识别的应用**，而不会贸然猜测。" },
+            { "type": "figure", "image": "overview", "caption": "概览界面，同时展示麦克风和摄像头活跃卡片、已观测应用列表以及应用级防护的快捷入口。", "alt": "MicCamWatch v0.24.0 概览界面" }
+          ]
+        },
+        {
+          "id": "history",
+          "title": "历史记录",
+          "blocks": [
+            { "type": "p", "text": "**历史**视图按**本地时间**顺序列出开始和停止事件，支持按应用名称即时搜索以及资源筛选（全部、麦克风、摄像头、已观测活跃）。点击任意行即可展开技术详情。" },
+            { "type": "figure", "image": "history", "caption": "支持搜索、筛选并明确标注未归属摄像头流的本地活动历史记录。", "alt": "MicCamWatch v0.24.0 历史记录界面" }
+          ]
+        },
+        {
+          "id": "settings-modes",
+          "title": "设置、模式、主题与配置方案",
+          "blocks": [
+            { "type": "p", "text": "**设置**按清晰的横向标签页分类：**全部**、**外观**、**提醒**、**启动**与**更新**（高级模式下额外提供**高级**标签页）。" },
+            { "type": "ul", "items": [
+              "**简洁模式（默认）：**采用通俗易懂的标签、简明通知，仅保留日常常用控制项。",
+              "**高级模式：**解锁**控制**（观测会话、全局操作、锁屏策略、网络元数据）与**诊断**（采集器健康状态及技术详情）。",
+              "**主题：**可选择**跟随系统**、**浅色**或**深色**。Windows 版集成了与之匹配的 40 px 圆角标题栏。",
+              "**隐私配置方案：***平衡*、*私密*、*会议*和*开发*会调整风险评估方式，但不会授予额外的操作系统权限，也不会静默禁用硬件。"
+            ] },
+            { "type": "figure", "image": "settings", "caption": "设置面板，包含分类标签页、Fluent 40×20 开关、语言选择器与开机自启状态。", "alt": "MicCamWatch v0.24.0 设置界面" }
+          ]
+        },
+        {
+          "id": "tray-background",
+          "title": "关闭窗口与停止监测的区别",
+          "blocks": [
+            { "type": "callout", "tone": "tip", "title": "常驻引擎保持运行", "text": "关闭 MicCamWatch 桌面窗口**不会**停止后台监测，也不会释放已生效的防护。您可以通过系统托盘 / 菜单栏图标或运行 `mcw tray open` 重新打开窗口。" },
+            { "type": "p", "text": "如需彻底停止监测，请使用托盘菜单中的**退出**或运行 `mcw tray stop` — 请注意，停止托盘不会自动移除已激活的防护。" },
+            { "type": "figure", "image": "tray", "caption": "历史法语原生 Windows 托盘菜单（v0.22.2）。菜单提供即时状态、防护开关、配置方案及窗口重新打开功能。", "alt": "法语界面的 MicCamWatch 原生 Windows 托盘菜单" }
+          ]
+        }
+      ]
+    },
+    "protections": {
+      "navTitle": "防护与控制",
+      "title": "防护与控制",
+      "summary": "监测与防护的区别、静音与拒绝访问的区别、Windows 应用级规则以及真实的系统边界。",
+      "description": "了解 MicCamWatch v{{VERSION}} 中的全局防护、Windows 打包应用级规则、会话锁屏动作与安全恢复机制。",
+      "sections": [
+        {
+          "id": "concepts",
+          "title": "监测 vs 防护（以及静音 vs 拒绝访问）",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**监测**读取操作系统公开的信号以报告活动，不会更改任何系统状态。",
+              "**防护**显式请求操作系统应用受支持的限制策略，随后再回读真实状态进行核实。",
+              "**麦克风静音**通过操作系统混音器将音频端点静音。它**不会**撤销应用的采集权限，且独占/ASIO 模式可能会绕过软件静音。",
+              "**摄像头拒绝 / 阻断**在受支持的操作系统或 USB 驱动层级禁用访问，阻止在该范围内打开采集流。"
+            ] }
+          ]
+        },
+        {
+          "id": "per-app",
+          "title": "应用级防护（Windows 打包应用）",
+          "blocks": [
+            { "type": "p", "text": "在 Windows x64 上，MicCamWatch v{{VERSION}} 通过 `HKCU\\...\\CapabilityAccessManager\\ConsentStore` 为**打包应用**（MSIX、Microsoft Store、AppContainer）管理独立的麦克风和摄像头权限。" },
+            { "type": "p", "text": "应用发现机制结合了 `ConsentStore` 与已安装应用的 `AppxManifest.xml` 能力声明，因此兼容的应用**甚至在首次访问设备之前**就会出现在列表中。可使用**仅兼容应用**筛选器聚焦于可控应用。" },
+            { "type": "figure", "image": "controls", "caption": "控制与应用级防护面板，展示已应用的规则、Win32 全局边界提示以及“仅兼容应用”筛选器。", "alt": "MicCamWatch v0.24.0 控制与应用级防护界面" },
+            { "type": "callout", "tone": "warn", "title": "经典 Win32 桌面应用无法单独阻断", "text": "已在 Windows 11 26H2 上验证：在 `ConsentStore\\NonPackaged` 下写入 `Deny` **无法**阻止经典 Win32 可执行文件通过 WASAPI 采集音频。MicCamWatch 会将 Win32 应用标注为仅参考 — 请对它们使用**全局**静音或摄像头阻断。" }
+          ]
+        },
+        {
+          "id": "platform-limits",
+          "title": "各平台全局控制能力对比",
+          "blocks": [
+            { "type": "table", "headers": ["控制项", "Windows x64", "Linux x64 / ARM64", "macOS Intel / Apple Silicon"], "rows": [
+              ["全局麦克风静音", "[[ok:可用]]（WASAPI 端点保护）", "[[partial:部分支持]]（PipeWire 会话源）", "[[partial:部分支持]]（可写输入设备）"],
+              ["全局摄像头阻断", "[[ok:可用]]（PnP，需 UAC 批准）", "[[partial:部分支持]]（USB UVC + Polkit 辅助程序）", "[[partial:部分支持]]（手动配置 Restrictions 描述文件）"],
+              ["应用级阻断", "[[partial:仅打包应用]]（MSIX/Store）", "[[no:不可用]]（尚待实机验证）", "[[no:不可用]]（受 TCC/SIP 保护）"],
+              ["会话锁屏动作", "[[ok:可用]]（麦克风及可选摄像头）", "[[partial:仅麦克风]]（logind 会话）", "[[no:不可用]]（无公开锁屏信号）"]
+            ] }
+          ]
+        },
+        {
+          "id": "restoration",
+          "title": "仅恢复自有更改与冲突处理",
+          "blocks": [
+            { "type": "p", "text": "在应用某条应用级规则或全局摄像头阻断之前，MicCamWatch 会记录**精确的先前状态**（`previous_value`）。当您移除规则或点击“允许 / 取消静音”时，MicCamWatch **仅恢复由其自身所做的更改**。" },
+            { "type": "p", "text": "如果某个应用此前已被您本人、管理员或全局操作系统策略（`MIC_ROOT = Deny` 或 `CAM_ROOT = Deny`）拒绝访问，MicCamWatch 将拒绝覆盖或静默重新启用它。全局系统拒绝策略始终具有最高优先级。" }
+          ]
+        }
+      ]
+    },
+    "notifications-privacy": {
+      "navTitle": "通知与隐私",
+      "title": "通知、历史记录与隐私",
+      "summary": "简洁与详细提醒、合成提示音、本地历史轮转以及可选的网络元数据关联。",
+      "description": "配置 MicCamWatch 通知、合成声音提醒、本地历史保留策略以及可选的本地网络元数据关联功能。",
+      "sections": [
+        {
+          "id": "notifications",
+          "title": "开始与停止通知",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch v{{VERSION}} 会发送带有官方 MicCamWatch 图标的现代原生提醒（Windows 上使用带 `appLogoOverride` 的 `ToastGeneric`，Linux 上使用 `org.freedesktop.Notifications`，macOS 上使用原生辅助程序）。" },
+            { "type": "ul", "items": [
+              "**简洁通知（默认）：**清晰易懂的人性化文案，例如 *“摄像头使用中 — Zoom Workplace 正在使用您的摄像头。”*",
+              "**详细通知（可选）：**附加技术元数据（PID、父进程、风险等级、可信度、签名状态）。可在设置中切换，或使用 `mcw notifications test --detailed` 测试。",
+              "**暂停提醒：**可临时暂停通知（1–10,080 分钟），期间不会停止观测或防护。"
+            ] }
+          ]
+        },
+        {
+          "id": "sounds",
+          "title": "原创合成声音提醒",
+          "blocks": [
+            { "type": "p", "text": "可选的柔和正弦波提示音直接在内存中生成（零捆绑音频文件），每种事件类型具有 4 秒冷却时间。您可以分别开关麦克风开始、摄像头开始、结束（默认关闭）以及防护结果提示音。" }
+          ]
+        },
+        {
+          "id": "history-storage",
+          "title": "本地历史与轮转",
+          "blocks": [
+            { "type": "p", "text": "启用历史记录后，MicCamWatch 会将事件元数据（时间戳、资源类型、动作、应用名称、PID）写入带轮转机制的本地 JSONL 文件（`history.jsonl`）。应用级规则变更则单独存储在 `app-rules-history.jsonl` 中。" },
+            { "type": "p", "text": "可使用 `mcw history path` 查看确切文件路径，或随时在**历史**页面或运行 `mcw history clear` 清除已记录的历史。" }
+          ]
+        },
+        {
+          "id": "network-correlation",
+          "title": "可选的本地网络关联",
+          "blocks": [
+            { "type": "p", "text": "该功能默认关闭（`network_correlation_enabled = false`）。启用后，它会通过 `iphlpapi.dll`（Windows）或 `/proc/net`（Linux）统计与活跃麦克风或摄像头 PID 相关联的活跃 TCP/UDP 套接字数量。在 macOS 上，无更高权限时此功能不可用。" },
+            { "type": "callout", "tone": "warn", "title": "网络活动并不证明正在传输音频或视频", "text": "许多应用会在后台保持连接以用于聊天、同步或检查更新。网络元数据与麦克风/摄像头活动同时出现仅作为诊断线索 — MicCamWatch 绝不检查数据包内容。" }
+          ]
+        },
+        {
+          "id": "privacy-guarantees",
+          "title": "隐私承诺与外部请求",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**无媒体采集：**MicCamWatch 绝不打开麦克风音频缓冲区或摄像头画面帧。",
+              "**无遥测或账户：**无分析统计、无崩溃日志自动上传、无云端后端。",
+              "**仅限显式检查更新：**仅当开启自动更新检查或您主动运行 `mcw update` 时，MicCamWatch 才会连接 GitHub Releases。",
+              "**完整政策：**请在[隐私](/{lang}/privacy)页面阅读经过审计的隐私声明。"
+            ] }
+          ]
+        }
+      ]
+    },
+    "cli": {
+      "navTitle": "CLI 与自动化",
+      "title": "CLI 与自动化",
+      "summary": "用于监测、脚本集成、诊断与应用级规则的已验证 `mcw` 命令。",
+      "description": "MicCamWatch v{{VERSION}} CLI 命令参考：status、watch、top、doctor、tray、busy、rules、privacy-lock 与 notifications。",
+      "sections": [
+        {
+          "id": "essentials",
+          "title": "核心命令",
+          "blocks": [
+            { "type": "p", "text": "全局选项 `--lang en|fr|de|es|ja|zh|ru` 和 `--config PATH` 可放在任意子命令之前。在 Windows 便携版安装中，请使用 `.\\mcw.exe` 调用。" },
+            { "type": "table", "headers": ["命令", "用途"], "rows": [
+              ["`mcw status`", "打印当前活跃的麦克风和摄像头访问记录。"],
+              ["`mcw status --json`", "输出结构化 JSON，供脚本和外部监控工具使用。"],
+              ["`mcw watch`", "持续流式输出 START / UPDATE / STOP 事件直至 Ctrl+C（支持 `--notify`、`--sound`、`--json`、`--log PATH`）。"],
+              ["`mcw top`", "启动交互式终端实时仪表板。"],
+              ["`mcw doctor`", "运行采集器自检诊断并报告平台限制。"],
+              ["`mcw tray`", "启动单实例原生托盘 / 菜单栏服务。"],
+              ["`mcw tray open`", "通过正在运行的引擎打开或重新打开 Flutter 桌面窗口。"],
+              ["`mcw busy`", "解释麦克风或摄像头显示为忙碌的原因，包括 `Ready` 条目与观测盲区。"],
+              ["`mcw rules apps`", "列出已发现的、符合应用级隐私规则条件的应用。"],
+              ["`mcw privacy-lock status`", "显示独立的麦克风静音、摄像头阻断及全局系统拒绝状态。"],
+              ["`mcw notifications test`", "发送一条示例原生通知（添加 `--detailed` 可查看技术字段）。"]
+            ] }
+          ]
+        },
+        {
+          "id": "examples",
+          "title": "常用工作流",
+          "blocks": [
+            { "type": "code", "lang": "sh", "content": "# 以 JSON 格式检查状态（退出码 0 = 未观测到访问，1 = 存在匹配访问，2 = 错误）\nmcw status --json\n\n# 将事件流式写入本地 JSONL 文件\nmcw watch --interval 500 --json --log events.jsonl\n\n# 查看应用级能力与规则\nmcw rules capabilities\nmcw rules apps --json\nmcw rules list\n\n# 诊断忙碌设备及协同锁定状态\nmcw busy --json\nmcw privacy-lock status --json\n\n# 测试原生通知（简洁模式与详细模式）\nmcw notifications test\nmcw notifications test --detailed" },
+            { "type": "p", "text": "通过 CLI 管理规则时必须使用显式标识符（绝不猜测名称）：" },
+            { "type": "code", "lang": "sh", "content": "mcw rules block --app <PFN> --resource camera --duration 120\nmcw rules remove --id <RULE_ID>\nmcw rules expire" }
+          ]
+        },
+        {
+          "id": "tui-figure",
+          "title": "终端仪表板（`mcw top`）",
+          "blocks": [
+            { "type": "p", "text": "在 `mcw top` 内部，可使用 `m`（切换麦克风静音）、`b`（阻断摄像头）、`a`（允许摄像头）、`k`（经二次确认后终止所选 PID）、`r`（刷新）以及 `q` / `Esc`（退出）。" },
+            { "type": "figure", "image": "top", "caption": "`mcw top` 的真实 ConPTY 截图（历史上在无物理设备的法语 CI 运行器上输出的结果）。", "alt": "MicCamWatch 交互式终端仪表板 mcw top" }
+          ]
+        },
+        {
+          "id": "scripting",
+          "title": "退出码与脚本集成",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**退出码 `0`：**未观测到匹配的采集活动（不能证明不存在无法观测的采集）。",
+              "**退出码 `1`：**至少观测到一项匹配的采集访问（对于 `explain` 命令，则表示当前未观测到该 PID）。",
+              "**退出码 `2`：**发生错误或采集器覆盖不可用。",
+              "完整选项规范请参阅 [docs/USAGE.md]({repo}/blob/main/docs/USAGE.md) 与 [src/frontends/cli.rs]({repo}/blob/main/src/frontends/cli.rs)。"
+            ] }
+          ]
+        }
+      ]
+    },
+    "compatibility": {
+      "navTitle": "兼容性",
+      "title": "平台兼容性",
+      "summary": "Windows x64、Linux x64/ARM64 与 macOS Intel/Apple Silicon 各平台的功能支持情况。",
+      "description": "MicCamWatch v{{VERSION}} 在 Windows x64、Linux x64、Linux ARM64、macOS Intel 与 macOS Apple Silicon 上的精确功能矩阵。",
+      "sections": [
+        {
+          "id": "matrix",
+          "title": "功能矩阵",
+          "blocks": [
+            { "type": "table", "headers": ["功能", "Windows x64", "Linux x64", "Linux ARM64", "macOS Intel", "macOS Apple Silicon"], "rows": [
+              ["已确认基线", "Windows 10 / 11", "glibc 2.35+", "glibc 2.35+", "macOS 15+", "macOS 15+"],
+              ["麦克风观测", "[[ok:可用]]", "[[ok:可用]]（PipeWire）", "[[ok:可用]]（PipeWire）", "[[ok:可用]]（CoreAudio）", "[[ok:可用]]（CoreAudio）"],
+              ["摄像头观测", "[[ok:可用]]", "[[partial:部分支持]]（PipeWire/V4L2）", "[[partial:部分支持]]（PipeWire/V4L2）", "[[partial:仅设备级]]", "[[partial:仅设备级]]"],
+              ["应用级阻断", "[[partial:仅打包应用]]", "[[no:不可用]]", "[[no:不可用]]", "[[no:不可用]]", "[[no:不可用]]"],
+              ["全局麦克风静音", "[[ok:可用]]", "[[partial:PipeWire 输入源]]", "[[partial:PipeWire 输入源]]", "[[partial:可写输入]]", "[[partial:可写输入]]"],
+              ["全局摄像头阻断", "[[ok:可用]]（UAC）", "[[partial:USB UVC + Polkit]]", "[[partial:USB UVC + Polkit]]", "[[partial:手动描述文件]]", "[[partial:手动描述文件]]"],
+              ["网络元数据（可选）", "[[ok:可用]]", "[[partial:同用户]]", "[[partial:同用户]]", "[[no:不可用]]", "[[no:不可用]]"],
+              ["原生通知", "[[ok:可用]]", "[[info:需权限/守护进程]]", "[[info:需权限/守护进程]]", "[[info:需权限]]", "[[info:需权限]]"],
+              ["Flutter 桌面界面", "[[ok:可用]]", "[[info:GTK3 + EGL]]", "[[info:GTK3 + EGL]]", "[[ok:可用]]", "[[ok:可用]]"]
+            ] }
+          ]
+        },
+        {
+          "id": "qualification",
+          "title": "软件验证 vs 硬件验证",
+          "blocks": [
+            { "type": "callout", "tone": "info", "title": "CI 构建并不代表认证所有物理设备", "text": "GitHub Actions 验证了全部五个目标平台的编译、打包及部分软件工作流。物理硬件验证无法覆盖所有网络摄像头、USB 耳机、树莓派/SBC 开发板、Linux GPU/Wayland 环境或 macOS 睡眠/通知场景。" },
+            { "type": "p", "text": "详细的发布验证证据与历史测试运行记录保存在 [docs/VALIDATION.md]({repo}/blob/main/docs/VALIDATION.md) 与 [docs/RELEASE_0.24.0_NOTES.md]({repo}/blob/main/docs/RELEASE_0.24.0_NOTES.md) 中。" }
+          ]
+        }
+      ]
+    },
+    "troubleshooting": {
+      "navTitle": "故障排查与常见问题",
+      "title": "故障排查与常见问题",
+      "summary": "针对检测异常、未知状态、托盘、通知、自启以及问题反馈的实用解决办法。",
+      "description": "解决 MicCamWatch 的常见问题并查看高频问答。",
+      "sections": [
+        {
+          "id": "common-issues",
+          "title": "常见问题排查",
+          "blocks": [
+            { "type": "faq", "items": [
+              { "q": "MicCamWatch 没有检测到某个应用", "a": "请运行 `mcw doctor` 检查采集器健康状态。部分虚拟驱动、独占音频通路或沙盒化后端会绕过公共操作系统信号。在 Linux 上，请确保应用通过 PipeWire 路由。" },
+              { "q": "摄像头状态显示为“未知”", "a": "观测盲区或不可用的传感器 API 导致无法确认处于活跃还是空闲状态。请在高级模式下打开**诊断**，或运行 `mcw busy` 查看具体原因。" },
+              { "q": "麦克风显示活跃但未识别出应用", "a": "有时操作系统会确认正在采集音频流，但未提供可验证的进程 ID。MicCamWatch 拒绝编造应用名称。请查看**历史**以及 `mcw status --json`。" },
+              { "q": "某个应用无法被单独阻断", "a": "在 Windows 上，只有打包的 MSIX/Store/AppContainer 应用支持 `ConsentStore` 中的原生应用级规则。经典 Win32 应用被标记为仅参考 — 请使用全局静音或摄像头阻断。Linux 与 macOS 上不支持应用级阻断。" },
+              { "q": "系统托盘图标没有出现", "a": "在 Windows 上，请检查任务栏的溢出折叠箭头（`^`）。在 Linux 上，请确认您的桌面环境提供了 StatusNotifierItem 宿主（例如 GNOME 上的 AppIndicator 扩展）。运行 `mcw tray status` 可验证服务状态。" },
+              { "q": "图形窗口无法打开", "a": "在终端中运行 `mcw tray open` 以查看启动错误信息。在 Linux 上，请确认图形会话中已安装 GTK 3、EGL 与 `libgles2`。" },
+              { "q": "收不到通知", "a": "请确认提醒已开启且未处于暂停状态（`mcw notifications status`），检查操作系统的勿扰 / 专注模式，然后运行 `mcw notifications test`。在 Linux 上，请确保通知守护进程正在运行。" },
+              { "q": "开机自启不生效", "a": "检查**设置 → 启动**或运行 `mcw autostart status`。在 Windows 上，请确认“任务管理器 → 启动应用”未禁用 MicCamWatch。v{{VERSION}} 修复了旧版 `\\\\?\\` 逐字 Run 注册表路径不匹配的问题。" },
+              { "q": "设备显示为忙碌", "a": "运行 `mcw busy` 以区分已确认的活跃应用、空闲的 `Ready` 句柄以及观测盲区。除非通过策略明确配置，否则 MicCamWatch 绝不会自动终止应用程序。" },
+              { "q": "有系统级防护阻断了我的摄像头", "a": "运行 `mcw privacy-lock status`，查看该阻断是由 MicCamWatch 持有，还是由全局 Windows/管理员策略设置。MicCamWatch 绝不会覆盖既有的用户或系统拒绝策略。" },
+              { "q": "如何恢复某项防护？", "a": "在概览、控制或托盘菜单中使用**允许** / **取消静音**，或在**应用级防护**下移除单独的规则。CLI 方式为：`mcw unmute`、`mcw camera allow` 或 `mcw rules remove --id <RULE_ID>`。" },
+              { "q": "如何安全地进行更新？", "a": "先释放本应用持有的防护，停止托盘（`mcw tray stop`），在[下载](/{lang}/download)页面校验新安装包的哈希值，然后通过 MSI（Windows）、混合安装包脚本（Linux）或完整替换 `/Applications` 中的应用（macOS）完成升级。" },
+              { "q": "如何在不泄露隐私数据的情况下获取诊断信息？", "a": "运行 `mcw doctor --json` 并在分享前仔细检查输出内容。请移除个人用户名、本地文件路径、设备序列号以及无关的应用名称。" },
+              { "q": "如何报告问题？", "a": "请在 [GitHub issue]({repo}/issues) 中提交问题，并附上您的 MicCamWatch 版本、操作系统版本、安装方式（MSI/ZIP/DMG/TAR.GZ）、复现步骤以及脱敏后的诊断信息。" }
+            ] }
+          ]
+        },
+        {
+          "id": "faq",
+          "title": "快速问答",
+          "blocks": [
+            { "type": "faq", "items": [
+              { "q": "MicCamWatch 会录制我的麦克风或摄像头吗？", "a": "不会。它仅读取操作系统元数据信号，绝不录制音频、视频或图像。" },
+              { "q": "它是免费且开源的吗？", "a": "是的。MicCamWatch 采用 MIT 许可证发布，完整源代码托管在 GitHub 上。" },
+              { "q": "关闭窗口会关闭防护吗？", "a": "不会。监测与由本应用持有的防护会在常驻引擎中保持生效，直到您显式释放它们或停止托盘。" },
+              { "q": "不使用 GitHub 也可以使用吗？", "a": "可以。本文档涵盖了安装、日常使用、控制项、CLI 及故障排查。下载文件托管在 GitHub Releases 并提供 SHA-256 校验。" }
+            ] }
+          ]
+        }
+      ]
+    },
+    "architecture": {
+      "navTitle": "架构与开发者",
+      "title": "架构与开发者概览",
+      "summary": "Rust 引擎、原生系统集成、Flutter UI、IPC v10 与 CLI 如何协同工作。",
+      "description": "MicCamWatch v{{VERSION}} 高层架构：Rust 引擎、原生操作系统集成、Flutter 桌面 UI、本地 IPC v10 及贡献链接。",
+      "sections": [
+        {
+          "id": "diagram",
+          "title": "系统架构",
+          "blocks": [
+            { "type": "p", "text": "MicCamWatch 将特权或特定于操作系统的观测与执行逻辑同用户界面解耦。**Rust 引擎**负责所有采集器、规则、通知与恢复记录；**Flutter 窗口**、**原生托盘**和 **CLI/TUI** 则是轻量级客户端。" },
+            { "type": "figure", "image": "architecture", "caption": "MicCamWatch v{{VERSION}} 本地架构图（自动适配浅色和深色主题）。", "alt": "将操作系统 API 连接到 Rust 核心引擎、本地存储、IPC v10、Flutter UI、原生托盘和 CLI 的架构图" }
+          ]
+        },
+        {
+          "id": "components",
+          "title": "核心层次",
+          "blocks": [
+            { "type": "ul", "items": [
+              "**Rust 核心引擎（`src/`）：**观测采集器、策略引擎、应用级规则（`src/rules.rs`）、自有恢复守护、声音合成器（`src/sound_alerts.rs`）以及可选的网络套接字元数据（`src/network_correlation.rs`）。",
+              "**原生集成：**Windows 上为 Win32 / WASAPI / Media Foundation / WinRT；Linux 上为 PipeWire / V4L2 / Polkit 辅助程序；macOS 上为内置 Swift CoreAudio / CoreMediaIO 辅助程序与 AppKit。",
+              "**Flutter 桌面 UI（`desktop/flutter/`）：**通过本地 IPC 通信的独立进程，遵循统一设计系统（`docs/DESIGN_SYSTEM.md`），支持七种语言。",
+              "**原生托盘 / 菜单栏：**Win32 通知区域（`mcw-tray.exe`）、Linux StatusNotifierItem 与 macOS AppKit 状态栏项。",
+              "**本地 IPC v10：**按用户身份认证的管道/套接字，采用有界帧及向后兼容的 `tools` 扩展字段。",
+              "**CLI 与 TUI：**支持结构化 JSON/JSONL 输出的 `mcw` 子命令，以及 `mcw top` 交互式仪表板。",
+              "**本地配置与历史：**`settings.toml`、`privacy-settings.toml`（支持安全回滚的 M3 附属配置）、`app-rules.json`、`history.jsonl` 以及 `app-rules-history.jsonl`。"
+            ] }
+          ]
+        },
+        {
+          "id": "contributing",
+          "title": "源代码与参与贡献",
+          "blocks": [
+            { "type": "p", "text": "本网站作为 GitHub 的补充，让日常用户无需浏览代码仓库即可完成使用。开发者与贡献者可在 GitHub 上查看完整的技术规范、构建说明、测试与路线图：" },
+            { "type": "links", "items": [
+              { "label": "源代码 (GitHub)", "href": "{repo}" },
+              { "label": "docs/ARCHITECTURE.md", "href": "{repo}/blob/main/docs/ARCHITECTURE.md" },
+              { "label": "docs/DESIGN_SYSTEM.md", "href": "{repo}/blob/main/docs/DESIGN_SYSTEM.md" },
+              { "label": "docs/PER_APP_RULES.md", "href": "{repo}/blob/main/docs/PER_APP_RULES.md" },
+              { "label": "docs/ROADMAP.md", "href": "{repo}/blob/main/docs/ROADMAP.md" },
+              { "label": "Issues", "href": "{repo}/issues" }
+            ] }
+          ]
+        }
+      ]
+    }
+  }
+}

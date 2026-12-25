@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" width="920" height="430" fill="none" role="img" aria-labelledby="arch-d-title arch-d-desc">
+  <title id="arch-d-title">MicCamWatch v0.24.0 Architecture (Dark)</title>
+  <desc id="arch-d-desc">Local-only architecture: OS signals feed the Rust engine, which writes local storage and communicates over authenticated IPC v10 with the Flutter UI, native tray, and CLI/TUI.</desc>
+  <defs>
+    <marker id="arr-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1 1.5 8 5 1 8.5" stroke="#14B8A6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-d-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1 1.5 8 5 1 8.5" stroke="#8FA3BD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="920" height="430" rx="14" fill="#0B1221" stroke="#26344E"/>
+
+  <!-- Column headers -->
+  <text x="128" y="34" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="#8FA3BD">OS SIGNALS &amp; APIS</text>
+  <text x="412" y="34" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="#5EEAD4">RUST ENGINE (LOCAL)</text>
+  <text x="748" y="34" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="#8FA3BD">INTERFACES &amp; FRONTENDS</text>
+
+  <!-- OS boxes -->
+  <rect x="28" y="54" width="200" height="90" rx="10" fill="#151F33" stroke="#26344E"/>
+  <text x="44" y="79" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Windows x64</text>
+  <text x="44" y="99" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">WASAPI · Media Foundation</text>
+  <text x="44" y="116" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">ConsentStore · AppxManifest</text>
+  <text x="44" y="133" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#8FA3BD">iphlpapi (opt-in) · WinRT</text>
+
+  <rect x="28" y="160" width="200" height="90" rx="10" fill="#151F33" stroke="#26344E"/>
+  <text x="44" y="185" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Linux x64 / ARM64</text>
+  <text x="44" y="205" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">PipeWire graph · /dev/video*</text>
+  <text x="44" y="222" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">/proc/net (opt-in) · Polkit</text>
+  <text x="44" y="239" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#8FA3BD">StatusNotifierItem · logind</text>
+
+  <rect x="28" y="266" width="200" height="90" rx="10" fill="#151F33" stroke="#26344E"/>
+  <text x="44" y="291" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">macOS Intel / Apple Silicon</text>
+  <text x="44" y="311" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">CoreAudio input processes</text>
+  <text x="44" y="328" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">CoreMediaIO running state</text>
+  <text x="44" y="345" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#8FA3BD">AppKit · Restrictions profile</text>
+
+  <!-- Core Rust Engine container -->
+  <rect x="280" y="54" width="264" height="240" rx="12" fill="#0F2625" stroke="#10B981" stroke-width="1.5"/>
+  <text x="298" y="80" font-family="system-ui,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">mcw Core Engine</text>
+  <rect x="442" y="64" width="84" height="22" rx="11" fill="#133A36" stroke="#14B8A6"/>
+  <text x="484" y="79" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700" fill="#6EE7B7">v0.24.0</text>
+
+  <rect x="298" y="96" width="228" height="36" rx="8" fill="#151F33" stroke="#22514A"/>
+  <text x="312" y="118" font-family="system-ui,Segoe UI,sans-serif" font-size="12" font-weight="600" fill="#F8FAFC">Observation &amp; Collector</text>
+
+  <rect x="298" y="140" width="228" height="36" rx="8" fill="#151F33" stroke="#22514A"/>
+  <text x="312" y="162" font-family="system-ui,Segoe UI,sans-serif" font-size="12" font-weight="600" fill="#F8FAFC">Global &amp; Per-App Rules</text>
+
+  <rect x="298" y="184" width="228" height="36" rx="8" fill="#151F33" stroke="#22514A"/>
+  <text x="312" y="206" font-family="system-ui,Segoe UI,sans-serif" font-size="12" font-weight="600" fill="#F8FAFC">Notifications &amp; Sound Alerts</text>
+
+  <rect x="298" y="228" width="228" height="36" rx="8" fill="#151F33" stroke="#22514A"/>
+  <text x="312" y="250" font-family="system-ui,Segoe UI,sans-serif" font-size="12" font-weight="600" fill="#F8FAFC">Owned Restoration &amp; Guards</text>
+
+  <text x="412" y="283" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="10.5" font-weight="600" fill="#6EE7B7">Zero audio/video capture · Zero telemetry</text>
+
+  <!-- Local Storage box -->
+  <rect x="280" y="314" width="264" height="76" rx="10" fill="#151F33" stroke="#26344E"/>
+  <text x="298" y="338" font-family="system-ui,Segoe UI,sans-serif" font-size="12.5" font-weight="700" fill="#F8FAFC">Local Config &amp; History</text>
+  <text x="298" y="357" font-family="ui-monospace,Consolas,monospace" font-size="10.5" fill="#AEBFD4">history.jsonl · app-rules.json</text>
+  <text x="298" y="375" font-family="ui-monospace,Consolas,monospace" font-size="10.5" fill="#AEBFD4">settings.toml · privacy-settings.toml</text>
+
+  <!-- IPC pill -->
+  <rect x="572" y="150" width="44" height="84" rx="8" fill="#132D36" stroke="#14B8A6"/>
+  <text x="594" y="182" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" fill="#5EEAD4">IPC</text>
+  <text x="594" y="198" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" fill="#5EEAD4">v10</text>
+  <text x="594" y="216" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="9" fill="#5EEAD4">local</text>
+
+  <!-- Frontends -->
+  <rect x="644" y="54" width="248" height="90" rx="10" fill="#151F33" stroke="#14B8A6" stroke-width="1.3"/>
+  <text x="662" y="79" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Flutter Desktop UI</text>
+  <text x="662" y="99" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">Overview · Controls · History</text>
+  <text x="662" y="116" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">Settings · Diagnostics · About</text>
+  <text x="662" y="133" font-family="system-ui,Segoe UI,sans-serif" font-size="11" fill="#5EEAD4">Separate process · 7 languages</text>
+
+  <rect x="644" y="160" width="248" height="90" rx="10" fill="#151F33" stroke="#26344E"/>
+  <text x="662" y="185" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Native Tray / Menu Bar</text>
+  <text x="662" y="205" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">Win32 Notification Area (mcw-tray)</text>
+  <text x="662" y="222" font-family="system-ui,Segoe UI,sans-serif" font-size="11.5" fill="#AEBFD4">Linux StatusNotifierItem · macOS AppKit</text>
+  <text x="662" y="239" font-family="system-ui,Segoe UI,sans-serif" font-size="11" fill="#8FA3BD">Stays active when window closes</text>
+
+  <rect x="644" y="266" width="248" height="90" rx="10" fill="#151F33" stroke="#26344E"/>
+  <text x="662" y="291" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">CLI &amp; Terminal Dashboard</text>
+  <text x="662" y="311" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#AEBFD4">mcw status --json · mcw doctor</text>
+  <text x="662" y="328" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#AEBFD4">mcw rules · mcw busy · mcw top</text>
+  <text x="662" y="345" font-family="system-ui,Segoe UI,sans-serif" font-size="11" fill="#8FA3BD">Scriptable JSON / JSONL outputs</text>
+
+  <!-- Connectors -->
+  <path d="M228 99 H254 V120 H278" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)"/>
+  <path d="M228 205 H278" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)"/>
+  <path d="M228 311 H254 V240 H278" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)"/>
+
+  <path d="M412 294 V312" stroke="#8FA3BD" stroke-width="1.6" marker-end="url(#arr-d-muted)" marker-start="url(#arr-d-muted)"/>
+
+  <path d="M544 192 H570" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)" marker-start="url(#arr-d)"/>
+  <path d="M616 172 H630 V99 H642" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)"/>
+  <path d="M616 196 H642" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)"/>
+  <path d="M616 216 H630 V311 H642" stroke="#14B8A6" stroke-width="1.6" marker-end="url(#arr-d)"/>
+
+  <!-- Footer legend -->
+  <text x="28" y="408" font-family="system-ui,Segoe UI,sans-serif" font-size="11" fill="#8FA3BD">External network: only on explicit user update checks (GitHub Releases). Never uploads audio, video, or history.</text>
+</svg>
