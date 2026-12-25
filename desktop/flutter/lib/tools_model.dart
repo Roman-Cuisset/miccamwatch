@@ -99,6 +99,13 @@ class ToolsRequest {
       );
   factory ToolsRequest.rulesRemove(String ruleId) =>
       ToolsRequest._('rules_remove', Map.unmodifiable({'rule_id': ruleId}));
+  const ToolsRequest.networkStatus() : this._('network_status', const {});
+  const ToolsRequest.busyDiagnostics() : this._('busy_diagnostics', const {});
+  factory ToolsRequest.appIcons(List<String> paths) =>
+      ToolsRequest._('app_icons', Map.unmodifiable({'paths': paths}));
+  const ToolsRequest.settingsM3Get() : this._('settings_m3_get', const {});
+  factory ToolsRequest.settingsM3Set(Map<String, bool> values) =>
+      ToolsRequest._('settings_m3_set', Map.unmodifiable(values));
   const ToolsRequest.clearHistory() : this._('clear_history', const {
     'confirmation': 'clear_only_recorded_history',
   });

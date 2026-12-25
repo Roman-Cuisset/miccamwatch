@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_names.dart';
 import 'labels.dart';
 import 'snapshot.dart' show riskNames;
 import 'theme/design_tokens.dart';
@@ -75,7 +76,9 @@ class ObservationView extends StatelessWidget {
       final rawApp = access['application'] as String;
       final displayApp = rawApp == 'Unattributed camera stream'
           ? l['unattributedCameraStream']
-          : rawApp;
+          : (advanced
+              ? rawApp
+              : friendlyAppName(rawApp, unattributedFallback: l['unidentifiedApp']));
       rows.add(
         Semantics(
           identifier: 'observations.row.$kind.$activity.$risk.${item.index}',

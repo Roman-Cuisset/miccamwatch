@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_names.dart';
 import 'consultation.dart';
 import 'labels.dart';
 import 'rules_model.dart';
@@ -354,12 +355,17 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                   icon: Icons.info_outline,
                 ),
               ],
-              if (caps != null &&
-                  (caps.cameraGlobalState?.toLowerCase() == 'deny' ||
-                      caps.microphoneGlobalState?.toLowerCase() == 'deny')) ...[
+              if (caps != null && caps.cameraGlobalState?.toLowerCase() == 'deny') ...[
                 const SizedBox(height: 8),
                 McwNoticeBanner(
-                  text: l['rulesGlobalDenyActive'],
+                  text: l['rulesGlobalCamDeny'],
+                  tone: McwStatusTone.warning,
+                ),
+              ],
+              if (caps != null && caps.microphoneGlobalState?.toLowerCase() == 'deny') ...[
+                const SizedBox(height: 8),
+                McwNoticeBanner(
+                  text: l['rulesGlobalMicDeny'],
                   tone: McwStatusTone.warning,
                 ),
               ],
@@ -368,7 +374,7 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                 McwNoticeBanner(text: _issue!, tone: McwStatusTone.active),
               ],
               const SizedBox(height: McwSpace.md),
-              if (widget.advanced) ...[
+              if (widget.advanced || ((data?.apps.length ?? 0) >= 4 && _showAppsList)) ...[
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final search = TextField(
@@ -432,6 +438,10 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         child: LayoutBuilder(
                           builder: (context, rowConstraints) {
+                            final displayLabel = friendlyAppName(
+                              rules[i].app.displayName,
+                              unattributedFallback: l['unidentifiedApp'],
+                            );
                             final info = Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -440,7 +450,7 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Text(rules[i].app.displayName, style: c.bodyStrong),
+                                    Text(displayLabel, style: c.bodyStrong),
                                     McwStatusBadge(
                                       label: _effectiveLabel(rules[i].effective),
                                       tone: _effectiveTone(rules[i].effective),
@@ -462,9 +472,9 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                             );
                             final actionBtn = OutlinedButton(
                               key: ValueKey('rules.remove.${rules[i].id}'),
-                              style: mcwSecondaryButtonStyle(context, danger: rules[i].ownsAnyWrite),
+                              style: mcwSecondaryButtonStyle(context, danger: rules[i].ownsAnyWrite, compact: true),
                               onPressed: canMutate ? () => _confirmRemove(rules[i]) : null,
-                              child: Text(l['rulesRemoveAction']),
+                              child: Text(l['rulesRemoveShort']),
                             );
                             if (rowConstraints.maxWidth < 460 ||
                                 MediaQuery.textScalerOf(context).scale(1.0) > 1.3) {
@@ -504,15 +514,34 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: LayoutBuilder(
                             builder: (context, rowConstraints) {
+                              final displayLabel = friendlyAppName(
+                                apps[i].app.displayName,
+                                unattributedFallback: l['unidentifiedApp'],
+                              );
+                              final micLabel = translateConsentValue(apps[i].microphoneConsent, (k) => l[k]);
+                              final camLabel = translateConsentValue(apps[i].cameraConsent, (k) => l[k]);
                               final info = Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(apps[i].app.displayName, style: c.body.copyWith(fontWeight: FontWeight.w500)),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    '${l['microphone']}: ${apps[i].microphoneConsent ?? '—'} · '
-                                    '${l['camera']}: ${apps[i].cameraConsent ?? '—'}',
-                                    style: c.muted,
+                                  Text(displayLabel, style: c.body.copyWith(fontWeight: FontWeight.w500)),
+                                  const SizedBox(height: 2),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 2,
+                                    children: [
+                                      Text(
+                                        '${l['microphone']}: $micLabel',
+                                        style: c.muted.copyWith(
+                                          color: apps[i].microphoneConsent?.toLowerCase() == 'deny' ? c.active : c.textMuted,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${l['camera']}: $camLabel',
+                                        style: c.muted.copyWith(
+                                          color: apps[i].cameraConsent?.toLowerCase() == 'deny' ? c.active : c.textMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   if (widget.advanced)
                                     Text(
@@ -525,12 +554,12 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                               );
                               final actionBtn = OutlinedButton.icon(
                                 key: ValueKey('rules.block.${apps[i].app.id}'),
-                                style: mcwTonalButtonStyle(context),
+                                style: mcwTonalButtonStyle(context, compact: true),
                                 onPressed: canMutate && apps[i].controllable
                                     ? () => _confirmBlock(apps[i])
                                     : null,
-                                icon: const Icon(Icons.block_outlined, size: McwSize.iconSm),
-                                label: Text(l['rulesBlockAction']),
+                                icon: const Icon(Icons.block_outlined, size: 14),
+                                label: Text(l['rulesBlockShort']),
                               );
                               if (rowConstraints.maxWidth < 460 ||
                                   MediaQuery.textScalerOf(context).scale(1.0) > 1.3) {

@@ -68,12 +68,22 @@ Map<String, dynamic> _snapshot({
         'started_at': DateTime.now().toUtc().subtract(const Duration(minutes: 14, seconds: 22)).toIso8601String(),
       },
       {
+        'resource': 'microphone',
+        'activity': 'active',
+        'confidence': 'high',
+        'risk': 'expected',
+        'application': 'ktalk.exe',
+        'pid': 16102,
+        'device': 'Shure MV7 USB Microphone',
+        'started_at': DateTime.now().toUtc().subtract(const Duration(minutes: 5, seconds: 11)).toIso8601String(),
+      },
+      {
         'resource': 'camera',
         'activity': 'active',
         'confidence': 'high',
         'risk': 'unexplained',
-        'application': 'Zoom Workplace',
-        'pid': 9204,
+        'application': 'Unattributed camera stream',
+        'pid': null,
         'device': 'Logitech Brio 4K',
         'started_at': DateTime.now().toUtc().subtract(const Duration(minutes: 3, seconds: 8)).toIso8601String(),
       },
@@ -273,6 +283,56 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
   }
   if (kind == 'tools') {
     final action = (op['request'] as Map<String, dynamic>)['action'] as String;
+    if (action == 'settings_m3_get') {
+      base['tools'] = {
+        'outcome': 'completed',
+        'control': null,
+        'token': null,
+        'error': null,
+        'state': null,
+        'data': {
+          'settings_m3': {
+            'detailed_notifications': false,
+            'sound_enabled': true,
+            'sound_mic_start': true,
+            'sound_cam_start': true,
+            'sound_stop': false,
+            'sound_protection': true,
+            'network_correlation_enabled': true,
+          },
+        },
+      };
+      return base;
+    }
+    if (action == 'network_status') {
+      base['tools'] = {
+        'outcome': 'completed',
+        'control': null,
+        'token': null,
+        'error': null,
+        'state': null,
+        'data': {
+          'network_correlation': {
+            'enabled': true,
+            'supported': true,
+            'mechanism': 'windows_iphlpapi_socket_table',
+            'disclaimer': 'Simultaneous network activity does not prove audio or video transmission.',
+            'observed_at': now,
+            'processes': [
+              {
+                'pid': 14820,
+                'application': 'Discord',
+                'friendly_name': 'Discord',
+                'resources': ['microphone'],
+                'sockets': {'tcp_established': 4, 'tcp_listening': 0, 'udp_sockets': 2, 'remote_endpoints': 3},
+                'status': 'simultaneous_network_activity',
+              },
+            ],
+          },
+        },
+      };
+      return base;
+    }
     if (action == 'rules_status') {
       base['tools'] = {
         'outcome': 'completed',

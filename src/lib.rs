@@ -1,3 +1,4 @@
+pub mod app_names;
 #[cfg(windows)]
 pub mod autostart;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -9,6 +10,7 @@ pub mod frontends;
 pub mod history;
 pub mod i18n;
 pub mod model;
+pub mod network_correlation;
 #[cfg(windows)]
 pub mod notify;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -29,6 +31,7 @@ pub mod privacy;
 pub(crate) mod release_updates;
 pub mod rules;
 pub mod settings;
+pub mod sound_alerts;
 pub mod uninstall;
 #[cfg(windows)]
 pub mod updater;

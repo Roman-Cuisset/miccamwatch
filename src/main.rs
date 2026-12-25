@@ -530,6 +530,50 @@ fn run() -> Result<u8> {
                     settings =
                         Settings::update(|current| current.pause_notifications_until = None)?;
                 }
+                NotificationCommand::Test { detailed } => {
+                    let sample = miccamwatch::model::Access {
+                        key: "test:notification".into(),
+                        resource: miccamwatch::model::Resource::Camera,
+                        activity: miccamwatch::model::Activity::Active,
+                        confidence: miccamwatch::model::Confidence::High,
+                        enforcement: miccamwatch::model::EnforcementDecision::Alert,
+                        application: "ktalk.exe".into(),
+                        pid: Some(std::process::id()),
+                        parent_pid: None,
+                        parent_name: None,
+                        executable: None,
+                        signature: None,
+                        device: None,
+                        started_at: None,
+                        modules: vec![],
+                        evidence: vec![],
+                        risk: miccamwatch::model::Risk::Expected,
+                        process: None,
+                    };
+                    #[cfg(windows)]
+                    {
+                        miccamwatch::notify::ensure_identity()?;
+                        let (title, body) = miccamwatch::notify::content_for_test(
+                            &sample,
+                            miccamwatch::model::Action::Start,
+                            lang,
+                            detailed,
+                        );
+                        miccamwatch::notify::notify_message(&title, &body)?;
+                        println!("{title}: {body}");
+                    }
+                    #[cfg(unix)]
+                    {
+                        miccamwatch::notify::ensure_identity()?;
+                        miccamwatch::notify::notify_access(
+                            &sample,
+                            miccamwatch::model::Action::Start,
+                            lang,
+                        )?;
+                        println!("notification submitted");
+                    }
+                    return Ok(0);
+                }
             }
             println!(
                 "{}",
@@ -732,6 +776,101 @@ fn run() -> Result<u8> {
                     Ok(0)
                 }
             }
+        }
+        Command::Network(output) => {
+            let monitor = PlatformMonitor::new(policy.clone())?;
+            let snapshot = monitor.snapshot(CaptureScope::default())?;
+            let report = miccamwatch::network_correlation::correlate_active(
+                &snapshot.accesses,
+                settings.network_correlation_enabled,
+            );
+            if output.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else if !report.enabled {
+                println!("Network correlation is disabled (opt-in in Settings).");
+                println!("Note: {}", report.disclaimer);
+            } else {
+                println!("Mechanism: {}", report.mechanism);
+                println!("Note: {}", report.disclaimer);
+                if report.processes.is_empty() {
+                    println!("No confirmed active mic/cam processes right now.");
+                } else {
+                    for p in &report.processes {
+                        let summary = match &p.sockets {
+                            Some(s) => format!(
+                                "tcp_est={} tcp_listen={} udp={} remote_endpoints={}",
+                                s.tcp_established,
+                                s.tcp_listening,
+                                s.udp_sockets,
+                                s.remote_endpoints
+                            ),
+                            None => "unavailable".to_owned(),
+                        };
+                        println!(
+                            "{} (PID {}) [{}] — {} ({})",
+                            p.friendly_name,
+                            p.pid,
+                            p.resources.join(","),
+                            p.status,
+                            summary
+                        );
+                    }
+                }
+            }
+            Ok(0)
+        }
+        Command::Busy(output) => {
+            let monitor = PlatformMonitor::new(policy.clone())?;
+            let snapshot = monitor.snapshot(CaptureScope::default())?;
+            let active: Vec<_> = snapshot
+                .accesses
+                .iter()
+                .filter(|a| a.activity == miccamwatch::model::Activity::Active)
+                .collect();
+            let ready: Vec<_> = snapshot
+                .accesses
+                .iter()
+                .filter(|a| a.activity == miccamwatch::model::Activity::Ready)
+                .collect();
+            if output.json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "active": active.iter().map(|a| serde_json::json!({
+                            "resource": a.resource.wire_name(),
+                            "application": a.application,
+                            "friendly_name": miccamwatch::app_names::friendly_app_name(&a.application),
+                            "pid": a.pid,
+                            "device": a.device,
+                            "confidence": a.confidence,
+                        })).collect::<Vec<_>>(),
+                        "ready": ready.iter().map(|a| serde_json::json!({
+                            "resource": a.resource.wire_name(),
+                            "application": a.application,
+                            "friendly_name": miccamwatch::app_names::friendly_app_name(&a.application),
+                            "pid": a.pid,
+                            "device": a.device,
+                        })).collect::<Vec<_>>(),
+                        "observation_gaps": snapshot.observation_gaps,
+                    }))?
+                );
+            } else {
+                println!("Active confirmed: {}", active.len());
+                for a in &active {
+                    println!(
+                        "  - [{}] {} (PID {}) device={}",
+                        a.resource.wire_name(),
+                        miccamwatch::app_names::friendly_app_name(&a.application),
+                        a.pid.map(|p| p.to_string()).unwrap_or_else(|| "?".into()),
+                        a.device.as_deref().unwrap_or("—")
+                    );
+                }
+                println!("Ready / unconfirmed: {}", ready.len());
+                if !snapshot.observation_gaps.is_empty() {
+                    println!("Observation gaps: {:?}", snapshot.observation_gaps);
+                }
+            }
+            Ok(0)
         }
         Command::Config { command } => {
             match command {

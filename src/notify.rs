@@ -17,9 +17,7 @@ use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 #[cfg(windows)]
 use windows::{
     Data::Xml::Dom::XmlDocument,
-    UI::Notifications::{
-        NotificationSetting, ToastNotification, ToastNotificationManager, ToastTemplateType,
-    },
+    UI::Notifications::{NotificationSetting, ToastNotification, ToastNotificationManager},
     core::HSTRING,
 };
 #[cfg(windows)]
@@ -43,6 +41,37 @@ fn identity_id(identity: NotificationIdentity) -> &'static HSTRING {
 }
 
 #[cfg(windows)]
+fn resolve_logo_path() -> Option<std::path::PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        let exe = crate::autostart::normalize_windows_path(&exe);
+        if let Some(dir) = exe.parent() {
+            for candidate in [
+                dir.join(r"desktop\data\flutter_assets\assets\miccamwatch.png"),
+                dir.join("miccamwatch.png"),
+                dir.join(r"..\..\desktop\flutter\assets\miccamwatch.png"),
+            ] {
+                if candidate.is_file() {
+                    return Some(crate::autostart::normalize_windows_path(&candidate));
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn path_to_file_uri(path: &std::path::Path) -> String {
+    let normalized = crate::autostart::normalize_windows_path(path);
+    let forward = normalized.to_string_lossy().replace('\\', "/");
+    let escaped = forward.replace(' ', "%20");
+    if escaped.starts_with('/') {
+        format!("file://{escaped}")
+    } else {
+        format!("file:///{escaped}")
+    }
+}
+
+#[cfg(windows)]
 fn ensure_identity_for(identity: NotificationIdentity) -> anyhow::Result<()> {
     let root = RegKey::predef(HKEY_CURRENT_USER);
     let (key, _) = root.create_subkey(format!(
@@ -58,6 +87,10 @@ fn ensure_identity_for(identity: NotificationIdentity) -> anyhow::Result<()> {
         },
     )?;
     key.set_value("ShowInSettings", &1u32)?;
+    if let Some(logo) = resolve_logo_path() {
+        key.set_value("IconUri", &logo.to_string_lossy().to_string())?;
+        key.set_value("IconBackgroundColor", &"00000000")?;
+    }
     Ok(())
 }
 
@@ -67,9 +100,22 @@ pub fn ensure_identity() -> anyhow::Result<()> {
 }
 
 #[cfg(windows)]
+pub fn content_for_test(
+    access: &Access,
+    action: Action,
+    lang: Language,
+    detailed: bool,
+) -> (String, String) {
+    content::access_content_with_mode(access, action, lang, detailed)
+}
+
+#[cfg(windows)]
 /// Sends a toast directly through WinRT. The watcher handles deduplication.
 pub fn notify_access(access: &Access, action: Action, lang: Language) -> windows::core::Result<()> {
-    let (title, detail) = content::access_content(access, action, lang);
+    let detailed = crate::settings::Settings::load()
+        .map(|s| s.detailed_notifications)
+        .unwrap_or(false);
+    let (title, detail) = content::access_content_with_mode(access, action, lang, detailed);
 
     show_toast(&title, &detail)
 }
@@ -170,20 +216,37 @@ fn preference_gate_at(
 }
 
 #[cfg(windows)]
+fn escape_xml(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+#[cfg(windows)]
 fn toast_document(title: &str, detail: &str, sound: bool) -> windows::core::Result<XmlDocument> {
-    let xml: XmlDocument =
-        ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)?;
-    let text = xml.GetElementsByTagName(&HSTRING::from("text"))?;
-    let title_node = text.Item(0)?;
-    title_node.AppendChild(&xml.CreateTextNode(&HSTRING::from(title))?)?;
-    let detail_node = text.Item(1)?;
-    detail_node.AppendChild(&xml.CreateTextNode(&HSTRING::from(detail))?)?;
-    let audio = xml.CreateElement(&HSTRING::from("audio"))?;
-    audio.SetAttribute(
-        &HSTRING::from("silent"),
-        &HSTRING::from(if sound { "false" } else { "true" }),
-    )?;
-    xml.DocumentElement()?.AppendChild(&audio)?;
+    let logo_xml = resolve_logo_path()
+        .map(|path| {
+            let uri = escape_xml(&path_to_file_uri(&path));
+            format!(r#"<image placement="appLogoOverride" hint-crop="none" src="{uri}"/>"#)
+        })
+        .unwrap_or_default();
+    let silent = if sound { "false" } else { "true" };
+    let payload = format!(
+        r#"<toast><visual><binding template="ToastGeneric">{logo_xml}<text>{}</text><text>{}</text></binding></visual><audio silent="{silent}"/></toast>"#,
+        escape_xml(title),
+        escape_xml(detail),
+    );
+    let xml = XmlDocument::new()?;
+    xml.LoadXml(&HSTRING::from(payload))?;
     Ok(xml)
 }
 

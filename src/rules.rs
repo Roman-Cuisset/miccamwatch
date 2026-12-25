@@ -562,7 +562,7 @@ mod native {
                     app: AppIdentity {
                         kind: AppIdentityKind::WindowsPackageFamily,
                         id: name.clone(),
-                        display_name: friendly_pfn_name(&name),
+                        display_name: crate::app_names::friendly_app_name(&name),
                     },
                     controllable: true,
                     microphone_consent: None,
@@ -788,7 +788,7 @@ pub fn resolve_app(query: &str, apps: &[DiscoveredApp]) -> Result<AppIdentity> {
                 return Ok(AppIdentity {
                     kind: AppIdentityKind::WindowsPackageFamily,
                     id: trimmed.to_owned(),
-                    display_name: friendly_pfn_name(trimmed),
+                    display_name: crate::app_names::friendly_app_name(trimmed),
                 });
             }
             bail!(

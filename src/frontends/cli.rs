@@ -166,6 +166,10 @@ pub enum Command {
         #[command(subcommand)]
         command: RulesCommand,
     },
+    /// Inspect local socket metadata correlated with active mic/cam processes
+    Network(OutputOptions),
+    /// Diagnose why microphone or camera devices appear busy or unavailable
+    Busy(OutputOptions),
 }
 
 #[derive(Debug, Subcommand)]
@@ -268,6 +272,12 @@ pub enum NotificationCommand {
         minutes: u64,
     },
     Resume,
+    /// Send a sample native notification using the configured identity and style
+    Test {
+        /// Include technical metadata (PID, parent, risk, confidence)
+        #[arg(long)]
+        detailed: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

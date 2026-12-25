@@ -11,6 +11,15 @@ pub enum Resource {
     Camera,
 }
 
+impl Resource {
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            Self::Microphone => "microphone",
+            Self::Camera => "camera",
+        }
+    }
+}
+
 impl fmt::Display for Resource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {

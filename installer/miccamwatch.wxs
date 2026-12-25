@@ -20,6 +20,8 @@
             <RegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\MicCamWatch.MicCamWatch">
               <RegistryValue Name="DisplayName" Type="string" Value="MicCamWatch" />
               <RegistryValue Name="ShowInSettings" Type="integer" Value="1" />
+              <RegistryValue Name="IconUri" Type="string" Value="[INSTALLFOLDER]desktop\data\flutter_assets\assets\miccamwatch.png" />
+              <RegistryValue Name="IconBackgroundColor" Type="string" Value="00000000" />
             </RegistryKey>
             <Environment
               Id="PathEnvironment"

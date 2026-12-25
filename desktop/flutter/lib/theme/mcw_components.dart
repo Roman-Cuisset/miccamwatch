@@ -682,12 +682,19 @@ class McwApplicationRow extends StatelessWidget {
 }
 
 /// Secondary desktop button style (Octelyo `secondaryBtn` — solid subtle fill + border).
-ButtonStyle mcwSecondaryButtonStyle(BuildContext context, {bool selected = false, bool danger = false}) {
+ButtonStyle mcwSecondaryButtonStyle(
+  BuildContext context, {
+  bool selected = false,
+  bool danger = false,
+  bool compact = false,
+}) {
   final c = McwColors.of(context);
   final baseStyle = Theme.of(context).textTheme.labelMedium;
   return ButtonStyle(
-    minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonStandardHeight)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 13, vertical: 7)),
+    minimumSize: WidgetStatePropertyAll(Size(0, compact ? 28 : McwSize.buttonStandardHeight)),
+    padding: WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: compact ? 10 : 13, vertical: compact ? 5 : 7),
+    ),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     elevation: const WidgetStatePropertyAll(0),
     shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: McwRadius.controlBorder)),
@@ -776,12 +783,14 @@ ButtonStyle mcwCompactButtonStyle(BuildContext context, {bool danger = false}) =
     mcwSecondaryButtonStyle(context, danger: danger);
 
 /// Subtle accent-tinted protection action button (comfortable 34 px desktop height).
-ButtonStyle mcwTonalButtonStyle(BuildContext context) {
+ButtonStyle mcwTonalButtonStyle(BuildContext context, {bool compact = false}) {
   final c = McwColors.of(context);
   final baseStyle = Theme.of(context).textTheme.labelLarge;
   return ButtonStyle(
-    minimumSize: const WidgetStatePropertyAll(Size(0, McwSize.buttonStandardHeight)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14, vertical: 7)),
+    minimumSize: WidgetStatePropertyAll(Size(0, compact ? 28 : McwSize.buttonStandardHeight)),
+    padding: WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: compact ? 10 : 14, vertical: compact ? 5 : 7),
+    ),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     elevation: const WidgetStatePropertyAll(0),
     shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: McwRadius.controlBorder)),

@@ -72,6 +72,21 @@ pub enum Request {
     RulesRemove {
         rule_id: String,
     },
+    NetworkStatus {},
+    BusyDiagnostics {},
+    AppIcons {
+        paths: Vec<String>,
+    },
+    SettingsM3Get {},
+    SettingsM3Set {
+        detailed_notifications: Option<bool>,
+        sound_enabled: Option<bool>,
+        sound_mic_start: Option<bool>,
+        sound_cam_start: Option<bool>,
+        sound_stop: Option<bool>,
+        sound_protection: Option<bool>,
+        network_correlation_enabled: Option<bool>,
+    },
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -174,6 +189,15 @@ impl Request {
                     && !rule_id.chars().any(char::is_control),
                 "Invalid rule identifier"
             ),
+            Self::AppIcons { paths } => {
+                ensure!(paths.len() <= 16, "Too many icon requests");
+                for path in paths {
+                    ensure!(
+                        path.len() <= 1024 && !path.chars().any(char::is_control),
+                        "Invalid icon path"
+                    );
+                }
+            }
             _ => {}
         }
         Ok(())
@@ -189,7 +213,10 @@ impl Request {
     pub fn needs_data_write(&self) -> bool {
         matches!(
             self,
-            Self::ClearHistory { .. } | Self::RulesBlock { .. } | Self::RulesRemove { .. }
+            Self::ClearHistory { .. }
+                | Self::RulesBlock { .. }
+                | Self::RulesRemove { .. }
+                | Self::SettingsM3Set { .. }
         )
     }
 }
@@ -426,6 +453,142 @@ impl Session {
                 Ok(Report::data(serde_json::json!({
                     "removed": removed,
                     "rules_overview": overview,
+                })))
+            }
+            Request::NetworkStatus {} => {
+                let settings = Settings::load().unwrap_or_default();
+                let accesses = if settings.network_correlation_enabled {
+                    PlatformMonitor::new(context.policy().unwrap_or_default())
+                        .and_then(|m| m.snapshot(crate::collector::CaptureScope::default()))
+                        .map(|s| s.accesses)
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                let report = crate::network_correlation::correlate_active(
+                    &accesses,
+                    settings.network_correlation_enabled,
+                );
+                Ok(Report::data(serde_json::json!({
+                    "network_correlation": report,
+                })))
+            }
+            Request::BusyDiagnostics {} => {
+                let snapshot = PlatformMonitor::new(context.policy().unwrap_or_default())?
+                    .snapshot(crate::collector::CaptureScope::default())?;
+                let active: Vec<_> = snapshot
+                    .accesses
+                    .iter()
+                    .filter(|a| a.activity == crate::model::Activity::Active)
+                    .map(|a| {
+                        serde_json::json!({
+                            "resource": a.resource.wire_name(),
+                            "application": a.application,
+                            "friendly_name": crate::app_names::friendly_app_name(&a.application),
+                            "unattributed": crate::app_names::is_unattributed(&a.application),
+                            "pid": a.pid,
+                            "device": a.device,
+                            "confidence": a.confidence,
+                            "started_at": a.started_at,
+                            "executable": a.executable,
+                        })
+                    })
+                    .collect();
+                let ready: Vec<_> = snapshot
+                    .accesses
+                    .iter()
+                    .filter(|a| a.activity == crate::model::Activity::Ready)
+                    .map(|a| {
+                        serde_json::json!({
+                            "resource": a.resource.wire_name(),
+                            "application": a.application,
+                            "friendly_name": crate::app_names::friendly_app_name(&a.application),
+                            "pid": a.pid,
+                            "device": a.device,
+                            "confidence": a.confidence,
+                        })
+                    })
+                    .collect();
+                Ok(Report::data(serde_json::json!({
+                    "busy_diagnostics": {
+                        "active": active,
+                        "ready": ready,
+                        "observation_gaps": snapshot.observation_gaps,
+                        "collectors": snapshot.collectors,
+                        "observed_at": chrono::Utc::now().to_rfc3339(),
+                    }
+                })))
+            }
+            Request::AppIcons { paths } => {
+                let mut icons = serde_json::Map::new();
+                for path in paths {
+                    if let Some(b64) = crate::app_names::extract_icon_png_base64(&path) {
+                        icons.insert(path, serde_json::Value::String(b64));
+                    }
+                }
+                Ok(Report::data(serde_json::json!({ "icons": icons })))
+            }
+            Request::SettingsM3Get {} => {
+                let settings = Settings::load().unwrap_or_default();
+                Ok(Report::data(serde_json::json!({
+                    "settings_m3": {
+                        "detailed_notifications": settings.detailed_notifications,
+                        "sound_enabled": settings.sound_enabled,
+                        "sound_mic_start": settings.sound_mic_start,
+                        "sound_cam_start": settings.sound_cam_start,
+                        "sound_stop": settings.sound_stop,
+                        "sound_protection": settings.sound_protection,
+                        "network_correlation_enabled": settings.network_correlation_enabled,
+                    }
+                })))
+            }
+            Request::SettingsM3Set {
+                detailed_notifications,
+                sound_enabled,
+                sound_mic_start,
+                sound_cam_start,
+                sound_stop,
+                sound_protection,
+                network_correlation_enabled,
+            } => {
+                ensure!(
+                    context.data_writable,
+                    "Settings are read-only in this session"
+                );
+                let updated = Settings::update_checked(|s| {
+                    if let Some(v) = detailed_notifications {
+                        s.detailed_notifications = v;
+                    }
+                    if let Some(v) = sound_enabled {
+                        s.sound_enabled = v;
+                    }
+                    if let Some(v) = sound_mic_start {
+                        s.sound_mic_start = v;
+                    }
+                    if let Some(v) = sound_cam_start {
+                        s.sound_cam_start = v;
+                    }
+                    if let Some(v) = sound_stop {
+                        s.sound_stop = v;
+                    }
+                    if let Some(v) = sound_protection {
+                        s.sound_protection = v;
+                    }
+                    if let Some(v) = network_correlation_enabled {
+                        s.network_correlation_enabled = v;
+                    }
+                    Ok(())
+                })?;
+                Ok(Report::data(serde_json::json!({
+                    "settings_m3": {
+                        "detailed_notifications": updated.detailed_notifications,
+                        "sound_enabled": updated.sound_enabled,
+                        "sound_mic_start": updated.sound_mic_start,
+                        "sound_cam_start": updated.sound_cam_start,
+                        "sound_stop": updated.sound_stop,
+                        "sound_protection": updated.sound_protection,
+                        "network_correlation_enabled": updated.network_correlation_enabled,
+                    }
                 })))
             }
             Request::ExitStatus {} => Ok(Report::data(serde_json::json!({

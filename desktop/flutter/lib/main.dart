@@ -18,6 +18,8 @@ import 'ui_qualification.dart';
 import 'tools_panels.dart';
 import 'tools_model.dart';
 import 'session_panel.dart';
+import 'app_names.dart';
+import 'm3_panels.dart';
 import 'observation_view.dart';
 import 'rules_panel.dart';
 import 'theme/design_tokens.dart';
@@ -176,6 +178,51 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   bool historyVisited = false;
   String? overviewControlsSession;
   String? _frameMode;
+  final Map<String, Uint8List?> _appIcons = {};
+  final Set<String> _pendingIcons = {};
+
+  void _ensureAppIcons(List<Map<String, dynamic>> accesses) {
+    if (!consultation.canRequest || page != AppPage.overview) return;
+    final missing = <String>[];
+    for (final access in accesses) {
+      final exe = access['executable'];
+      if (exe is String && exe.isNotEmpty && !_appIcons.containsKey(exe) && !_pendingIcons.contains(exe)) {
+        missing.add(exe);
+        _pendingIcons.add(exe);
+        if (missing.length >= 8) break;
+      }
+    }
+    if (missing.isEmpty) return;
+    unawaited(() async {
+      try {
+        final report = await consultation.requestTools(ToolsRequest.appIcons(missing));
+        final raw = report.data?['icons'];
+        var updated = false;
+        if (mounted) {
+          for (final path in missing) {
+            final b64 = raw is Map ? raw[path] : null;
+            if (b64 is String && b64.isNotEmpty) {
+              try {
+                _appIcons[path] = base64Decode(b64);
+                updated = true;
+              } catch (_) {
+                _appIcons[path] = null;
+              }
+            } else {
+              _appIcons[path] = null;
+            }
+          }
+          if (updated) setState(() {});
+        }
+      } catch (_) {
+        for (final path in missing) {
+          _appIcons[path] = null;
+        }
+      } finally {
+        _pendingIcons.removeAll(missing);
+      }
+    }());
+  }
 
   static const window = MethodChannel('miccamwatch/window');
   static const _repoUrl = 'https://github.com/Roman-Cuisset/miccamwatch';
@@ -732,6 +779,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                       if (page == AppPage.diagnostics) ...[
                                         DetailedDiagnosticsPanel(
                                             client: consultation, locale: locale),
+                                        const SizedBox(height: McwSpace.cardGap),
+                                        NetworkCorrelationPanel(
+                                            client: consultation, locale: locale),
                                         const SizedBox(height: McwSpace.sectionGap),
                                         McwSectionHeader(title: l['reportLive']),
                                         ..._diagnostics(c, l, snapshot),
@@ -989,7 +1039,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         _updates(context, c, l, snapshot?.engine['version'] as String?),
         const SizedBox(height: McwSpace.cardGap),
       ],
-      if (showAlerts || showAssessment)
+      if (showAlerts || showAssessment) ...[
         PreferencesPanel(
           client: preferenceCommands,
           locale: locale,
@@ -999,6 +1049,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           showHistory: showAlerts,
           showAssessment: showAssessment,
         ),
+        if (showAlerts) ...[
+          const SizedBox(height: McwSpace.cardGap),
+          SettingsM3Panel(client: consultation, locale: locale),
+        ],
+      ],
     ];
   }
 
@@ -1318,15 +1373,16 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
             _ => 'statusIdleHeadline',
           }];
 
-    final activeAccess = session.isLive && snapshot != null
+    final activeAccesses = session.isLive && snapshot != null
         ? snapshot.accesses
             .where((a) => a['resource'] == name && a['activity'] == 'active')
-            .firstOrNull
-        : null;
-    final activeApp = activeAccess?['application'] as String?;
-    final startedRaw = activeAccess?['started_at'] as String?;
-    final startedAt = startedRaw == null ? null : DateTime.tryParse(startedRaw);
-    final elapsedText = startedAt == null ? null : formatElapsedDuration(startedAt, DateTime.now().toUtc());
+            .toList(growable: false)
+        : const <Map<String, dynamic>>[];
+    if (activeAccesses.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensureAppIcons(activeAccesses);
+      });
+    }
 
     final protectionTone = isProtected
         ? McwStatusTone.protected
@@ -1417,36 +1473,72 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
               ),
             ],
           ),
-          if (activeApp != null) ...[
+          if (activeAccesses.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                color: c.activeTint,
-                borderRadius: McwRadius.controlBorder,
-                border: Border.all(color: c.activeBorder.withValues(alpha: 0.65)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      advanced ? '${l['activeUsageLabel']} · $activeApp' : activeApp,
-                      style: c.bodyStrong.copyWith(color: c.textPrimary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+            for (var ai = 0; ai < activeAccesses.length; ai++) ...[
+              if (ai > 0) const SizedBox(height: 6),
+              Builder(builder: (context) {
+                final item = activeAccesses[ai];
+                final rawApp = item['application'] as String?;
+                final label = friendlyAppName(rawApp, unattributedFallback: l['unidentifiedApp']);
+                final exe = item['executable'] as String?;
+                final iconBytes = exe == null ? null : _appIcons[exe];
+                final startedRaw = item['started_at'] as String?;
+                final startedAt = startedRaw == null ? null : DateTime.tryParse(startedRaw);
+                final elapsedText =
+                    startedAt == null ? null : formatElapsedDuration(startedAt, DateTime.now().toUtc());
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: c.activeTint,
+                    borderRadius: McwRadius.controlBorder,
+                    border: Border.all(color: c.activeBorder.withValues(alpha: 0.65)),
                   ),
-                  if (elapsedText != null) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      elapsedText,
-                      style: c.numeric.copyWith(color: c.active, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                  child: Row(
+                    children: [
+                      if (iconBytes != null) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Image.memory(
+                            iconBytes,
+                            width: 18,
+                            height: 18,
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ] else ...[
+                        Icon(
+                          isUnattributedApp(rawApp)
+                              ? Icons.help_outline
+                              : (isMic ? Icons.mic : Icons.videocam),
+                          size: 15,
+                          color: c.activeIcon,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          advanced ? '${l['activeUsageLabel']} · $label' : label,
+                          style: c.bodyStrong.copyWith(color: c.textPrimary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (elapsedText != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          elapsedText,
+                          style: c.numeric.copyWith(color: c.active, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+            ],
           ],
           if (advanced && resource != null) ...[
             const SizedBox(height: 8),

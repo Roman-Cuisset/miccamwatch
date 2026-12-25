@@ -551,7 +551,7 @@ void main() {
       },
     };
     await push(histReply);
-    expect(find.textContaining('RecordedMeeting.exe'), findsOneWidget);
+    expect(find.textContaining('RecordedMeeting'), findsOneWidget);
 
     // 6. Diagnostics: macOS notification authorized & denied states localized cleanly.
     await tester.tap(find.byKey(const ValueKey('navigation.diagnostics')));

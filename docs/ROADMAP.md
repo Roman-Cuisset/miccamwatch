@@ -11,8 +11,8 @@
 | Mission | Périmètre | État |
 | --- | --- | --- |
 | **M1** | Design system centralisé (`docs/DESIGN_SYSTEM.md`), refonte graphique professionnelle desktop Flutter (niveau Octelyo, barre de titre intégrée Windows 40 px), ergonomie simple/avancé, amélioration CLI sans rupture de contrat | **Validé** (`work/v0.24.0-mission-1`, `f00c4c5`) |
-| **M2** | Correctif démarrage automatique P1 (`\\?\` canonical path), finitions M1 (colonnes historique, `Flux caméra non attribué` 7 langues, interrupteurs 40×20, bandeaux techniques allégés), protections individuelles microphone et caméra (`src/rules.rs`, ConsentStore MSIX réel, honnêteté Win32/Linux/macOS, parité CLI/TUI/GUI, doc `docs/PER_APP_RULES.md`) | **En cours** (`work/v0.24.0-mission-2`) |
-| **M3** | Corrélation réseau locale, verrouillage coordonné, diagnostics et fonctionnalités complémentaires retenues | **Planifié** (non démarré) |
+| **M2** | Correctif démarrage automatique P1 (`\\?\` canonical path), finitions M1 (colonnes historique, `Flux caméra non attribué` 7 langues, interrupteurs 40×20, bandeaux techniques allégés), protections individuelles microphone et caméra (`src/rules.rs`, ConsentStore MSIX réel, honnêteté Win32/Linux/macOS, parité CLI/TUI/GUI, doc `docs/PER_APP_RULES.md`) | **Validé** (`work/v0.24.0-mission-2`, `ed7ec37`) |
+| **M3** | Correctif notifications natives Windows (`IconUri` + `ToastGeneric` + logo officiel + texte simple 7 langues), applications actives simultanées et icônes locales dans les cartes héro, finitions règles M2, corrélation réseau locale opt-in (`src/network_correlation.rs`), alertes sonores originales (`src/sound_alerts.rs`), diagnostic `mcw busy`, étude PTT (rejetée sans hook clavier sûr), inventaire retrait ancienne UI (`docs/LEGACY_UI_INVENTORY.md`) | **En cours** (`work/v0.24.0-mission-3`) |
 | **M4** | Qualification complète des cinq plateformes, documentation, site public, publication et distribution | **Planifié** (non démarré) |
 
 **Extensions conditionnelles** : le push-to-talk et les extensions sonores restent conditionnés à leur faisabilité technique et à leur pertinence.

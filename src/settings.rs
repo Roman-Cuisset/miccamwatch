@@ -91,7 +91,13 @@ pub struct DesktopSettings {
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub notifications_enabled: bool,
+    pub detailed_notifications: bool,
     pub sound_enabled: bool,
+    pub sound_mic_start: bool,
+    pub sound_cam_start: bool,
+    pub sound_stop: bool,
+    pub sound_protection: bool,
+    pub network_correlation_enabled: bool,
     pub show_ready: bool,
     pub history_enabled: bool,
     pub profile: PrivacyProfile,
@@ -107,7 +113,13 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             notifications_enabled: true,
+            detailed_notifications: false,
             sound_enabled: false,
+            sound_mic_start: true,
+            sound_cam_start: true,
+            sound_stop: false,
+            sound_protection: true,
+            network_correlation_enabled: false,
             show_ready: false,
             history_enabled: true,
             profile: PrivacyProfile::Balanced,
