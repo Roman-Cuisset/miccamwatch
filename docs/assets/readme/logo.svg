@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" fill="none" role="img" aria-label="MicCamWatch logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D7F2D9"/>
+      <stop offset="100%" stop-color="#B9E6C4"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="26" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="94.5" height="94.5" rx="25.25" stroke="#10B981" stroke-opacity="0.28" stroke-width="1.5"/>
+  <g stroke="#0F5C44" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 48s12-22 35-22 35 22 35 22-12 22-35 22S13 48 13 48Z"/>
+    <rect x="42" y="35" width="12" height="20" rx="6"/>
+    <path d="M35 47v2a13 13 0 0 0 26 0v-2M48 62v6"/>
+  </g>
+</svg>

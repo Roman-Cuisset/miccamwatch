@@ -1,229 +1,280 @@
+<div align="center">
+
+<br />
+
+<img src="docs/assets/readme/logo.svg" width="84" height="84" alt="MicCamWatch official logo" />
+
 # MicCamWatch
 
-**Free, open-source microphone and camera activity monitoring for Windows, Linux, and macOS.**
+**Know when your microphone and camera are in use.**
 
-[![Official Website](https://img.shields.io/badge/website-miccamwatch.pages.dev-126b50)](https://miccamwatch.pages.dev/)
-[![Build](https://github.com/Roman-Cuisset/miccamwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Roman-Cuisset/miccamwatch/actions/workflows/ci.yml)
-[![Latest Release](https://img.shields.io/github/v/release/Roman-Cuisset/miccamwatch)](https://github.com/Roman-Cuisset/miccamwatch/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Roman-Cuisset/miccamwatch/total.svg)](https://github.com/Roman-Cuisset/miccamwatch/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+A privacy-focused desktop monitor for Windows, Linux, and macOS.
 
-MicCamWatch (`mcw`) helps you understand which applications are using your
-microphone or camera. It reads operating-system metadata, reports available
-process identities, and offers a terminal dashboard, native tray/menu-bar
-controls, notifications, and scoped privacy actions.
+<br />
 
-- **Official website:** [miccamwatch.pages.dev](https://miccamwatch.pages.dev/)
-- **Downloads:** [GitHub Releases](https://github.com/Roman-Cuisset/miccamwatch/releases)
-- **Privacy:** [official Privacy Policy](https://miccamwatch.pages.dev/privacy)
-- **Local monitoring:** no application telemetry, background analytics, or automatic cloud reporting.
-- **No media recording:** MicCamWatch does not record audio or capture camera frames.
+[![Latest release](https://img.shields.io/badge/release-v0.24.0-10B981?style=flat-square&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0)
+[![CI](https://img.shields.io/github/actions/workflow/status/Roman-Cuisset/miccamwatch/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-38BDF8?style=flat-square&labelColor=0F172A)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-14B8A6?style=flat-square&labelColor=0F172A)](#downloads)
 
-Detection and controls depend on the operating system and available evidence.
-An unknown or incomplete observation is **not** an all-clear.
+<br />
 
-## Overview & Screenshots
+[Website](https://miccamwatch.pages.dev/) &nbsp;·&nbsp;
+[Downloads](#downloads) &nbsp;·&nbsp;
+[Documentation](docs/README.md) &nbsp;·&nbsp;
+[GitHub](https://github.com/Roman-Cuisset/miccamwatch)
 
-| Interactive Terminal Dashboard (`mcw top`) | Native Desktop Tray (`mcw tray`) |
-| :---: | :---: |
-| ![mcw top terminal dashboard](site/assets/top-windows.png) | ![MicCamWatch system tray](site/assets/tray-windows.png) |
-| *Access events, process identities, and keyboard controls* | *Tray status, profiles, and quick controls* |
+<sub>
+<b>English</b> · <a href="docs/i18n/README.fr.md">Français</a>
+</sub>
 
-These are authentic historical Windows **0.17.1** captures, not mock-ups or
-screenshots of the 0.21.0 windows. Their
-[provenance and limits](site/assets/captures.json) are retained.
+<br /><br />
 
-[Install](#quick-start) · [Features](#features) · [Platform support](#supported-operating-systems) ·
-[Usage](#everyday-usage) · [Safety](#understanding-status-and-controls) · [Documentation](#documentation)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/hero-light.svg" />
+  <img src="docs/assets/readme/hero-dark.svg" width="900" alt="MicCamWatch v0.24.0 desktop overview showing live Microphone and Camera status cards with active application attribution and elapsed duration" />
+</picture>
 
-## Release status
+</div>
 
-| Channel | What is available |
-| --- | --- |
-| **[v0.24.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0)** | Windows x64, Linux x64/ARM64, and macOS Apple Silicon/Intel. |
-| **Previous release: [v0.22.2](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.22.2)** | Hybrid Flutter consultation window across all five targets. |
+<br />
 
-The consultation window runs in a separate Flutter process. Rust owns
-monitoring, controls, the tray and local data. Closing the window leaves the
-tray and monitor running. When upgrading an existing Windows MSI installation,
-run the new per-user MSI (a running resident tray restarts automatically after
-the upgrade); on portable Windows, Linux, and macOS, replace the complete
-archive or application bundle for your system.
-[Release notes](docs/RELEASE_0.24.0_NOTES.md) ·
-[Qualification and source provenance](https://github.com/Roman-Cuisset/miccamwatch/actions/runs/51399720596).
+> Most operating systems hide microphone and camera access behind tiny indicator dots. **MicCamWatch** gives you a clear desktop view, local history, native alerts, and supported controls — reading system metadata locally, **without recording audio, capturing video, or sending telemetry.**
 
-## Features
+<br />
 
-- **Live observations:** microphone and camera activity, with process/PID attribution when the platform can prove it.
-- **Readable interfaces:** a live terminal dashboard, a Flutter consultation window, native tray or menu bar, notifications and optional system sounds.
-- **Scoped controls:** supported microphone mute and owned camera controls, with explicit permission and restoration handling.
-- **Profiles and preferences:** Balanced, Private, Meeting, and Development; saved settings and opt-in autostart.
-- **Diagnostics:** collector health, permissions, incomplete coverage, and requested versus effective protection.
-- **Automation:** versioned JSON snapshots, JSONL events, local history, and TOML policy rules.
-- **Seven languages:** English, French, German, Spanish, Japanese, Simplified Chinese, and Russian.
+## Why MicCamWatch?
 
-The core is Rust with native platform integration, not a web application or
-media recorder. Runtime requirements and permissions differ by platform.
+- **Live visibility** — See at a glance when your microphone or camera is actively in use, or merely open and ready.
+- **Process attribution when available** — Identify which application is using a device, with an explicit *unidentified* label whenever the OS does not expose reliable identity.
+- **Native notifications & alerts** — Get clear desktop notifications and optional gentle synthesized chimes in seven languages (`en`, `fr`, `de`, `es`, `ja`, `zh`, `ru`).
+- **Scoped controls & privacy rules** — Mute supported microphones, block supported cameras, and manage per-app permissions where the platform genuinely supports them.
+- **Local activity history** — Review recent access events in local time with search, resource filters, and automatic size-based rotation.
+- **Built for privacy** — No accounts, no cloud dashboards, no analytics, and no media capture.
+- **Cross-platform, free & open source** — Native integrations for Windows, Linux, and macOS under the MIT License.
 
-## Supported Operating Systems
+Detection and controls always respect real operating-system boundaries. MicCamWatch never turns an incomplete observation into a false all-clear or simulates a block the OS does not enforce.
 
-The following platforms are supported in v0.24.0:
+<br />
 
-| Platform | Monitoring | Controls and prerequisites |
+## How It Works
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/pillars-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/pillars-light.svg" />
+  <img src="docs/assets/readme/pillars-dark.svg" width="900" alt="Four steps of MicCamWatch: Observe OS metadata, Identify applications when verifiable, Control supported protections, and Stay informed with alerts and local history" />
+</picture>
+</div>
+
+<br />
+
+## Inside v0.24.0
+
+Authentic renders of the MicCamWatch **v0.24.0** Flutter interface generated directly from the application codebase using synthetic demonstration data — zero personal data.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/board-rules-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/board-rules-light.png" />
+  <img src="docs/assets/readme/board-rules-dark.png" width="900" alt="MicCamWatch v0.24.0 Controls and per-app protections view showing ConsentStore discovery, owned-only restoration, and classic Win32 limitations" />
+</picture>
+
+<br /><br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/board-workspace-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/board-workspace-light.png" />
+  <img src="docs/assets/readme/board-workspace-dark.png" width="900" alt="MicCamWatch v0.24.0 Local Activity History and Settings views side by side, featuring searchable history, category tabs, and Fluent switches" />
+</picture>
+
+<br /><br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/board-themes-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/board-themes-light.png" />
+  <img src="docs/assets/readme/board-themes-dark.png" width="900" alt="MicCamWatch v0.24.0 Overview shown in both Dark Mode and Light Mode side by side" />
+</picture>
+
+<sub>Historical v0.17.1 terminal and tray captures remain archived with their provenance in <a href="site/assets/captures.json"><code>site/assets/captures.json</code></a>.</sub>
+
+</div>
+
+<br />
+
+## Hybrid Architecture
+
+MicCamWatch separates its **resident Rust engine** from its **on-demand Flutter interface**. Closing the desktop window leaves monitoring, tray status, notifications, and active protections running in the background.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/architecture-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/architecture-light.svg" />
+  <img src="docs/assets/readme/architecture-dark.svg" width="900" alt="MicCamWatch hybrid architecture diagram showing Flutter UI, native tray, CLI/TUI, local IPC protocol v10, resident Rust core, local storage, and Windows/Linux/macOS native integrations" />
+</picture>
+</div>
+
+<br />
+
+## Downloads
+
+Latest stable release: **[v0.24.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0)** (published 2026-12-25)
+
+| Platform | Packages | Requirements & Notes |
 | --- | --- | --- |
-| **Windows 10 / 11, x64** | Native audio sessions and camera-activity evidence; verified process attribution where available. | Capture-endpoint mute; administrator-approved camera device control. |
-| **Desktop Linux, x64 / ARM64** | Running PipeWire capture links and authenticated process identity; limited direct V4L2 evidence. | glibc 2.35+, PipeWire, GTK3 and EGL/OpenGL ES for Flutter. USB camera control requires the optional Polkit-authorized helper. |
-| **macOS 15+, Apple Silicon / Intel** | CoreAudio input activity; CoreMediaIO camera running-state with unknown camera client/PID. | Writable input mute; manually approved MCW-owned camera restriction profile. |
+| **Windows x64** | [MSI](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-windows-x86_64.msi) *(17.2 MiB)* · [ZIP](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-windows-x86_64.zip) *(18.7 MiB)* | Windows 10/11. Per-user MSI adds PATH & Start Menu. **Unsigned** EXEs/MSI. |
+| **Linux x64** | [tar.gz](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-linux-x86_64.tar.gz) *(14.7 MiB)* | glibc 2.35+, PipeWire, GTK3 & EGL/GLES for Flutter. |
+| **Linux ARM64** | [tar.gz](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-linux-aarch64.tar.gz) *(13.9 MiB)* | Same prerequisites. Hosted-runner qualification only; no physical ARM board certified. |
+| **macOS Apple Silicon** | [DMG](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-aarch64.dmg) *(23.5 MiB)* · [tar.gz](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-aarch64.tar.gz) *(20.5 MiB)* | macOS 15+. **Ad-hoc sealed**, not Developer ID signed or notarized. |
+| **macOS Intel** | [DMG](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.dmg) *(23.7 MiB)* · [tar.gz](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.tar.gz) *(20.5 MiB)* | macOS 15+. **Ad-hoc sealed**, not Developer ID signed or notarized. |
 
-Linux desktop effects require the appropriate notification service and a
-StatusNotifierItem host. macOS notification and profile authorization remain
-controlled by the operating system. Monitoring does not require running the
-whole application as administrator/root.
+- **Integrity verification:** Verify every download against [`SHA256SUMS`](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/SHA256SUMS) · [SPDX SBOM](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-sbom.spdx.json) · [Signing & verification notes](docs/SIGNING.md).
+- **WinGet:** `RomanCuisset.MicCamWatch` is published on WinGet, currently indexed at **v0.23.0** (`winget install RomanCuisset.MicCamWatch`). For **v0.24.0**, download the MSI or ZIP above.
+- **Signing note:** Checksums and provenance attestations verify package origin, not publisher signing or antivirus clearance. Do not bypass Gatekeeper, SmartScreen, or organizational security policies.
 
-**Linux ARM64 qualification is hosted-runner software evidence only.** No physical
-ARM board, Raspberry Pi or ARM USB-device compatibility has been validated.
-See [platform limits](docs/USAGE.md#observation-and-control-limits).
+<details>
+<summary><b>Verify SHA-256 checksums</b></summary>
+
+<br />
+
+```powershell
+# Windows (PowerShell) — compare against the matching line in SHA256SUMS
+Get-FileHash .\miccamwatch-hybrid-windows-x86_64.msi -Algorithm SHA256
+```
+
+```sh
+# Linux
+sha256sum --check --ignore-missing SHA256SUMS
+
+# macOS
+shasum -a 256 miccamwatch-hybrid-macos-aarch64.dmg
+```
+
+</details>
+
+<br />
 
 ## Quick Start
 
-### Windows — MSI or portable ZIP
+1. **Install & launch:**
+   - **Windows:** Run the per-user MSI, then launch **MicCamWatch** from the Start Menu (or run `mcw-tray.exe --open` from a portable ZIP).
+   - **macOS:** Mount the matching DMG, drag `MicCamWatch.app` into **Applications**, and open it from there.
+   - **Linux:** Extract the complete hybrid bundle and follow the [managed installation guide](docs/HYBRID_DISTRIBUTION.md).
+2. **Check status & health from your terminal:**
 
-Download the [v0.24.0 MSI](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-windows-x86_64.msi)
-for a per-user installation, PATH registration, and a Start Menu entry.
-To upgrade an existing MSI installation, run the new MSI. For a portable
-installation, use the [complete v0.24.0 ZIP](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-windows-x86_64.zip)
-in a separate user-owned folder.
-Open a new terminal after MSI installation; for a ZIP, run the executables from
-its extracted directory or configure PATH explicitly.
-
-```powershell
-mcw --version
-mcw doctor
-mcw status --lang en
-mcw top
+```sh
+mcw status       # Current microphone/camera observation and health
+mcw doctor       # Native capabilities, prerequisites, and coverage limits
+mcw top          # Interactive terminal dashboard
+mcw tray open    # Open or focus the desktop consultation window
 ```
 
-The Windows package contains the CLI, the native tray and the Flutter window.
-Start Menu activation, `mcw-tray.exe --open` or `mcw tray open` opens the
-consultation. Autostart launches the tray in the background.
-[MSI recovery](docs/WINDOWS_MSI_MAINTENANCE.md).
+<details>
+<summary><b>More v0.24.0 CLI commands</b></summary>
 
-### macOS — native application
+<br />
 
-Choose the matching v0.24.0 DMG.
-[Apple Silicon](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-aarch64.dmg) ·
-[Intel](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.dmg).
-Mount it, drag `MicCamWatch.app` to Applications, then open the copied application.
-The menu-bar icon opens the Flutter consultation window and provides access to native controls.
+```sh
+mcw status --json            # Machine-readable snapshot
+mcw rules capabilities       # Real native per-app blocking support
+mcw privacy-lock status      # Coordinated mic mute vs. camera block status
+mcw busy                     # Diagnose busy or unattributed devices
+mcw network                  # Opt-in local socket counts per active PID
+mcw history path             # Locate local activity history
+mcw config settings-path     # Locate saved preferences
+```
 
-The DMG does not install the CLI on PATH or enable autostart implicitly.
-Bundles are ad-hoc sealed, **not Developer ID signed or notarized**;
-[security and signing guidance](docs/SIGNING.md) explains the limits.
-Do not bypass Gatekeeper or quarantine protections.
+Use `mcw --help` or `mcw --lang fr --help` for full localized options. See the [usage guide](docs/USAGE.md) for safe upgrade, profile, and restoration commands.
 
-### Linux — managed hybrid bundle
+</details>
 
-Choose the matching archive and verify it against the release's
-[`SHA256SUMS`](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/SHA256SUMS).
-[x64](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-linux-x86_64.tar.gz) ·
-[ARM64](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-linux-aarch64.tar.gz).
+<br />
 
-Use the reviewed Python installer from the tagged source to install the complete
-bundle under your user account. The legacy one-line Unix installer serves the
-previous release. [Installation and rollback](docs/HYBRID_DISTRIBUTION.md#opérations).
+## Platform Capabilities & Limits
 
-Windows EXEs and MSI are **unsigned**. The macOS app has an ad-hoc seal.
-Follow platform signing and security rules when installing.
+Capabilities reflect what each operating system genuinely exposes — **not** uniform promises across platforms.
 
-## Everyday usage
+| Capability | Windows 10/11 (x64) | Linux (x64 / ARM64) | macOS 15+ (ARM64 / Intel) |
+| --- | --- | --- | --- |
+| **Microphone observation** | WASAPI sessions | Active PipeWire capture links | CoreAudio input activity |
+| **Camera observation** | Media Foundation + privacy store | PipeWire links; limited V4L2 handles | CoreMediaIO device running-state |
+| **App / PID attribution** | Verified when exposed by the OS | Authenticated PipeWire client + `/proc` | Mic via `libproc`; **camera PID unknown** |
+| **Per-app blocking** | **Packaged apps only** (MSIX/Store)¹ | Unavailable *(rule store ready)* | Unavailable *(TCC/SIP protected)*² |
+| **Global device controls** | Endpoint SDK mute; camera PnP (UAC) | PipeWire mute; optional Polkit USB helper³ | Writable input mute; manual Restrictions profile |
+| **Native notifications** | ToastGeneric with official icon | `org.freedesktop.Notifications` | Native macOS notifications (user-authorized) |
+| **Flutter desktop UI** | Included *(integrated 40 px title bar)* | Included *(requires GTK3 & EGL/GLES)* | Included *(AppKit menu bar companion)* |
+| **CLI & `mcw top` TUI** | Full support | Full support | Full support |
 
-| Command | Purpose |
+<sub>
+¹ Windows classic Win32 (<code>NonPackaged</code>) executables cannot be blocked per app via <code>ConsentStore</code> (empirically verified on Windows 11 26H2); MicCamWatch marks them informational only and points to global controls. Software microphone mute is not capture permission denial.<br />
+² MicCamWatch never modifies <code>TCC.db</code> or weakens SIP.<br />
+³ Linux USB <code>uvcvideo</code> camera blocking requires a separate reviewed root helper and explicit Polkit approval; non-USB cameras are unsupported.
+</sub>
+
+<br />
+
+## Privacy & Security
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/privacy-flow-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/privacy-flow-light.svg" />
+  <img src="docs/assets/readme/privacy-flow-dark.svg" width="900" alt="MicCamWatch privacy boundary: reads OS metadata locally, never records microphone audio or camera frames, and sends no telemetry" />
+</picture>
+</div>
+
+<br />
+
+- **No audio recording** — MicCamWatch never opens or stores microphone samples.
+- **No camera capture** — It never reads frames, images, or video streams.
+- **No telemetry** — Monitoring paths contain no analytics, tracking, or automatic crash uploaders.
+- **Local storage** — Settings (`settings.toml`), policy (`policy.toml`), rules (`app-rules.json`), and rotating history (`history.jsonl`, 5 MiB rotation with three backups, no age-based expiry) stay on your computer.
+- **Honest network exceptions** — Explicit download/update commands contact GitHub, and an explicitly enabled `trust_policy = "online"` may query OS certificate/revocation or keyserver endpoints.
+- **Observation honesty** — An unknown, degraded, or incomplete observation is **not** proof that nothing is accessing your microphone or camera.
+
+Read the [official Privacy Policy](https://miccamwatch.pages.dev/privacy), [`PRIVACY.md`](PRIVACY.md), and [Signing & Safe Handling](docs/SIGNING.md).
+
+<br />
+
+## Under the Hood
+
+- **Rust core & native bridges** — Platform-specific collectors (`WASAPI`, `Media Foundation`, `PipeWire`, `V4L2`, `CoreAudio`, `CoreMediaIO`), policy evaluation, protection ownership, and CLI/TUI live in one shared Rust codebase.
+- **On-demand Flutter UI** — A clean desktop design system ([`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)) with integrated Windows title bar, Fluent 40×20 switches, seven languages, and dark/light/system themes — launched only when needed.
+- **Authenticated local IPC (v10)** — Bounded per-user channels connect Flutter, tray/menu bar, and CLI frontends to the resident engine without cloud services or open network ports.
+- **Opt-in local socket metadata** — Optional correlation (`network_correlation_enabled = false` by default) counts active TCP/UDP sockets per active PID (`iphlpapi.dll` on Windows, `/proc/net` on Linux) with zero packet inspection; simultaneous network activity never proves audio/video transmission.
+- **Original synthesized chimes** — Pure in-memory sine audio alerts with per-event cooldowns and no external sound files.
+- **Designed to stay lean** — Resident engine and protections do not depend on keeping Flutter open. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for documented resource measurements, protocol details, and methodology.
+
+<br />
+
+## Documentation & Community
+
+| Topic | Link |
 | --- | --- |
-| `mcw status` | Show the current observation and health. |
-| `mcw status --json` | Produce a versioned machine-readable snapshot. |
-| `mcw watch --json` | Stream access events and health changes. |
-| `mcw top` | Open the interactive terminal dashboard. |
-| `mcw tray` | Run the native tray/menu-bar frontend. |
-| `mcw doctor` | Explain monitoring capabilities, prerequisites, and failures. |
-| `mcw config settings-path` | Locate saved application preferences. |
-| `mcw history path` | Locate local event history. |
+| User guide & commands | [Usage and safety](docs/USAGE.md) |
+| Installation, updates & uninstall | [Installation guide](docs/INSTALLATION.md) · [Hybrid distribution](docs/HYBRID_DISTRIBUTION.md) |
+| Design system & UI tokens | [Design system](docs/DESIGN_SYSTEM.md) |
+| Per-app privacy rules | [Per-app rules](docs/PER_APP_RULES.md) |
+| Technical architecture | [Architecture](docs/ARCHITECTURE.md) |
+| Signing, provenance & Defender notes | [Signing and safe handling](docs/SIGNING.md) |
+| Platform limits & qualification | [Validation](docs/VALIDATION.md) · [v0.24.0 release notes](docs/RELEASE_0.24.0_NOTES.md) |
+| Priorities & roadmap | [Roadmap (FR)](docs/ROADMAP.md) |
+| Report bugs or share feedback | [GitHub Issues](https://github.com/Roman-Cuisset/miccamwatch/issues) |
 
-Use `mcw --help` and each command's `--help` for the options in your installed
-version. For example, select French with `mcw status --lang fr`.
+Before posting diagnostics in an issue, redact usernames, file paths, and private application identities.
 
-Desktop profiles select policy/preferences; they do **not** grant capture
-permissions or automatically mute/block devices. Balanced and Meeting currently
-share the same policy. An explicit `--config` takes precedence over saved profiles.
+---
 
-Use `mcw tray open` on Windows, Linux or macOS to open/reopen the owned native
-consultation window without creating another resident frontend.
-See [interfaces and preferences](docs/USAGE.md#desktop-and-terminal-interfaces)
-and the [full command guide](docs/USAGE.md#commands).
+<div align="center">
 
-## Understanding status and controls
+<sub>
+Licensed under the <a href="LICENSE">MIT License</a> ·
+<a href="https://miccamwatch.pages.dev/">miccamwatch.pages.dev</a> ·
+<a href="https://miccamwatch.pages.dev/privacy">Privacy Policy</a> ·
+<a href="https://github.com/Roman-Cuisset/miccamwatch/releases">Releases</a> ·
+<a href="https://github.com/Roman-Cuisset/miccamwatch/issues">Issues</a>
+</sub>
 
-- **Active** is observed activity within the collector's scope, not a universal guarantee of frame flow or attribution.
-- **Ready** is a possible capture pipeline/handle, not confirmed recording.
-- **Unknown / unavailable / partial** means evidence is missing or incomplete; it must not be read as idle or safe.
-- **Requested protection** and **effective control** are separate from observed activity.
-- **SDK mute is not capture permission denial.** Exclusive, ASIO, direct-driver, ALSA, or other unsupported paths may bypass the supported scope.
-
-Windows camera changes request administrator approval. Linux USB control needs
-separate reviewed root-helper setup and explicit Polkit authorization. macOS
-camera profile approval/removal is manual; it does not grant camera TCC access
-or identify the camera client.
-
-Before uninstalling or replacing an installation, explicitly restore owned
-changes and resolve pending restoration. Closing a UI is **not** release.
-Do not delete ownership journals, force-stop protection owners, or recover
-quarantined files as a shortcut.
-
-[Control limits and recovery](docs/USAGE.md#observation-and-control-limits) ·
-[Safe updates and uninstall](docs/INSTALLATION.md#updates)
-
-## Privacy
-
-Monitoring uses local OS metadata rather than microphone samples or camera frames.
-Settings and history remain in application-data/XDG directories.
-Local history is enabled by default and rotates by size; it has no automatic
-age-based expiration. Manage it explicitly when sharing a computer or diagnostics.
-
-MicCamWatch has no automatic telemetry/crash upload. Explicit installation and
-update commands contact release hosts; an explicitly online trust policy can
-also perform network checks. Cloudflare and GitHub have their own hosting and
-download processing, separate from the local application.
-
-Read the [official Privacy Policy](https://miccamwatch.pages.dev/privacy) and
-[local storage documentation](docs/USAGE.md#logs-and-privacy).
-
-## Documentation
-
-| Read this for… | Guide |
-| --- | --- |
-| Downloads, verification, updates, uninstall, source builds | [Installation](docs/INSTALLATION.md) |
-| Commands, profiles, controls, policies, diagnostics | [Usage and safety](docs/USAGE.md) |
-| Public packages, source-specific qualification, hardware limits | [Validation](docs/VALIDATION.md) |
-| Versioned changes and historical CI/provenance evidence | [Release history](docs/RELEASE_HISTORY.md) |
-| Collector contracts, ownership, platform implementation | [Architecture](docs/ARCHITECTURE.md) |
-| Authenticode, Defender, provenance, security warnings | [Signing and safe handling](docs/SIGNING.md) |
-| Static-site build, languages, Cloudflare configuration | [Website maintenance](docs/WEBSITE.md) |
-| Development priorities and handoff records | [Roadmap](docs/ROADMAP.md) |
-
-The [documentation index](docs/README.md) separates user guides, technical
-references, current validation, and historical records.
-
-## Contributing and support
-
-[Report a reproducible problem](https://github.com/Roman-Cuisset/miccamwatch/issues)
-with your installed version, OS/architecture, relevant `doctor` output, and the
-steps that trigger it. Redact usernames, paths, application identities, and
-other private information before posting diagnostics.
-
-For development, follow the [platform-specific build instructions](docs/INSTALLATION.md#build-from-source)
-and [architecture contracts](docs/ARCHITECTURE.md). Do not treat a successful build
-or hosted CI run as proof of hardware enforcement or universal monitoring coverage.
-The full release/CI narrative lives in the documentation rather than this overview.
-
-## License
-
-Free software under the [MIT License](LICENSE).
+</div>

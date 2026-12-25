@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 264" width="1200" height="264" fill="none" role="img" aria-label="MicCamWatch local privacy boundary: reads OS metadata locally, never records audio or video, sends no telemetry">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "Cascadia Code", "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace; }
+    </style>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="264" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F7FA"/>
+      <stop offset="100%" stop-color="#EEF2F7"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="264" rx="20" fill="url(#bg)"/>
+  <rect x="0.5" y="0.5" width="1199" height="263" rx="19.5" stroke="#D8E0EB"/>
+
+  <!-- Left panel: Reads locally -->
+  <g transform="translate(28, 26)">
+    <rect width="456" height="170" rx="14" fill="#FFFFFF" stroke="#059669" stroke-opacity="0.4"/>
+    <text x="24" y="34" class="mono" font-size="10.5" font-weight="600" fill="#059669" letter-spacing="1.1">READ LOCALLY FROM THE OS</text>
+    <g transform="translate(24, 54)">
+      <circle cx="9" cy="9" r="9" fill="#059669" fill-opacity="0.12"/>
+      <path d="M5.5 9.2l2.3 2.3 4.7-4.8" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="28" y="13.5" class="f" font-size="13.5" fill="#0F172A">Device active / ready metadata &amp; timestamps</text>
+    </g>
+    <g transform="translate(24, 90)">
+      <circle cx="9" cy="9" r="9" fill="#059669" fill-opacity="0.12"/>
+      <path d="M5.5 9.2l2.3 2.3 4.7-4.8" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="28" y="13.5" class="f" font-size="13.5" fill="#0F172A">Process IDs, app names &amp; signing status</text>
+    </g>
+    <g transform="translate(24, 126)">
+      <circle cx="9" cy="9" r="9" fill="#059669" fill-opacity="0.12"/>
+      <path d="M5.5 9.2l2.3 2.3 4.7-4.8" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="28" y="13.5" class="f" font-size="13.5" fill="#0F172A">Opt-in socket counts (zero packet inspection)</text>
+    </g>
+  </g>
+
+  <!-- Connector left -> center -->
+  <line x1="484" y1="111" x2="528" y2="111" stroke="#059669" stroke-width="1.5"/>
+  <path d="M522 106l6 5-6 5" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Center Shield / Mark -->
+  <g transform="translate(528, 39)">
+    <rect width="144" height="144" rx="22" fill="#FFFFFF" stroke="#059669" stroke-width="1.5"/>
+    <rect x="44" y="24" width="56" height="56" rx="15" fill="#CCEDCE"/>
+    <g stroke="#0F5C44" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(44, 24) scale(0.5833)">
+      <path d="M13 48s12-22 35-22 35 22 35 22-12 22-35 22S13 48 13 48Z"/>
+      <rect x="42" y="35" width="12" height="20" rx="6"/>
+      <path d="M35 47v2a13 13 0 0 0 26 0v-2M48 62v6"/>
+    </g>
+    <text x="72" y="106" text-anchor="middle" class="f" font-size="13" font-weight="650" fill="#0F172A">Local Boundary</text>
+    <text x="72" y="124" text-anchor="middle" class="mono" font-size="10.5" fill="#047857">100% on-device</text>
+  </g>
+
+  <!-- Blocked connector center -> right -->
+  <line x1="672" y1="111" x2="716" y2="111" stroke="#DC2626" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <circle cx="694" cy="111" r="10" fill="#FFFFFF" stroke="#DC2626" stroke-opacity="0.7" stroke-width="1.5"/>
+  <path d="M690.5 107.5l7 7M697.5 107.5l-7 7" stroke="#DC2626" stroke-width="1.6" stroke-linecap="round"/>
+
+  <!-- Right panel: Never collected or uploaded -->
+  <g transform="translate(716, 26)">
+    <rect width="456" height="170" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-opacity="0.35"/>
+    <text x="24" y="34" class="mono" font-size="10.5" font-weight="600" fill="#DC2626" letter-spacing="1.1">NEVER RECORDED OR TRANSMITTED</text>
+    <g transform="translate(24, 54)">
+      <circle cx="9" cy="9" r="9" fill="#DC2626" fill-opacity="0.10"/>
+      <path d="M6 6l6 6M12 6l-6 6" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="28" y="13.5" class="f" font-size="13.5" fill="#0F172A">Microphone audio or conversation content</text>
+    </g>
+    <g transform="translate(24, 90)">
+      <circle cx="9" cy="9" r="9" fill="#DC2626" fill-opacity="0.10"/>
+      <path d="M6 6l6 6M12 6l-6 6" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="28" y="13.5" class="f" font-size="13.5" fill="#0F172A">Camera frames, video streams, or screenshots</text>
+    </g>
+    <g transform="translate(24, 126)">
+      <circle cx="9" cy="9" r="9" fill="#DC2626" fill-opacity="0.10"/>
+      <path d="M6 6l6 6M12 6l-6 6" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="28" y="13.5" class="f" font-size="13.5" fill="#0F172A">Telemetry, analytics, or crash-report uploads</text>
+    </g>
+  </g>
+
+  <!-- Footnote -->
+  <text x="600" y="232" text-anchor="middle" class="f" font-size="11.5" fill="#526277">Network activity only happens for explicit downloads, updates, or an explicitly enabled online trust policy — never for monitoring data.</text>
+</svg>

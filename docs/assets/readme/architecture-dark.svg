@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" fill="none" role="img" aria-label="MicCamWatch hybrid architecture: Flutter UI on demand, native tray, CLI/TUI, local IPC protocol v10, resident Rust engine, local storage, and native OS integrations for Windows, Linux, and macOS">
+  <defs>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "Cascadia Code", "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace; }
+    </style>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1221"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="38%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.9" fill="#26344E" fill-opacity="0.55"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="620" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="620" rx="20" fill="url(#dots)"/>
+  <rect width="1200" height="620" rx="20" fill="url(#coreGlow)"/>
+  <rect x="0.5" y="0.5" width="1199" height="619" rx="19.5" stroke="#26344E"/>
+
+  <!-- Header -->
+  <text x="40" y="42" class="mono" font-size="11" font-weight="600" fill="#10B981" letter-spacing="1.4">HYBRID ARCHITECTURE · v0.24.0</text>
+  <text x="40" y="68" class="f" font-size="22" font-weight="650" fill="#F8FAFC" letter-spacing="-0.4">Resident Rust core. On-demand Flutter UI.</text>
+  <text x="1160" y="46" text-anchor="end" class="f" font-size="12" fill="#8FA3BD">Zero cloud · Per-user local boundaries</text>
+
+  <!-- Layer 1 label -->
+  <text x="40" y="106" class="mono" font-size="10.5" font-weight="600" fill="#8FA3BD" letter-spacing="1">INTERFACES</text>
+
+  <!-- Card: Flutter Desktop UI -->
+  <g transform="translate(40, 118)">
+    <rect width="290" height="92" rx="12" fill="#151F33" stroke="#38BDF8" stroke-opacity="0.45"/>
+    <rect x="16" y="16" width="8" height="8" rx="4" fill="#38BDF8"/>
+    <text x="32" y="24" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">Flutter Consultation UI</text>
+    <rect x="206" y="10" width="68" height="20" rx="10" fill="#38BDF8" fill-opacity="0.14"/>
+    <text x="240" y="24" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#38BDF8">ON DEMAND</text>
+    <text x="16" y="49" class="f" font-size="12" fill="#AEBFD4">Overview · Per-app rules · History</text>
+    <text x="16" y="67" class="f" font-size="12" fill="#8FA3BD">Settings · Diagnostics · 7 languages</text>
+  </g>
+
+  <!-- Card: Native Tray / Menu Bar -->
+  <g transform="translate(348, 118)">
+    <rect width="268" height="92" rx="12" fill="#151F33" stroke="#26344E"/>
+    <rect x="16" y="16" width="8" height="8" rx="4" fill="#14B8A6"/>
+    <text x="32" y="24" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">Native Tray / Menu Bar</text>
+    <text x="16" y="49" class="f" font-size="12" fill="#AEBFD4">Win32 Notification Area · Linux</text>
+    <text x="16" y="67" class="f" font-size="12" fill="#8FA3BD">StatusNotifierItem · macOS AppKit</text>
+  </g>
+
+  <!-- Card: CLI & TUI -->
+  <g transform="translate(634, 118)">
+    <rect width="264" height="92" rx="12" fill="#151F33" stroke="#26344E"/>
+    <rect x="16" y="16" width="8" height="8" rx="4" fill="#A78BFA"/>
+    <text x="32" y="24" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">CLI &amp; Terminal Dashboard</text>
+    <text x="16" y="49" class="mono" font-size="11.5" fill="#AEBFD4">mcw status · mcw doctor · mcw top</text>
+    <text x="16" y="67" class="f" font-size="12" fill="#8FA3BD">JSON snapshots · JSONL streams</text>
+  </g>
+
+  <!-- Connectors Layer 1 -> IPC -->
+  <line x1="185" y1="210" x2="185" y2="244" stroke="#38BDF8" stroke-opacity="0.7" stroke-width="1.5"/>
+  <path d="M180 238l5 6 5-6" stroke="#38BDF8" stroke-opacity="0.85" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="482" y1="210" x2="482" y2="244" stroke="#14B8A6" stroke-opacity="0.7" stroke-width="1.5"/>
+  <path d="M477 238l5 6 5-6" stroke="#14B8A6" stroke-opacity="0.85" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="766" y1="210" x2="766" y2="244" stroke="#A78BFA" stroke-opacity="0.7" stroke-width="1.5"/>
+  <path d="M761 238l5 6 5-6" stroke="#A78BFA" stroke-opacity="0.85" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- IPC Boundary Band -->
+  <g transform="translate(40, 244)">
+    <rect width="858" height="40" rx="9" fill="#111A2C" stroke="#10B981" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+    <text x="18" y="25" class="mono" font-size="11.5" font-weight="600" fill="#6EE7B7">LOCAL IPC · PROTOCOL v10</text>
+    <text x="228" y="25" class="f" font-size="11.5" fill="#AEBFD4">Authenticated same-user channel · Bounded frames</text>
+    <rect x="572" y="9" width="272" height="22" rx="11" fill="#10B981" fill-opacity="0.14"/>
+    <text x="708" y="24" text-anchor="middle" class="f" font-size="11" font-weight="600" fill="#6EE7B7">Closing Flutter keeps monitoring active</text>
+  </g>
+
+  <!-- Connectors IPC -> Rust Engine -->
+  <line x1="469" y1="284" x2="469" y2="314" stroke="#10B981" stroke-opacity="0.85" stroke-width="1.5"/>
+  <path d="M464 308l5 6 5-6" stroke="#10B981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Layer 2: Resident Rust Engine -->
+  <g transform="translate(40, 314)">
+    <rect width="858" height="126" rx="14" fill="#151F33" stroke="#10B981" stroke-width="1.5"/>
+    <text x="20" y="28" class="mono" font-size="10.5" font-weight="600" fill="#10B981" letter-spacing="1">RESIDENT ENGINE</text>
+    <text x="166" y="28" class="f" font-size="14" font-weight="650" fill="#F8FAFC">MicCamWatch Rust Core</text>
+    <text x="838" y="28" text-anchor="end" class="f" font-size="11.5" fill="#8FA3BD">Owns monitoring, rules, controls &amp; local data</text>
+
+    <!-- 4 inner modules -->
+    <g transform="translate(20, 44)">
+      <rect width="194" height="66" rx="9" fill="#111A2C" stroke="#26344E"/>
+      <text x="14" y="26" class="f" font-size="12.5" font-weight="600" fill="#F8FAFC">Observation</text>
+      <text x="14" y="46" class="f" font-size="11" fill="#8FA3BD">Evidence, PID, confidence</text>
+    </g>
+    <g transform="translate(228, 44)">
+      <rect width="194" height="66" rx="9" fill="#111A2C" stroke="#26344E"/>
+      <text x="14" y="26" class="f" font-size="12.5" font-weight="600" fill="#F8FAFC">Policy &amp; Rules</text>
+      <text x="14" y="46" class="f" font-size="11" fill="#8FA3BD">Profiles, trust, per-app rules</text>
+    </g>
+    <g transform="translate(436, 44)">
+      <rect width="194" height="66" rx="9" fill="#111A2C" stroke="#26344E"/>
+      <text x="14" y="26" class="f" font-size="12.5" font-weight="600" fill="#F8FAFC">Protection Owners</text>
+      <text x="14" y="46" class="f" font-size="11" fill="#8FA3BD">Scoped mute &amp; owned restore</text>
+    </g>
+    <g transform="translate(644, 44)">
+      <rect width="194" height="66" rx="9" fill="#111A2C" stroke="#26344E"/>
+      <text x="14" y="26" class="f" font-size="12.5" font-weight="600" fill="#F8FAFC">Alerts &amp; Diagnostics</text>
+      <text x="14" y="46" class="f" font-size="11" fill="#8FA3BD">Notifications, chimes, doctor</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Local-Only Data -->
+  <line x1="898" y1="377" x2="928" y2="377" stroke="#10B981" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <path d="M922 372l6 5-6 5" stroke="#10B981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g transform="translate(928, 118)">
+    <rect width="232" height="322" rx="14" fill="#151F33" stroke="#26344E"/>
+    <text x="18" y="29" class="mono" font-size="10.5" font-weight="600" fill="#14B8A6" letter-spacing="1">LOCAL DATA ONLY</text>
+    <text x="18" y="54" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">Stored on this device</text>
+
+    <g transform="translate(18, 72)">
+      <rect width="196" height="32" rx="7" fill="#111A2C" stroke="#1E2B42"/>
+      <text x="12" y="20" class="mono" font-size="11" fill="#AEBFD4">settings.toml</text>
+    </g>
+    <g transform="translate(18, 112)">
+      <rect width="196" height="32" rx="7" fill="#111A2C" stroke="#1E2B42"/>
+      <text x="12" y="20" class="mono" font-size="11" fill="#AEBFD4">policy.toml</text>
+    </g>
+    <g transform="translate(18, 152)">
+      <rect width="196" height="32" rx="7" fill="#111A2C" stroke="#1E2B42"/>
+      <text x="12" y="20" class="mono" font-size="11" fill="#AEBFD4">history.jsonl</text>
+    </g>
+    <g transform="translate(18, 192)">
+      <rect width="196" height="32" rx="7" fill="#111A2C" stroke="#1E2B42"/>
+      <text x="12" y="20" class="mono" font-size="11" fill="#AEBFD4">app-rules.json</text>
+    </g>
+    <g transform="translate(18, 232)">
+      <rect width="196" height="32" rx="7" fill="#111A2C" stroke="#1E2B42"/>
+      <text x="12" y="20" class="mono" font-size="11" fill="#AEBFD4">ownership journals</text>
+    </g>
+
+    <rect x="18" y="278" width="196" height="26" rx="13" fill="#10B981" fill-opacity="0.14"/>
+    <text x="116" y="295" text-anchor="middle" class="f" font-size="10.5" font-weight="600" fill="#6EE7B7">No audio · No video · No cloud</text>
+  </g>
+
+  <!-- Connectors Rust Engine -> OS Integrations (clean routed bus, never crosses Local Data panel) -->
+  <path d="M220 440v34M598 440v34M816 440v18h164v16" stroke="#64748B" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M215 468l5 6 5-6" stroke="#8FA3BD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M593 468l5 6 5-6" stroke="#8FA3BD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M975 468l5 6 5-6" stroke="#8FA3BD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Layer 3 label -->
+  <text x="40" y="466" class="mono" font-size="10.5" font-weight="600" fill="#8FA3BD" letter-spacing="1">NATIVE OS INTEGRATIONS</text>
+
+  <!-- OS Card: Windows -->
+  <g transform="translate(40, 476)">
+    <rect width="360" height="114" rx="12" fill="#151F33" stroke="#26344E"/>
+    <text x="18" y="28" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">Windows 10 / 11</text>
+    <text x="342" y="28" text-anchor="end" class="mono" font-size="10.5" fill="#8FA3BD">x64</text>
+    <line x1="18" y1="40" x2="342" y2="40" stroke="#1E2B42"/>
+    <text x="18" y="61" class="f" font-size="11.5" fill="#AEBFD4">WASAPI · Media Foundation · ConsentStore</text>
+    <text x="18" y="80" class="f" font-size="11.5" fill="#AEBFD4">SetupAPI / UAC camera helper · ToastGeneric</text>
+    <text x="18" y="99" class="f" font-size="10.5" fill="#8FA3BD">iphlpapi.dll metadata correlation (opt-in)</text>
+  </g>
+
+  <!-- OS Card: Linux -->
+  <g transform="translate(420, 476)">
+    <rect width="360" height="114" rx="12" fill="#151F33" stroke="#26344E"/>
+    <text x="18" y="28" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">Linux Desktop</text>
+    <text x="342" y="28" text-anchor="end" class="mono" font-size="10.5" fill="#8FA3BD">x64 · ARM64</text>
+    <line x1="18" y1="40" x2="342" y2="40" stroke="#1E2B42"/>
+    <text x="18" y="61" class="f" font-size="11.5" fill="#AEBFD4">PipeWire graph · /proc · read-only V4L2</text>
+    <text x="18" y="80" class="f" font-size="11.5" fill="#AEBFD4">Optional Polkit USB uvcvideo helper</text>
+    <text x="18" y="99" class="f" font-size="10.5" fill="#8FA3BD">/proc/net metadata correlation (opt-in)</text>
+  </g>
+
+  <!-- OS Card: macOS -->
+  <g transform="translate(800, 476)">
+    <rect width="360" height="114" rx="12" fill="#151F33" stroke="#26344E"/>
+    <text x="18" y="28" class="f" font-size="14.5" font-weight="650" fill="#F8FAFC">macOS 15+</text>
+    <text x="342" y="28" text-anchor="end" class="mono" font-size="10.5" fill="#8FA3BD">arm64 · x64</text>
+    <line x1="18" y1="40" x2="342" y2="40" stroke="#1E2B42"/>
+    <text x="18" y="61" class="f" font-size="11.5" fill="#AEBFD4">CoreAudio input · CoreMediaIO running-state</text>
+    <text x="18" y="80" class="f" font-size="11.5" fill="#AEBFD4">libproc · Manual Restrictions profile</text>
+    <text x="18" y="99" class="f" font-size="10.5" fill="#8FA3BD">Camera client PID unknown · No TCC edits</text>
+  </g>
+</svg>
