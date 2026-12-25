@@ -14,6 +14,7 @@ A privacy-focused desktop monitor for Windows, Linux, and macOS.
 
 [![Latest release](https://img.shields.io/badge/release-v0.24.0-10B981?style=flat-square&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Roman-Cuisset/miccamwatch/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/Roman-Cuisset/miccamwatch/total?style=flat-square&label=downloads&color=0D9488&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38BDF8?style=flat-square&labelColor=0F172A)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-14B8A6?style=flat-square&labelColor=0F172A)](#downloads)
 

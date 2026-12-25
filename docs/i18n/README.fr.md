@@ -14,6 +14,7 @@ Un moniteur de confidentialité pour Windows, Linux et macOS.
 
 [![Dernière version](https://img.shields.io/badge/version-v0.24.0-10B981?style=flat-square&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Roman-Cuisset/miccamwatch/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/actions/workflows/ci.yml)
+[![Téléchargements](https://img.shields.io/github/downloads/Roman-Cuisset/miccamwatch/total?style=flat-square&label=t%C3%A9l%C3%A9chargements&color=0D9488&labelColor=0F172A)](https://github.com/Roman-Cuisset/miccamwatch/releases)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-38BDF8?style=flat-square&labelColor=0F172A)](../../LICENSE)
 [![Plateformes](https://img.shields.io/badge/plateformes-Windows%20%7C%20Linux%20%7C%20macOS-14B8A6?style=flat-square&labelColor=0F172A)](#téléchargements)
 
