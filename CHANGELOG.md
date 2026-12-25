@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.24.0 — 2026-12-25
+
+- Redesigned the desktop UI with a centralized design system (`docs/DESIGN_SYSTEM.md`), integrated 40 px Windows title bar, Fluent 40×20 switches, improved History columns, and polished Overview/Controls/Settings/Diagnostics/About pages across all 7 languages.
+- Overview hero cards now list all confirmed active apps simultaneously with friendly names, read-only local icons, observed durations, and explicit `Unidentified application` when attribution is unavailable.
+- Expanded Windows per-app protection discovery to include installed MSIX/UWP packages declaring `microphone`/`webcam` in `AppxManifest.xml` (not only prior `ConsentStore` entries), plus informational read-only listing of observed classic Win32 (`NonPackaged`) apps with a `Compatible only` filter.
+- Fixed Windows toast notifications to show the official MicCamWatch logo (`IconUri` + `ToastGeneric` `appLogoOverride`) and friendly localized messages by default (`detailed_notifications = false`).
+- Fixed Windows autostart ownership matching for legacy verbatim `\\?\` paths in `src/autostart.rs` and `src/updater/msi_actions.rs`.
+- Added opt-in metadata-only local network correlation (`mcw network`), original synthesized sound alerts with per-event toggles, `mcw busy`, `mcw privacy-lock status`, and `mcw notifications test`.
+
+[Release notes and limits](docs/RELEASE_0.24.0_NOTES.md).
+
 ## v0.23.0 — 2026-12-23
 
 - Added simple and advanced views, with the display mode in Settings. The simple overview brings available microphone and camera controls into their cards.

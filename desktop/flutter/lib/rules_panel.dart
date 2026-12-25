@@ -34,6 +34,7 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
   bool _busy = false;
   String _search = '';
   String _filterResource = 'all';
+  bool _controllableOnly = true;
   bool _showAppsList = false;
 
   ConsultationClient get client => widget.client;
@@ -282,11 +283,15 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                     r.app.displayName.toLowerCase().contains(query) ||
                     r.app.id.toLowerCase().contains(query)))
             .toList(growable: false);
-        final apps = (data?.apps ?? const <DiscoveredRuleApp>[])
+        final allApps = data?.apps ?? const <DiscoveredRuleApp>[];
+        final compatibleCount = allApps.where((a) => a.controllable).length;
+        final infoCount = allApps.length - compatibleCount;
+        final apps = allApps
             .where((a) =>
-                query.isEmpty ||
-                a.app.displayName.toLowerCase().contains(query) ||
-                a.app.id.toLowerCase().contains(query))
+                (!_controllableOnly || a.controllable) &&
+                (query.isEmpty ||
+                    a.app.displayName.toLowerCase().contains(query) ||
+                    a.app.id.toLowerCase().contains(query)))
             .toList(growable: false);
 
         final canMutate = !_busy && client.canRequest && client.operational && !stale;
@@ -500,7 +505,35 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                 const SizedBox(height: McwSpace.md),
                 Divider(color: c.borderSubtle, height: 1),
                 const SizedBox(height: McwSpace.md),
-                Text(l['rulesPackagedAppsTitle'], style: c.sectionLabel),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(l['rulesPackagedAppsTitle'], style: c.sectionLabel),
+                        McwStatusBadge(
+                          label: '$compatibleCount ${l['rulesCountCompatible']}'
+                              '${infoCount > 0 ? ' · $infoCount ${l['rulesCountInfo']}' : ''}',
+                          tone: McwStatusTone.unknown,
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                    if (infoCount > 0)
+                      FilterChip(
+                        key: const ValueKey('rules.compatibleOnly'),
+                        label: Text(l['rulesCompatibleOnly']),
+                        selected: _controllableOnly,
+                        onSelected: (v) => setState(() => _controllableOnly = v),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 if (apps.isEmpty)
                   Text(l['rulesNoPackagedApps'], style: c.muted)
@@ -552,15 +585,19 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                                     ),
                                 ],
                               );
-                              final actionBtn = OutlinedButton.icon(
-                                key: ValueKey('rules.block.${apps[i].app.id}'),
-                                style: mcwTonalButtonStyle(context, compact: true),
-                                onPressed: canMutate && apps[i].controllable
-                                    ? () => _confirmBlock(apps[i])
-                                    : null,
-                                icon: const Icon(Icons.block_outlined, size: 14),
-                                label: Text(l['rulesBlockShort']),
-                              );
+                              final actionBtn = apps[i].controllable
+                                  ? OutlinedButton.icon(
+                                      key: ValueKey('rules.block.${apps[i].app.id}'),
+                                      style: mcwTonalButtonStyle(context, compact: true),
+                                      onPressed: canMutate ? () => _confirmBlock(apps[i]) : null,
+                                      icon: const Icon(Icons.block_outlined, size: 14),
+                                      label: Text(l['rulesBlockShort']),
+                                    )
+                                  : McwStatusBadge(
+                                      label: l['rulesNotControllable'],
+                                      tone: McwStatusTone.unknown,
+                                      compact: true,
+                                    );
                               if (rowConstraints.maxWidth < 460 ||
                                   MediaQuery.textScalerOf(context).scale(1.0) > 1.3) {
                                 return Column(

@@ -170,6 +170,17 @@ pub enum Command {
     Network(OutputOptions),
     /// Diagnose why microphone or camera devices appear busy or unavailable
     Busy(OutputOptions),
+    /// Coordinated privacy lock status (keeps SDK mic mute distinct from camera block)
+    PrivacyLock {
+        #[command(subcommand)]
+        command: PrivacyLockCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PrivacyLockCommand {
+    /// Inspect independent microphone mute, camera block, and global OS deny states
+    Status(OutputOptions),
 }
 
 #[derive(Debug, Subcommand)]

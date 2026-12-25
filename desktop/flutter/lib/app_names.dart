@@ -111,6 +111,7 @@ String translateConsentValue(String? value, String Function(String key) tr) {
     'deny' => tr('consentDeny'),
     'prompt' => tr('consentPrompt'),
     'ready' => tr('consentReady'),
+    'observed' => tr('consentObserved'),
     _ => value,
   };
 }

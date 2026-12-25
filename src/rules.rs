@@ -544,7 +544,9 @@ mod native {
 
     pub fn discover_apps() -> Vec<DiscoveredApp> {
         let root = RegKey::predef(HKEY_CURRENT_USER);
-        let mut by_pfn: BTreeMap<String, DiscoveredApp> = BTreeMap::new();
+        let mut by_id: BTreeMap<String, DiscoveredApp> = BTreeMap::new();
+
+        // 1. Existing ConsentStore packaged (MSIX / Store / AppContainer) entries.
         for resource in [SingleResource::Microphone, SingleResource::Camera] {
             let path = format!(r"{CONSENT_BASE}\{}", capability_name(resource));
             let Ok(key) = root.open_subkey_with_flags(&path, KEY_READ) else {
@@ -558,7 +560,7 @@ mod native {
                     .open_subkey_with_flags(&name, KEY_READ)
                     .ok()
                     .and_then(|sub| sub.get_value::<String, _>("Value").ok());
-                let entry = by_pfn.entry(name.clone()).or_insert_with(|| DiscoveredApp {
+                let entry = by_id.entry(name.clone()).or_insert_with(|| DiscoveredApp {
                     app: AppIdentity {
                         kind: AppIdentityKind::WindowsPackageFamily,
                         id: name.clone(),
@@ -575,7 +577,132 @@ mod native {
                 }
             }
         }
-        by_pfn.into_values().collect()
+
+        // 2. Installed MSIX/UWP packages declaring microphone/webcam capability
+        //    in AppxManifest.xml (even if they have never opened mic/cam yet).
+        //    Pure read-only registry + bounded manifest scan (zero PowerShell spawn).
+        const APPMODEL_PACKAGES: &str =
+            r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+        if let Ok(pkg_root) = root.open_subkey_with_flags(APPMODEL_PACKAGES, KEY_READ) {
+            for full_name in pkg_root.enum_keys().flatten().take(1024) {
+                let Some(pfn) = package_family_from_full_name(&full_name) else {
+                    continue;
+                };
+                if by_id.contains_key(&pfn) || !is_valid_windows_pfn(&pfn) {
+                    continue;
+                }
+                let Ok(sub) = pkg_root.open_subkey_with_flags(&full_name, KEY_READ) else {
+                    continue;
+                };
+                let Ok(folder) = sub.get_value::<String, _>("PackageRootFolder") else {
+                    continue;
+                };
+                let manifest = Path::new(&folder).join("AppxManifest.xml");
+                if manifest_declares_mic_or_cam(&manifest) {
+                    by_id.insert(
+                        pfn.clone(),
+                        DiscoveredApp {
+                            app: AppIdentity {
+                                kind: AppIdentityKind::WindowsPackageFamily,
+                                id: pfn.clone(),
+                                display_name: crate::app_names::friendly_app_name(&pfn),
+                            },
+                            controllable: true,
+                            microphone_consent: None,
+                            camera_consent: None,
+                            unavailable_reason: None,
+                        },
+                    );
+                }
+            }
+        }
+
+        // 3. Observed classic Win32 (NonPackaged) executables — informational only!
+        //    Empirically verified on Windows 11 26H2 that NonPackaged Value="Deny"
+        //    does NOT block IAudioClient capture.
+        for resource in [SingleResource::Microphone, SingleResource::Camera] {
+            let path = format!(r"{CONSENT_BASE}\{}\NonPackaged", capability_name(resource));
+            let Ok(key) = root.open_subkey_with_flags(&path, KEY_READ) else {
+                continue;
+            };
+            for encoded in key.enum_keys().flatten().take(256) {
+                let decoded = encoded.replace('#', "\\");
+                if decoded.trim().is_empty() || decoded.len() > 512 {
+                    continue;
+                }
+                let entry_key = format!("win32:{}", decoded.to_ascii_lowercase());
+                let entry = by_id.entry(entry_key).or_insert_with(|| DiscoveredApp {
+                    app: AppIdentity {
+                        kind: AppIdentityKind::WindowsNonPackagedExe,
+                        id: decoded.clone(),
+                        display_name: crate::app_names::friendly_app_name(&decoded),
+                    },
+                    controllable: false,
+                    microphone_consent: None,
+                    camera_consent: None,
+                    unavailable_reason: Some(
+                        "Classic Win32 (NonPackaged) desktop apps cannot be blocked individually by Windows ConsentStore. Use global mute or camera block."
+                            .to_owned(),
+                    ),
+                });
+                match resource {
+                    SingleResource::Microphone => {
+                        entry.microphone_consent.get_or_insert_with(|| "Observed".to_owned());
+                    }
+                    SingleResource::Camera => {
+                        entry.camera_consent.get_or_insert_with(|| "Observed".to_owned());
+                    }
+                }
+            }
+        }
+
+        let mut list: Vec<DiscoveredApp> = by_id.into_values().collect();
+        list.sort_by(|a, b| {
+            b.controllable
+                .cmp(&a.controllable)
+                .then_with(|| {
+                    a.app
+                        .display_name
+                        .to_ascii_lowercase()
+                        .cmp(&b.app.display_name.to_ascii_lowercase())
+                })
+                .then_with(|| a.app.id.cmp(&b.app.id))
+        });
+        list
+    }
+
+    fn package_family_from_full_name(full_name: &str) -> Option<String> {
+        // PackageFullName format: <Name>_<Version>_<Arch>_<ResourceId>_<PublisherId>
+        let mut parts = full_name.split('_');
+        let name = parts.next()?;
+        let rest: Vec<&str> = parts.collect();
+        if rest.len() < 4 {
+            return None;
+        }
+        let publisher_id = rest.last()?;
+        if name.is_empty() || publisher_id.is_empty() {
+            return None;
+        }
+        Some(format!("{name}_{publisher_id}"))
+    }
+
+    fn manifest_declares_mic_or_cam(path: &Path) -> bool {
+        use std::io::Read;
+        let Ok(file) = fs::File::open(path) else {
+            return false;
+        };
+        let mut buf = String::new();
+        // Bound read strictly to 256 KB so huge manifests cannot impact latency/RAM.
+        if file.take(256 * 1024).read_to_string(&mut buf).is_err() {
+            return false;
+        }
+        let Some(start) = buf.find("<Capabilities") else {
+            return false;
+        };
+        let slice = &buf[start..];
+        let end = slice.find("</Capabilities>").unwrap_or(slice.len());
+        let caps = &slice[..end];
+        caps.contains("Name=\"microphone\"") || caps.contains("Name=\"webcam\"")
     }
 
     pub fn apply_deny(

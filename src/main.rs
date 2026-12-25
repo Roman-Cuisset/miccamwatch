@@ -872,6 +872,46 @@ fn run() -> Result<u8> {
             }
             Ok(0)
         }
+        Command::PrivacyLock { command } => {
+            use miccamwatch::frontends::cli::PrivacyLockCommand;
+            let PrivacyLockCommand::Status(output) = command;
+            let monitor = PlatformMonitor::new(policy.clone())?;
+            let mic_state = monitor.microphone_mute_state();
+            let rules_caps = miccamwatch::rules::capabilities();
+            #[cfg(windows)]
+            let camera_blocked = miccamwatch::privacy::camera_observation()
+                .ok()
+                .map(|s| s.desired_blocked && s.helper_active);
+            #[cfg(not(windows))]
+            let camera_blocked: Option<bool> = None;
+            let summary = serde_json::json!({
+                "microphone_mute_state": format!("{mic_state:?}").to_ascii_lowercase(),
+                "microphone_scope": "software_mute_not_access_denial",
+                "camera_blocked_by_mcw": camera_blocked,
+                "os_global_microphone_consent": rules_caps.microphone_global_state,
+                "os_global_camera_consent": rules_caps.camera_global_state,
+                "session_lock_policy": {
+                    "mute_on_lock": settings.mute_on_lock,
+                    "block_camera_on_lock": settings.block_camera_on_lock,
+                    "restore_on_unlock": settings.restore_on_unlock,
+                },
+                "note": "Software microphone mute is NOT an access denial. Coordinated lock status never claims a total hardware block unless confirmed per resource."
+            });
+            if output.json {
+                println!("{}", serde_json::to_string_pretty(&summary)?);
+            } else {
+                println!("Microphone SDK mute: {mic_state:?} (not an access denial)");
+                println!("Camera MCW block: {}", match camera_blocked {
+                    Some(true) => "active",
+                    Some(false) => "inactive",
+                    None => "unknown/unavailable",
+                });
+                println!("OS global mic consent: {}", rules_caps.microphone_global_state.as_deref().unwrap_or("unknown"));
+                println!("OS global camera consent: {}", rules_caps.camera_global_state.as_deref().unwrap_or("unknown"));
+                println!("Session lock policy: mic={} cam={} restore={}", settings.mute_on_lock, settings.block_camera_on_lock, settings.restore_on_unlock);
+            }
+            Ok(0)
+        }
         Command::Config { command } => {
             match command {
                 ConfigCommand::Validate => {

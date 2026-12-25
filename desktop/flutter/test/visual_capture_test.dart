@@ -380,6 +380,28 @@ Map<String, dynamic>? _mockReply(Map<String, dynamic> req) {
                 'camera_consent': 'Allow',
                 'unavailable_reason': null,
               },
+              {
+                'app': {
+                  'kind': 'windows_package_family',
+                  'id': 'Microsoft.VisualStudioCode_8wekyb3d8bbwe',
+                  'display_name': 'Visual Studio Code',
+                },
+                'controllable': true,
+                'microphone_consent': null,
+                'camera_consent': null,
+                'unavailable_reason': null,
+              },
+              {
+                'app': {
+                  'kind': 'windows_non_packaged_exe',
+                  'id': r'C:\Users\demo\AppData\Local\Programs\ktalk\ktalk.exe',
+                  'display_name': 'Kontur Talk',
+                },
+                'controllable': false,
+                'microphone_consent': 'Observed',
+                'camera_consent': 'Observed',
+                'unavailable_reason': 'Classic Win32 apps cannot be blocked per app by Windows ConsentStore.',
+              },
             ],
             'rules': [
               {
