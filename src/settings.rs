@@ -87,33 +87,93 @@ pub struct DesktopSettings {
     pub last_update_notification: Option<String>,
 }
 
-fn is_false(value: &bool) -> bool {
-    !*value
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct PrivacyPreferences {
+    pub detailed_notifications: bool,
+    pub sound_mic_start: bool,
+    pub sound_cam_start: bool,
+    pub sound_stop: bool,
+    pub sound_protection: bool,
+    pub network_correlation_enabled: bool,
 }
 
-fn is_true(value: &bool) -> bool {
-    *value
+impl Default for PrivacyPreferences {
+    fn default() -> Self {
+        Self {
+            detailed_notifications: false,
+            sound_mic_start: true,
+            sound_cam_start: true,
+            sound_stop: false,
+            sound_protection: true,
+            network_correlation_enabled: false,
+        }
+    }
+}
+
+/// Migration reader for earlier v0.24.0 settings.toml files that stored the
+/// six M3 preferences inline before they moved to privacy-settings.toml.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct LegacyM3Settings {
+    pub notifications_enabled: bool,
+    pub detailed_notifications: bool,
+    pub sound_enabled: bool,
+    pub sound_mic_start: bool,
+    pub sound_cam_start: bool,
+    pub sound_stop: bool,
+    pub sound_protection: bool,
+    pub network_correlation_enabled: bool,
+    pub show_ready: bool,
+    pub history_enabled: bool,
+    pub profile: PrivacyProfile,
+    pub pause_notifications_until: Option<DateTime<Utc>>,
+    pub mute_on_lock: bool,
+    pub block_camera_on_lock: bool,
+    pub restore_on_unlock: bool,
+}
+
+impl Default for LegacyM3Settings {
+    fn default() -> Self {
+        let base = Settings::default();
+        Self {
+            notifications_enabled: base.notifications_enabled,
+            detailed_notifications: base.detailed_notifications,
+            sound_enabled: base.sound_enabled,
+            sound_mic_start: base.sound_mic_start,
+            sound_cam_start: base.sound_cam_start,
+            sound_stop: base.sound_stop,
+            sound_protection: base.sound_protection,
+            network_correlation_enabled: base.network_correlation_enabled,
+            show_ready: base.show_ready,
+            history_enabled: base.history_enabled,
+            profile: base.profile,
+            pause_notifications_until: base.pause_notifications_until,
+            mute_on_lock: base.mute_on_lock,
+            block_camera_on_lock: base.block_camera_on_lock,
+            restore_on_unlock: base.restore_on_unlock,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub notifications_enabled: bool,
-    // Omit new M3/M4 fields when at default values so older releases with
-    // deny_unknown_fields (e.g. 0.18.1/0.23.0 rollback & upgrade tests) keep
-    // reading settings.toml cleanly.
-    #[serde(skip_serializing_if = "is_false")]
+    // Stored in privacy-settings.toml so settings.toml always remains readable
+    // by v0.18.1 and v0.23.0 (deny_unknown_fields) even when customized.
+    #[serde(skip)]
     pub detailed_notifications: bool,
     pub sound_enabled: bool,
-    #[serde(skip_serializing_if = "is_true")]
+    #[serde(skip)]
     pub sound_mic_start: bool,
-    #[serde(skip_serializing_if = "is_true")]
+    #[serde(skip)]
     pub sound_cam_start: bool,
-    #[serde(skip_serializing_if = "is_false")]
+    #[serde(skip)]
     pub sound_stop: bool,
-    #[serde(skip_serializing_if = "is_true")]
+    #[serde(skip)]
     pub sound_protection: bool,
-    #[serde(skip_serializing_if = "is_false")]
+    #[serde(skip)]
     pub network_correlation_enabled: bool,
     pub show_ready: bool,
     pub history_enabled: bool,
@@ -151,7 +211,7 @@ impl Default for Settings {
 
 impl Settings {
     pub fn load() -> Result<Self> {
-        read_toml(&settings_path()?)
+        load_at(&settings_path()?)
     }
 
     pub fn load_desktop() -> Result<DesktopSettings> {
@@ -160,7 +220,7 @@ impl Settings {
 
     pub fn load_all() -> Result<Self> {
         let path = settings_path()?;
-        let mut settings: Self = read_toml(&path)?;
+        let mut settings = load_at(&path)?;
         settings.desktop = read_toml(&desktop_path(&path))?;
         Ok(settings)
     }
@@ -187,16 +247,96 @@ impl Settings {
         self.pause_notifications_until
             .is_some_and(|until| until > Utc::now())
     }
+
+    fn privacy_preferences(&self) -> PrivacyPreferences {
+        PrivacyPreferences {
+            detailed_notifications: self.detailed_notifications,
+            sound_mic_start: self.sound_mic_start,
+            sound_cam_start: self.sound_cam_start,
+            sound_stop: self.sound_stop,
+            sound_protection: self.sound_protection,
+            network_correlation_enabled: self.network_correlation_enabled,
+        }
+    }
+
+    fn apply_privacy_preferences(&mut self, prefs: PrivacyPreferences) {
+        self.detailed_notifications = prefs.detailed_notifications;
+        self.sound_mic_start = prefs.sound_mic_start;
+        self.sound_cam_start = prefs.sound_cam_start;
+        self.sound_stop = prefs.sound_stop;
+        self.sound_protection = prefs.sound_protection;
+        self.network_correlation_enabled = prefs.network_correlation_enabled;
+    }
 }
 
-#[cfg(test)]
 fn load_at(path: &std::path::Path) -> Result<Settings> {
-    read_toml(path)
+    let (settings, _, _) = read_settings_with_privacy(path)?;
+    Ok(settings)
 }
 
 fn desktop_path(path: &std::path::Path) -> PathBuf {
     // Keep a stable-format settings.toml readable by v0.22.2 after MSI recovery.
     path.with_file_name("desktop-settings.toml")
+}
+
+fn privacy_path(path: &std::path::Path) -> PathBuf {
+    // Keep settings.toml strictly compatible with v0.18.1 and v0.23.0 even
+    // when M3/M4 preferences are set to non-default values.
+    path.with_file_name("privacy-settings.toml")
+}
+
+fn read_settings_with_privacy(
+    path: &std::path::Path,
+) -> Result<(Settings, PrivacyPreferences, bool)> {
+    let (mut settings, migrated) = match fs::read_to_string(path) {
+        Ok(contents) => match toml::from_str::<Settings>(&contents) {
+            Ok(parsed) => (parsed, false),
+            Err(strict_err) => match toml::from_str::<LegacyM3Settings>(&contents) {
+                Ok(legacy) => {
+                    let mut migrated = Settings {
+                        notifications_enabled: legacy.notifications_enabled,
+                        sound_enabled: legacy.sound_enabled,
+                        show_ready: legacy.show_ready,
+                        history_enabled: legacy.history_enabled,
+                        profile: legacy.profile,
+                        pause_notifications_until: legacy.pause_notifications_until,
+                        mute_on_lock: legacy.mute_on_lock,
+                        block_camera_on_lock: legacy.block_camera_on_lock,
+                        restore_on_unlock: legacy.restore_on_unlock,
+                        ..Settings::default()
+                    };
+                    migrated.apply_privacy_preferences(PrivacyPreferences {
+                        detailed_notifications: legacy.detailed_notifications,
+                        sound_mic_start: legacy.sound_mic_start,
+                        sound_cam_start: legacy.sound_cam_start,
+                        sound_stop: legacy.sound_stop,
+                        sound_protection: legacy.sound_protection,
+                        network_correlation_enabled: legacy.network_correlation_enabled,
+                    });
+                    (migrated, true)
+                }
+                Err(_) => {
+                    return Err(strict_err)
+                        .with_context(|| format!("invalid settings {}", path.display()));
+                }
+            },
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Settings::default(), false),
+        Err(error) => {
+            return Err(error)
+                .with_context(|| format!("failed to read settings {}", path.display()));
+        }
+    };
+    let sidecar = privacy_path(path);
+    let sidecar_exists = sidecar.exists();
+    let base_privacy = if sidecar_exists {
+        let prefs: PrivacyPreferences = read_toml(&sidecar)?;
+        settings.apply_privacy_preferences(prefs.clone());
+        prefs
+    } else {
+        settings.privacy_preferences()
+    };
+    Ok((settings, base_privacy, migrated))
 }
 
 fn read_toml<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> Result<T> {
@@ -221,7 +361,28 @@ fn update_checked_at(
     path: &std::path::Path,
     change: impl FnOnce(&mut Settings) -> Result<()>,
 ) -> Result<Settings> {
-    update_saved(path, path, change)
+    fs::create_dir_all(path.parent().context("settings path has no parent")?)?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    let lock = options
+        .open(path.with_extension("lock"))
+        .context("cannot open settings lock")?;
+    lock.lock().context("cannot lock settings")?;
+    let (mut settings, prev_privacy, migrated) = read_settings_with_privacy(path)?;
+    change(&mut settings)?;
+    let next_privacy = settings.privacy_preferences();
+    if migrated || next_privacy != prev_privacy {
+        save_at(&next_privacy, &privacy_path(path))?;
+    }
+    save_at(&settings, path)?;
+    Ok(settings)
 }
 
 fn update_saved<T: serde::de::DeserializeOwned + Default + Serialize>(
@@ -509,8 +670,50 @@ mod tests {
     }
 
     #[test]
-    fn default_settings_omit_new_m3_fields_for_rollback_compatibility() {
-        let serialized = toml::to_string_pretty(&Settings::default()).unwrap();
+    fn customized_m3_fields_stay_in_sidecar_and_migrate_safely_for_v023_rollback() {
+        #[derive(Debug, Deserialize, PartialEq)]
+        #[serde(default, deny_unknown_fields)]
+        struct V023Settings {
+            notifications_enabled: bool,
+            sound_enabled: bool,
+            show_ready: bool,
+            history_enabled: bool,
+            profile: PrivacyProfile,
+            pause_notifications_until: Option<DateTime<Utc>>,
+            mute_on_lock: bool,
+            block_camera_on_lock: bool,
+            restore_on_unlock: bool,
+        }
+        impl Default for V023Settings {
+            fn default() -> Self {
+                Self {
+                    notifications_enabled: true,
+                    sound_enabled: false,
+                    show_ready: false,
+                    history_enabled: true,
+                    profile: PrivacyProfile::Balanced,
+                    pause_notifications_until: None,
+                    mute_on_lock: false,
+                    block_camera_on_lock: false,
+                    restore_on_unlock: true,
+                }
+            }
+        }
+
+        let path = isolated_path("m3-sidecar");
+        let sidecar = privacy_path(&path);
+        // 1. All 6 new M3 fields set to NON-DEFAULT values stay out of settings.toml.
+        update_at(&path, |s| {
+            s.sound_enabled = true;
+            s.detailed_notifications = true;
+            s.sound_mic_start = false;
+            s.sound_cam_start = false;
+            s.sound_stop = true;
+            s.sound_protection = false;
+            s.network_correlation_enabled = true;
+        })
+        .unwrap();
+        let raw_base = fs::read_to_string(&path).unwrap();
         for key in [
             "detailed_notifications",
             "sound_mic_start",
@@ -520,19 +723,69 @@ mod tests {
             "network_correlation_enabled",
         ] {
             assert!(
-                !serialized.contains(key),
-                "unexpected key {key} in:\n{serialized}"
+                !raw_base.contains(key),
+                "unexpected key {key} in:\n{raw_base}"
             );
         }
-        let custom = Settings {
-            detailed_notifications: true,
-            sound_mic_start: false,
-            network_correlation_enabled: true,
-            ..Settings::default()
-        };
-        let encoded = toml::to_string_pretty(&custom).unwrap();
-        let decoded: Settings = toml::from_str(&encoded).unwrap();
-        assert_eq!(decoded, custom);
+        // v0.23.0 strict deny_unknown_fields parser reads settings.toml cleanly.
+        let v023: V023Settings = toml::from_str(&raw_base).unwrap();
+        assert!(v023.sound_enabled);
+        // Reloading v0.24.0 keeps ALL 6 customized non-default values.
+        let reloaded = load_at(&path).unwrap();
+        assert!(reloaded.detailed_notifications);
+        assert!(!reloaded.sound_mic_start);
+        assert!(!reloaded.sound_cam_start);
+        assert!(reloaded.sound_stop);
+        assert!(!reloaded.sound_protection);
+        assert!(reloaded.network_correlation_enabled);
+
+        // 2. Migrating an earlier v0.24.0 inline settings.toml preserves every value
+        //    and rewrites settings.toml into pure v0.23.0 format.
+        let _ = fs::remove_file(&sidecar);
+        fs::write(
+            &path,
+            "notifications_enabled = false\n\
+             detailed_notifications = true\n\
+             sound_enabled = true\n\
+             sound_mic_start = false\n\
+             sound_cam_start = false\n\
+             sound_stop = true\n\
+             sound_protection = false\n\
+             network_correlation_enabled = true\n\
+             show_ready = true\n\
+             history_enabled = false\n\
+             profile = \"private\"\n\
+             mute_on_lock = true\n\
+             block_camera_on_lock = true\n\
+             restore_on_unlock = false\n",
+        )
+        .unwrap();
+        let migrated = load_at(&path).unwrap();
+        assert!(!migrated.notifications_enabled);
+        assert!(migrated.detailed_notifications);
+        assert!(!migrated.sound_mic_start);
+        assert!(migrated.sound_stop);
+        assert!(migrated.network_correlation_enabled);
+        assert_eq!(migrated.profile, PrivacyProfile::Private);
+        update_at(&path, |s| s.show_ready = false).unwrap();
+        let cleaned = fs::read_to_string(&path).unwrap();
+        let v023_after: V023Settings = toml::from_str(&cleaned).unwrap();
+        assert!(!v023_after.notifications_enabled);
+        assert!(!v023_after.show_ready);
+        assert_eq!(v023_after.profile, PrivacyProfile::Private);
+        assert!(v023_after.mute_on_lock);
+        assert!(v023_after.block_camera_on_lock);
+        let after = load_at(&path).unwrap();
+        assert!(after.detailed_notifications);
+        assert!(!after.sound_mic_start);
+        assert!(!after.sound_cam_start);
+        assert!(after.sound_stop);
+        assert!(!after.sound_protection);
+        assert!(after.network_correlation_enabled);
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&sidecar);
+        let _ = fs::remove_file(path.with_extension("lock"));
     }
 
     #[cfg(unix)]
