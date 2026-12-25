@@ -54,9 +54,7 @@ pub fn friendly_app_name(raw: &str) -> String {
         "audacity" => Some("Audacity"),
         "voicemeeter" | "voicemeeterpro" | "voicemeeter8" => Some("Voicemeeter"),
         "windowscamera" | "microsoft.windowscamera" => Some("Windows Camera"),
-        "windowssoundrecorder" | "microsoft.windowssoundrecorder" => {
-            Some("Windows Sound Recorder")
-        }
+        "windowssoundrecorder" | "microsoft.windowssoundrecorder" => Some("Windows Sound Recorder"),
         "xboxgamingoverlay" | "microsoft.xboxgamingoverlay" => Some("Xbox Game Bar"),
         "quickassist" | "microsoftcorporationii.quickassist" => Some("Quick Assist"),
         "bingwallpaper" | "microsoft.bingwallpaper" => Some("Bing Wallpaper"),
@@ -191,7 +189,11 @@ fn extract_windows_file_icon_png(path: &Path) -> Option<Vec<u8>> {
                     Some(&mut bm as *mut _ as *mut _),
                 )
             };
-            if got == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0 || bm.bmWidth > 64 || bm.bmHeight > 64
+            if got == 0
+                || bm.bmWidth <= 0
+                || bm.bmHeight <= 0
+                || bm.bmWidth > 64
+                || bm.bmHeight > 64
             {
                 return None;
             }

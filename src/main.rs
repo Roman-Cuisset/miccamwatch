@@ -646,15 +646,26 @@ fn run() -> Result<u8> {
                         println!("Mechanism: {}", report.mechanism);
                         println!(
                             "Packaged per-app blocking: {}",
-                            if report.packaged_per_app_supported { "yes" } else { "no" }
+                            if report.packaged_per_app_supported {
+                                "yes"
+                            } else {
+                                "no"
+                            }
                         );
                         println!(
                             "Classic Win32/unpackaged per-app blocking: {}",
-                            if report.unpackaged_per_app_supported { "yes" } else { "no" }
+                            if report.unpackaged_per_app_supported {
+                                "yes"
+                            } else {
+                                "no"
+                            }
                         );
                         println!(
                             "Global microphone: {}",
-                            report.microphone_global_state.as_deref().unwrap_or("unknown")
+                            report
+                                .microphone_global_state
+                                .as_deref()
+                                .unwrap_or("unknown")
                         );
                         println!(
                             "Global camera: {}",
@@ -901,14 +912,34 @@ fn run() -> Result<u8> {
                 println!("{}", serde_json::to_string_pretty(&summary)?);
             } else {
                 println!("Microphone SDK mute: {mic_state:?} (not an access denial)");
-                println!("Camera MCW block: {}", match camera_blocked {
-                    Some(true) => "active",
-                    Some(false) => "inactive",
-                    None => "unknown/unavailable",
-                });
-                println!("OS global mic consent: {}", rules_caps.microphone_global_state.as_deref().unwrap_or("unknown"));
-                println!("OS global camera consent: {}", rules_caps.camera_global_state.as_deref().unwrap_or("unknown"));
-                println!("Session lock policy: mic={} cam={} restore={}", settings.mute_on_lock, settings.block_camera_on_lock, settings.restore_on_unlock);
+                println!(
+                    "Camera MCW block: {}",
+                    match camera_blocked {
+                        Some(true) => "active",
+                        Some(false) => "inactive",
+                        None => "unknown/unavailable",
+                    }
+                );
+                println!(
+                    "OS global mic consent: {}",
+                    rules_caps
+                        .microphone_global_state
+                        .as_deref()
+                        .unwrap_or("unknown")
+                );
+                println!(
+                    "OS global camera consent: {}",
+                    rules_caps
+                        .camera_global_state
+                        .as_deref()
+                        .unwrap_or("unknown")
+                );
+                println!(
+                    "Session lock policy: mic={} cam={} restore={}",
+                    settings.mute_on_lock,
+                    settings.block_camera_on_lock,
+                    settings.restore_on_unlock
+                );
             }
             Ok(0)
         }

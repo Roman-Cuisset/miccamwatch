@@ -48,19 +48,39 @@ pub enum Request {
     Controls {},
     ExitStatus {},
     SessionStatus {},
-    SessionStart { requested_ms: u32 },
+    SessionStart {
+        requested_ms: u32,
+    },
     SessionStop {},
-    SessionCadence { requested_ms: u32 },
-    SessionConfirm { token: String, consent: String },
-    Prepare { control: Control },
-    Commit { token: String, confirmation: String },
+    SessionCadence {
+        requested_ms: u32,
+    },
+    SessionConfirm {
+        token: String,
+        consent: String,
+    },
+    Prepare {
+        control: Control,
+    },
+    Commit {
+        token: String,
+        confirmation: String,
+    },
     Devices {},
-    Application { pid: u32 },
-    ApplicationNext { cursor: String },
+    Application {
+        pid: u32,
+    },
+    ApplicationNext {
+        cursor: String,
+    },
     Paths {},
     Policy {},
-    ValidatePolicy { path: Option<String> },
-    ClearHistory { confirmation: String },
+    ValidatePolicy {
+        path: Option<String>,
+    },
+    ClearHistory {
+        confirmation: String,
+    },
     Maintenance {},
     CheckUpdates {},
     RulesStatus {},
@@ -414,7 +434,9 @@ impl Session {
             }
             Request::RulesStatus {} => {
                 let overview = crate::rules::overview_default()?;
-                Ok(Report::data(serde_json::json!({ "rules_overview": overview })))
+                Ok(Report::data(
+                    serde_json::json!({ "rules_overview": overview }),
+                ))
             }
             Request::RulesBlock {
                 app_id,

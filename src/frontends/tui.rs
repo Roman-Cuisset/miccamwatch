@@ -605,8 +605,16 @@ fn handle_action(
                     "Rules: {} active · {} apps · packaged={} unpackaged={} (mcw rules list)",
                     overview.rules.len(),
                     overview.apps.len(),
-                    if caps.packaged_per_app_supported { "yes" } else { "no" },
-                    if caps.unpackaged_per_app_supported { "yes" } else { "no" },
+                    if caps.packaged_per_app_supported {
+                        "yes"
+                    } else {
+                        "no"
+                    },
+                    if caps.unpackaged_per_app_supported {
+                        "yes"
+                    } else {
+                        "no"
+                    },
                 );
                 state.message(summary, Color::Cyan);
             }

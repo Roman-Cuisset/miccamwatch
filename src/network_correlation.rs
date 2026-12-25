@@ -10,8 +10,7 @@ use crate::model::{Access, Activity};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const CORRELATION_DISCLAIMER: &str =
-    "Simultaneous network activity does not prove audio or video transmission. Only local socket metadata (counts and protocols) is inspected; no packet content is ever read.";
+pub const CORRELATION_DISCLAIMER: &str = "Simultaneous network activity does not prove audio or video transmission. Only local socket metadata (counts and protocols) is inspected; no packet content is ever read.";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ProcessSocketSummary {

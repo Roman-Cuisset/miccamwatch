@@ -237,9 +237,7 @@ impl CaptureAlerts {
                     title = format!("TEST — {title}");
                     detail = format!("TEST fixture only; no hardware capture. {detail}");
                 }
-                if !test
-                    && let Ok(settings) = crate::settings::Settings::load()
-                {
+                if !test && let Ok(settings) = crate::settings::Settings::load() {
                     let event = if access.resource == Resource::Microphone {
                         crate::sound_alerts::SoundEvent::MicStart
                     } else {

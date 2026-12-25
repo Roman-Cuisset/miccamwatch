@@ -729,7 +729,8 @@ mod tests {
 
     #[test]
     fn verbatim_windows_paths_match_owned_registrations_and_repoint_cleanly() {
-        let normal_tray = Path::new(r"C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe");
+        let normal_tray =
+            Path::new(r"C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe");
         let verbatim_tray =
             Path::new(r"\\?\C:\Users\alice\AppData\Local\Programs\MicCamWatch\mcw-tray.exe");
         let desired = launch_command(normal_tray);

@@ -152,9 +152,10 @@ pub fn is_valid_windows_pfn(value: &str) -> bool {
     {
         return false;
     }
-    value.bytes().all(|b| {
-        b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b' ')
-    }) && value.contains('_')
+    value
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b' '))
+        && value.contains('_')
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -363,7 +364,9 @@ pub fn save_document(path: &Path, doc: &RulesDocument) -> Result<()> {
 fn atomic_replace(tmp: &Path, target: &Path) -> Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows::{
-        Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW},
+        Win32::Storage::FileSystem::{
+            MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+        },
         core::PCWSTR,
     };
     let from: Vec<u16> = tmp.as_os_str().encode_wide().chain(Some(0)).collect();
@@ -386,11 +389,7 @@ fn atomic_replace(tmp: &Path, target: &Path) -> Result<()> {
 
 /// Generates a deterministic-safe unique rule ID (no PID reliance).
 fn new_rule_id(now: DateTime<Utc>, seq: u64) -> String {
-    format!(
-        "r-{}-{}-{seq}",
-        now.timestamp_millis(),
-        std::process::id()
-    )
+    format!("r-{}-{}-{seq}", now.timestamp_millis(), std::process::id())
 }
 
 /// Friendly display label for a Windows Package Family Name (strips publisher hash).
@@ -581,8 +580,7 @@ mod native {
         // 2. Installed MSIX/UWP packages declaring microphone/webcam capability
         //    in AppxManifest.xml (even if they have never opened mic/cam yet).
         //    Pure read-only registry + bounded manifest scan (zero PowerShell spawn).
-        const APPMODEL_PACKAGES: &str =
-            r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+        const APPMODEL_PACKAGES: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
         if let Ok(pkg_root) = root.open_subkey_with_flags(APPMODEL_PACKAGES, KEY_READ) {
             for full_name in pkg_root.enum_keys().flatten().take(1024) {
                 let Some(pfn) = package_family_from_full_name(&full_name) else {
@@ -647,10 +645,14 @@ mod native {
                 });
                 match resource {
                     SingleResource::Microphone => {
-                        entry.microphone_consent.get_or_insert_with(|| "Observed".to_owned());
+                        entry
+                            .microphone_consent
+                            .get_or_insert_with(|| "Observed".to_owned());
                     }
                     SingleResource::Camera => {
-                        entry.camera_consent.get_or_insert_with(|| "Observed".to_owned());
+                        entry
+                            .camera_consent
+                            .get_or_insert_with(|| "Observed".to_owned());
                     }
                 }
             }
@@ -742,7 +744,10 @@ mod native {
                     previous_value: previous.clone(),
                     observed_value: previous,
                 }),
-                Some("Already denied by Windows or user; MicCamWatch did not take ownership.".to_owned()),
+                Some(
+                    "Already denied by Windows or user; MicCamWatch did not take ownership."
+                        .to_owned(),
+                ),
             ));
         }
         write_app_value(resource, &app.id, "Deny")?;
@@ -928,7 +933,9 @@ pub fn resolve_app(query: &str, apps: &[DiscoveredApp]) -> Result<AppIdentity> {
                 .map(|m| m.app.id.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
-            bail!("ambiguous application query '{trimmed}' matched multiple apps: {ids}. Specify the exact Package Family Name.")
+            bail!(
+                "ambiguous application query '{trimmed}' matched multiple apps: {ids}. Specify the exact Package Family Name."
+            )
         }
     }
 }
@@ -977,7 +984,10 @@ pub fn block_app(
     let now = Utc::now();
     let expires_at = duration_minutes.map(|m| now + ChronoDuration::minutes(m as i64));
     let mut doc = load_document(store_path)?;
-    ensure!(doc.rules.len() < MAX_RULES, "rule limit ({MAX_RULES}) reached");
+    ensure!(
+        doc.rules.len() < MAX_RULES,
+        "rule limit ({MAX_RULES}) reached"
+    );
 
     let mut states = Vec::new();
     let mut backups = BTreeMap::new();
@@ -1111,8 +1121,12 @@ mod tests {
 
     #[test]
     fn validates_windows_pfns_strictly() {
-        assert!(is_valid_windows_pfn("TelegramMessengerLLP.TelegramDesktop_t4vj0pshhgkwm"));
-        assert!(is_valid_windows_pfn("Microsoft.WindowsCamera_8wekyb3d8bbwe"));
+        assert!(is_valid_windows_pfn(
+            "TelegramMessengerLLP.TelegramDesktop_t4vj0pshhgkwm"
+        ));
+        assert!(is_valid_windows_pfn(
+            "Microsoft.WindowsCamera_8wekyb3d8bbwe"
+        ));
         assert!(!is_valid_windows_pfn("NonPackaged"));
         assert!(!is_valid_windows_pfn("ConsentV2Unverified"));
         assert!(!is_valid_windows_pfn(r"..\Evil_123"));
