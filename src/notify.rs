@@ -1,3 +1,7 @@
+use crate::{
+    i18n::Language,
+    model::{Access, Action},
+};
 #[cfg(windows)]
 pub(crate) mod capture;
 mod content;
@@ -6,11 +10,6 @@ mod unix;
 #[cfg(unix)]
 pub use unix::{ensure_identity, notify_access, notify_message};
 
-#[cfg(windows)]
-use crate::{
-    i18n::Language,
-    model::{Access, Action},
-};
 #[cfg(windows)]
 use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
@@ -99,7 +98,6 @@ pub fn ensure_identity() -> anyhow::Result<()> {
     ensure_identity_for(NotificationIdentity::Installed)
 }
 
-#[cfg(windows)]
 pub fn content_for_test(
     access: &Access,
     action: Action,

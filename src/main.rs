@@ -550,28 +550,15 @@ fn run() -> Result<u8> {
                         risk: miccamwatch::model::Risk::Expected,
                         process: None,
                     };
-                    #[cfg(windows)]
-                    {
-                        miccamwatch::notify::ensure_identity()?;
-                        let (title, body) = miccamwatch::notify::content_for_test(
-                            &sample,
-                            miccamwatch::model::Action::Start,
-                            lang,
-                            detailed,
-                        );
-                        miccamwatch::notify::notify_message(&title, &body)?;
-                        println!("{title}: {body}");
-                    }
-                    #[cfg(unix)]
-                    {
-                        miccamwatch::notify::ensure_identity()?;
-                        miccamwatch::notify::notify_access(
-                            &sample,
-                            miccamwatch::model::Action::Start,
-                            lang,
-                        )?;
-                        println!("notification submitted");
-                    }
+                    miccamwatch::notify::ensure_identity()?;
+                    let (title, body) = miccamwatch::notify::content_for_test(
+                        &sample,
+                        miccamwatch::model::Action::Start,
+                        lang,
+                        detailed,
+                    );
+                    miccamwatch::notify::notify_message(&title, &body)?;
+                    println!("{title}: {body}");
                     return Ok(0);
                 }
             }
