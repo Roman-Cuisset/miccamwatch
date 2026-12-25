@@ -2,7 +2,7 @@
 
 29 October 2026. Local branch `work/flutter-hybrid-0211`; no push, merge, tag, release, site deployment or stable installation change authorized.
 
-This is a functional B2 tranche, **not full Flutter parity or release qualification**. The paired performance checkpoint is `d37c8e8`, following `27948eb`. Final code/build checkpoint `9aa4689` adds build-gating, equivalent Clippy syntax and capture-harness corrections without changing the measured collector algorithm. Windows and Linux lifecycle smoke runs also passed on that final code. See [ROADMAP](ROADMAP.md) and the [migration matrix](FLUTTER_MIGRATION_MATRIX.md).
+This is a functional B2 tranche, **not full Flutter parity or release qualification**. The paired performance checkpoint is `d37c8e8`, following `27948eb`. Final code/build checkpoint `9aa4689` adds build-gating, equivalent Clippy syntax and capture-harness corrections without changing the measured collector algorithm. Windows and Linux lifecycle smoke runs also passed on that final code. See [technical roadmap archive](ROADMAP-HISTORY.md) and the [migration matrix](FLUTTER_MIGRATION_MATRIX.md).
 
 ## Delivered behavior
 

@@ -1,6 +1,6 @@
 # Windows distribution, Visual C++ runtime and winget
 
-Current decision,4November2026: the next public release is **v0.22.0**, with no intermediate0.21.1. Follow the gated [publication and winget plan](RELEASE_0.22.0_PLAN.md); no future asset URL/hash or public submission is authorized by this guide.
+For the current package and a command to check index availability, see the [README](../README.md#downloads). The decision and submission strategy below describe the historical transition to v0.22.0, documented in the [publication and WinGet plan](RELEASE_0.22.0_PLAN.md).
 
 ## Why the Windows executables link the CRT statically
 

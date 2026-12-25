@@ -132,7 +132,7 @@ Dernière version stable : **[v0.24.0](https://github.com/Roman-Cuisset/miccamwa
 | **macOS Intel** | [DMG](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.dmg) *(23,7 Mio)* · [tar.gz](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.tar.gz) *(20,5 Mio)* | macOS 15+. Signature **ad-hoc**, sans Developer ID ni notarisation. |
 
 - **Vérification d'intégrité :** Contrôlez chaque fichier avec [`SHA256SUMS`](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/SHA256SUMS) · [SBOM SPDX](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-sbom.spdx.json) · [Notes de signature et vérification](../SIGNING.md).
-- **WinGet :** `RomanCuisset.MicCamWatch` est disponible sur WinGet, actuellement indexé en **v0.23.0** (`winget install RomanCuisset.MicCamWatch`). Pour obtenir **v0.24.0**, téléchargez le MSI ou le ZIP ci-dessus.
+- **WinGet** — Vérifiez la version disponible dans la source WinGet avec `winget show --id RomanCuisset.MicCamWatch --exact --source winget`. Le [manifeste v0.24.0](https://github.com/microsoft/winget-pkgs/pull/517433) a été fusionné. Le MSI et le ZIP ci-dessus sont disponibles directement sur GitHub.
 - **Signature et sécurité :** Les sommes de contrôle et attestations prouvent l'origine du paquet, pas une signature éditeur ni une validation antivirus. Ne contournez jamais Gatekeeper, SmartScreen ou les politiques de sécurité de votre organisation.
 
 <details>
@@ -261,7 +261,7 @@ Consultez la [Politique de confidentialité officielle](https://miccamwatch.page
 | Architecture technique | [Architecture](../ARCHITECTURE.md) |
 | Signature, provenance et notes Defender | [Signature et sécurité](../SIGNING.md) |
 | Limites par plateforme et qualification | [Validation](../VALIDATION.md) · [Notes de version v0.24.0](../RELEASE_0.24.0_NOTES.md) |
-| Priorités et feuille de route | [Roadmap (FR)](../ROADMAP.md) |
+| Priorités et feuille de route | [Feuille de route](ROADMAP.fr.md) |
 | Signaler un bug ou échanger | [GitHub Issues](https://github.com/Roman-Cuisset/miccamwatch/issues) |
 
 Avant de publier un diagnostic dans une issue, masquez les noms d'utilisateur, chemins personnels et identités d'applications privées.

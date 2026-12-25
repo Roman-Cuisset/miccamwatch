@@ -461,7 +461,7 @@ Lire dans cet ordre :
 2. `docs/V0.22.0_PARITY_AUDIT.md` §9.1 et §9.2 ;
 3. `docs/FLUTTER_MIGRATION_MATRIX.md` (tableau des 44 familles) ;
 4. `docs/RELEASE_0.22.0_PLAN.md` §10 ;
-5. `docs/ROADMAP.md` entrées du 13 novembre 2026.
+5. [Archives de la roadmap technique](ROADMAP-HISTORY.md), entrées du 13 novembre 2026.
 
 Vérification ciblée avant toute modification :
 
@@ -547,7 +547,7 @@ Conservé pour éviter de refaire les mêmes essais :
 - `docs/V0.22.0_PARITY_AUDIT.md` — §9, 44 familles, §9.1, §9.2.
 - `docs/FLUTTER_MIGRATION_MATRIX.md` — inventaire de migration et clôture.
 - `docs/RELEASE_0.22.0_PLAN.md` — plan en six étapes et état §10.
-- `docs/ROADMAP.md` — journal chronologique et décisions.
+- [Archives de la roadmap technique](ROADMAP-HISTORY.md), journal chronologique et décisions.
 - `docs/ARCHITECTURE.md` — invariants de frontend et contrats natifs.
 - `docs/NEXT_AI_LINUX_MACOS.md` — reprise Linux/macOS et limites matérielles.
 - `desktop/qualification/` — harness Linux/macOS.

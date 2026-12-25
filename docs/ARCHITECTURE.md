@@ -1519,7 +1519,7 @@ protections and quit normally before external package replacement: this is not
 an enforcement hook in Windows Installer or permission to abandon restoration.
 
 Current source commits, native integration receipts and outstanding physical,
-session, accessibility and taskbar/Dock checks are tracked in `ROADMAP.md`.
+session, accessibility and taskbar/Dock checks are recorded in the [technical roadmap archive](ROADMAP-HISTORY.md).
 
 The Unix control endpoint remains `data_dir/tray-runtime/control.sock`, with a
 native byte length below 104; overlong configured data locations are explicitly

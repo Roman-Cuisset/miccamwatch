@@ -132,7 +132,7 @@ Latest stable release: **[v0.24.0](https://github.com/Roman-Cuisset/miccamwatch/
 | **macOS Intel** | [DMG](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.dmg) *(23.7 MiB)* · [tar.gz](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-hybrid-macos-x86_64.tar.gz) *(20.5 MiB)* | macOS 15+. **Ad-hoc sealed**, not Developer ID signed or notarized. |
 
 - **Integrity verification:** Verify every download against [`SHA256SUMS`](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/SHA256SUMS) · [SPDX SBOM](https://github.com/Roman-Cuisset/miccamwatch/releases/download/v0.24.0/miccamwatch-sbom.spdx.json) · [Signing & verification notes](docs/SIGNING.md).
-- **WinGet:** `RomanCuisset.MicCamWatch` is published on WinGet, currently indexed at **v0.23.0** (`winget install RomanCuisset.MicCamWatch`). For **v0.24.0**, download the MSI or ZIP above.
+- **WinGet:** Check the version available from the WinGet source with `winget show --id RomanCuisset.MicCamWatch --exact --source winget`. The [v0.24.0 manifest](https://github.com/microsoft/winget-pkgs/pull/517433) has been merged. The MSI and ZIP above are available directly from GitHub.
 - **Signing note:** Checksums and provenance attestations verify package origin, not publisher signing or antivirus clearance. Do not bypass Gatekeeper, SmartScreen, or organizational security policies.
 
 <details>
@@ -261,7 +261,7 @@ Read the [official Privacy Policy](https://miccamwatch.pages.dev/privacy), [`PRI
 | Technical architecture | [Architecture](docs/ARCHITECTURE.md) |
 | Signing, provenance & Defender notes | [Signing and safe handling](docs/SIGNING.md) |
 | Platform limits & qualification | [Validation](docs/VALIDATION.md) · [v0.24.0 release notes](docs/RELEASE_0.24.0_NOTES.md) |
-| Priorities & roadmap | [Roadmap (FR)](docs/ROADMAP.md) |
+| Priorities & roadmap | [Roadmap](docs/ROADMAP.md) |
 | Report bugs or share feedback | [GitHub Issues](https://github.com/Roman-Cuisset/miccamwatch/issues) |
 
 Before posting diagnostics in an issue, redact usernames, file paths, and private application identities.

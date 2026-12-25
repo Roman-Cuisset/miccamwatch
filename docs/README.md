@@ -3,7 +3,7 @@
 [Project overview](../README.md) · [Official website](https://miccamwatch.pages.dev/) ·
 [Public releases](https://github.com/Roman-Cuisset/miccamwatch/releases)
 
-**Public stable: [0.21.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.21.0).**
+**Current release: [v0.24.0](https://github.com/Roman-Cuisset/miccamwatch/releases/tag/v0.24.0).**
 Use the version-specific guidance below; public package verification and earlier
 source-specific qualification are not proof of physical hardware compatibility.
 
@@ -30,6 +30,7 @@ source-specific qualification are not proof of physical hardware compatibility.
 
 ## Release status and evidence
 
+- [v0.24.0 release notes](RELEASE_0.24.0_NOTES.md) describe the current desktop release and its platform limits.
 - [Validation](VALIDATION.md#public-release-0210) is the concise starting point for
   public 0.21.0, verified packages/provenance, recorded native qualification,
   the completed Windows standard-user gate and remaining hardware/manual limits.
@@ -39,7 +40,8 @@ source-specific qualification are not proof of physical hardware compatibility.
   migration records, and dated publication/website observations moved out of the
   project overview. Historical “current/latest” statements are scoped to their
   release, not instructions to install an old version today.
-- [Roadmap](ROADMAP.md), in French, records priorities, decisions, and handoffs.
+- The official roadmap is available in [English](ROADMAP.md) and [French](i18n/ROADMAP.fr.md).
+- The [technical roadmap archive](ROADMAP-HISTORY.md) preserves earlier decisions, qualification records and handoffs.
   Public 0.21.0 is pinned to
   [`3d74686ace7b04728794765f9eb57c0c0a8bc84c`](https://github.com/Roman-Cuisset/miccamwatch/tree/3d74686ace7b04728794765f9eb57c0c0a8bc84c);
   the [immutable GUI/ARM handoff](https://github.com/Roman-Cuisset/miccamwatch/blob/cafd98daf7541f317b44aee98edb3b6efa3af561/docs/ROADMAP.md#L1698-L1718)
