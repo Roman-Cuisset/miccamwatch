@@ -24,7 +24,7 @@
     "lead": "日常的に使う方向けのわかりやすいガイドと、上級者向けの簡潔なリファレンスをまとめました。インストール、状態の見方、保護機能の管理、トラブルシューティングまで、このサイト上で完結できます。",
     "navTitle": "ドキュメントホーム",
     "techTitle": "ソースコードや詳細な技術仕様をお探しですか？",
-    "techText": "詳細な技術仕様、検証レポート、および Issue の管理は [GitHub]({repo}) と既存の[技術リファレンス](/{lang}/reference)で公開しています。"
+    "techText": "詳細な技術仕様、検証レポート、および Issue の管理は [GitHub]({repo}) と既存の[技術リファレンス](/{lang}/reference)で公開しています。 今後のリリース予定は[公式ロードマップ]({repo}/blob/main/docs/ROADMAP.md)（英語）をご覧ください。"
   },
   "pages": {
     "getting-started": {
@@ -120,7 +120,7 @@
             { "type": "h3", "text": "方法 2 — ポータブル ZIP" },
             { "type": "p", "text": "`miccamwatch-hybrid-windows-x86_64.zip` アーカイブ**全体**を、自身が所有するフォルダーに展開してください。`mcw.exe`、`mcw-tray.exe`、`miccamwatch-bundle.json`、および `desktop/` フォルダーは必ず同じ場所にまとめておきます。ポータブル版は `PATH` を編集しません。" },
             { "type": "h3", "text": "方法 3 — WinGet" },
-            { "type": "callout", "tone": "info", "title": "WinGet の状況：v{{WINGET_VERSION}} が登録済み（v{{VERSION}} は承認待ち）", "text": "現在 WinGet カタログに登録されているのは **v{{WINGET_VERSION}}** です。**v{{VERSION}}** への更新は [microsoft/winget-pkgs#517433]({wingetPr}) でオープン中となっています。v{{VERSION}} に WinGet を使用する場合は、そのプルリクエストがマージされてからにしてください。" },
+            { "type": "callout", "tone": "info", "title": "WinGet で利用可能なバージョン：v{{WINGET_VERSION}}", "text": "WinGet のソースで現在利用できるのは **v{{WINGET_VERSION}}** です。[v{{VERSION}} のマニフェスト]({wingetPr})はマージ済みです。WinGet の索引が更新されるまでは、最新安定版 **v{{VERSION}}** の MSI またはポータブル ZIP を[ダウンロードページ](/{lang}/download)から入手してください。" },
             { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
             { "type": "h3", "text": "自動起動、更新、アンインストール" },
             { "type": "ul", "items": [
@@ -489,7 +489,7 @@
               { "label": "docs/ARCHITECTURE.md", "href": "{repo}/blob/main/docs/ARCHITECTURE.md" },
               { "label": "docs/DESIGN_SYSTEM.md", "href": "{repo}/blob/main/docs/DESIGN_SYSTEM.md" },
               { "label": "docs/PER_APP_RULES.md", "href": "{repo}/blob/main/docs/PER_APP_RULES.md" },
-              { "label": "docs/ROADMAP.md", "href": "{repo}/blob/main/docs/ROADMAP.md" },
+              { "label": "公式ロードマップ（英語）", "href": "{repo}/blob/main/docs/ROADMAP.md" },
               { "label": "Issues", "href": "{repo}/issues" }
             ] }
           ]

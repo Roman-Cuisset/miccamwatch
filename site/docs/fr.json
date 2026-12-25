@@ -24,7 +24,7 @@
     "lead": "Des guides clairs pour le quotidien et une référence précise pour les utilisateurs avancés — installation, états, protections et dépannage sans passer par GitHub.",
     "navTitle": "Accueil documentation",
     "techTitle": "Vous cherchez le code source ou les contrats techniques détaillés ?",
-    "techText": "Les spécifications techniques complètes, rapports de qualification et tickets restent sur [GitHub]({repo}) et dans la [référence technique](/{lang}/reference)."
+    "techText": "Les spécifications techniques complètes, rapports de qualification et tickets restent sur [GitHub]({repo}) et dans la [référence technique](/{lang}/reference). Consultez la [feuille de route officielle]({repo}/blob/main/docs/i18n/ROADMAP.fr.md) pour les prochaines versions."
   },
   "pages": {
     "getting-started": {
@@ -120,7 +120,7 @@
             { "type": "h3", "text": "Option 2 — Version portable ZIP" },
             { "type": "p", "text": "Extrayez **l’intégralité** de `miccamwatch-hybrid-windows-x86_64.zip` dans un dossier qui vous appartient. Gardez `mcw.exe`, `mcw-tray.exe`, `miccamwatch-bundle.json` et le dossier `desktop/` ensemble." },
             { "type": "h3", "text": "Option 3 — WinGet" },
-            { "type": "callout", "tone": "info", "title": "État WinGet : v{{WINGET_VERSION}} indexée (v{{VERSION}} en attente)", "text": "Le catalogue WinGet indexe actuellement la **v{{WINGET_VERSION}}**. La mise à jour **v{{VERSION}}** est en cours de revue dans [microsoft/winget-pkgs#517433]({wingetPr}). Ne considérez v{{VERSION}} disponible dans WinGet qu’après fusion." },
+            { "type": "callout", "tone": "info", "title": "Version disponible dans WinGet : v{{WINGET_VERSION}}", "text": "La source WinGet propose actuellement la **v{{WINGET_VERSION}}**. Le [manifeste v{{VERSION}}]({wingetPr}) a été fusionné. En attendant son indexation, téléchargez le MSI ou le ZIP portable de la dernière version stable, la **v{{VERSION}}**, depuis la page [Téléchargements](/{lang}/download)." },
             { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
             { "type": "h3", "text": "Démarrage automatique, mise à jour et désinstallation" },
             { "type": "ul", "items": [
@@ -489,7 +489,7 @@
               { "label": "docs/ARCHITECTURE.md", "href": "{repo}/blob/main/docs/ARCHITECTURE.md" },
               { "label": "docs/DESIGN_SYSTEM.md", "href": "{repo}/blob/main/docs/DESIGN_SYSTEM.md" },
               { "label": "docs/PER_APP_RULES.md", "href": "{repo}/blob/main/docs/PER_APP_RULES.md" },
-              { "label": "docs/ROADMAP.md", "href": "{repo}/blob/main/docs/ROADMAP.md" },
+              { "label": "Feuille de route officielle", "href": "{repo}/blob/main/docs/i18n/ROADMAP.fr.md" },
               { "label": "Issues", "href": "{repo}/issues" }
             ] }
           ]

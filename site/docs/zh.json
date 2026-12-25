@@ -24,7 +24,7 @@
     "lead": "面向日常用户的清晰指南与面向进阶用户的精简参考 — 无需离开本网站，即可了解安装方法、状态含义、防护管理及故障排查。",
     "navTitle": "文档首页",
     "techTitle": "正在查找源代码或深入的技术规范？",
-    "techText": "详细的技术规范、验证报告和问题追踪仍在 [GitHub]({repo}) 以及保留的[技术参考](/{lang}/reference)中提供。"
+    "techText": "详细的技术规范、验证报告和问题追踪仍在 [GitHub]({repo}) 以及保留的[技术参考](/{lang}/reference)中提供。 请参阅[官方路线图]({repo}/blob/main/docs/ROADMAP.md)（英语），了解计划发布的版本。"
   },
   "pages": {
     "getting-started": {
@@ -120,7 +120,7 @@
             { "type": "h3", "text": "方式 2 — 便携版 ZIP" },
             { "type": "p", "text": "将**整个** `miccamwatch-hybrid-windows-x86_64.zip` 压缩包解压到您自己拥有的文件夹中。请将 `mcw.exe`、`mcw-tray.exe`、`miccamwatch-bundle.json` 与 `desktop/` 文件夹放在一起。便携安装不会修改 `PATH`。" },
             { "type": "h3", "text": "方式 3 — WinGet" },
-            { "type": "callout", "tone": "info", "title": "WinGet 状态：当前已收录 v{{WINGET_VERSION}}（v{{VERSION}} 待合并）", "text": "WinGet 软件源目前收录的是 **v{{WINGET_VERSION}}**。**v{{VERSION}}** 的更新已在 [microsoft/winget-pkgs#517433]({wingetPr}) 中提交（处于待合并状态）。请仅在该 Pull Request 合并后再通过 WinGet 安装 v{{VERSION}}。" },
+            { "type": "callout", "tone": "info", "title": "WinGet 可用版本：v{{WINGET_VERSION}}", "text": "WinGet 软件源目前提供 **v{{WINGET_VERSION}}**。[v{{VERSION}} 的清单]({wingetPr})已合并。等待 WinGet 索引更新期间，可在[下载页面](/{lang}/download)获取最新稳定版 **v{{VERSION}}** 的 MSI 安装包或便携版 ZIP。" },
             { "type": "code", "lang": "powershell", "content": "winget install --id RomanCuisset.MicCamWatch -e" },
             { "type": "h3", "text": "开机自启、更新与卸载" },
             { "type": "ul", "items": [
@@ -489,7 +489,7 @@
               { "label": "docs/ARCHITECTURE.md", "href": "{repo}/blob/main/docs/ARCHITECTURE.md" },
               { "label": "docs/DESIGN_SYSTEM.md", "href": "{repo}/blob/main/docs/DESIGN_SYSTEM.md" },
               { "label": "docs/PER_APP_RULES.md", "href": "{repo}/blob/main/docs/PER_APP_RULES.md" },
-              { "label": "docs/ROADMAP.md", "href": "{repo}/blob/main/docs/ROADMAP.md" },
+              { "label": "官方路线图（英语）", "href": "{repo}/blob/main/docs/ROADMAP.md" },
               { "label": "Issues", "href": "{repo}/issues" }
             ] }
           ]
