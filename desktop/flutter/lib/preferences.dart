@@ -442,7 +442,12 @@ class PreferencesPanel extends StatelessWidget {
           ),
         ),
         if (preferenceFeedback && client.state == 'succeeded' && !advanced)
-          const SizedBox(key: ValueKey('preferences.commandStatus'), height: 0),
+          Semantics(
+            key: const ValueKey('preferences.commandStatus'),
+            liveRegion: true,
+            label: labels['succeeded'],
+            child: const SizedBox(width: 1, height: 1),
+          ),
         if (client.detail case final String detail when preferenceFeedback && advanced &&
             const ['failed', 'rejected', 'uncertain'].contains(client.state) && detail.isNotEmpty)
           note(detail),
