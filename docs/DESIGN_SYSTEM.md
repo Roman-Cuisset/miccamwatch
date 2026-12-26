@@ -75,8 +75,9 @@ La première passe M1 avait centralisé les tokens, mais restait visuellement in
 
 ## 4. Typographie
 
-- **Windows** : `Segoe UI Variable Text` (corps, contrôles, navigation) et `Segoe UI Variable Display` (titres et états héro), avec fallbacks complets hors ligne : `Segoe UI`, `Microsoft YaHei UI`, `Yu Gothic UI`, `Noto Sans`, `PingFang SC`, `Hiragino Sans`, `DejaVu Sans`, `sans-serif`.
-- **Linux / macOS** : police système native (`fontFamily: null`) avec les mêmes fallbacks.
+- **Windows** : `Segoe UI Variable Text` (corps, contrôles, navigation) et `Segoe UI Variable Display` (titres et états héro), avec fallbacks latin/cyrillique prioritaires avant CJK : `Segoe UI`, `Noto Sans`, `DejaVu Sans`, `Microsoft YaHei UI`, `Yu Gothic UI`, `sans-serif`.
+- **macOS** : police système native (`fontFamily: null`), avec fallbacks latin/cyrillique prioritaires avant CJK : `.AppleSystemUIFont`, `Helvetica Neue`, `Arial`, `Noto Sans`, `DejaVu Sans`, `PingFang SC`, `Hiragino Sans`, `Apple Symbols`, `sans-serif` (évite que le cyrillique « Русский » ne bascule sur des glyphes CJK pleine chasse).
+- **Linux** : police système native (`fontFamily: null`), avec fallbacks : `Noto Sans`, `DejaVu Sans`, `Liberation Sans`, `Ubuntu`, `Noto Sans CJK SC`, `Noto Sans CJK JP`, `sans-serif`.
 - **Correction critique** : `letterSpacing: 0` explicite sur les boutons, chips, badges, labels de navigation et textes courants afin d'éliminer l'espacement artificiel hérité de Material 3.
 - **Hiérarchie (px logiques)** :
   - `pageTitle` : `24 px w600` (`letterSpacing: -0.35`, Display)

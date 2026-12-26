@@ -43,6 +43,7 @@ const _labels = <String, List<String>>{
   'details': ['Details', 'Détails', 'Details', 'Detalles', '詳細', '详情', 'Подробности'],
   'appearanceTheme': ['Theme', 'Thème', 'Design', 'Tema', 'テーマ', '主题', 'Тема'],
   'monochromeIcons': ['Monochrome system menu icon', 'Icône monochrome du menu système', 'Einfarbiges Symbol im Systemmenü', 'Icono monocromático del menú del sistema', 'システムメニューのアイコンを単色にする', '使用单色系统菜单图标', 'Монохромный значок системного меню'],
+  'monochromeIconsDesc': ['Uses a single-color template icon that adapts to light and dark menu bars. Disable to show the colored MicCamWatch icon.', 'Utilise une icône monochrome adaptée aux barres claires et sombres. Désactivez pour afficher l’icône colorée MicCamWatch.', 'Verwendet ein einfarbiges Symbol für helle und dunkle Menüleisten. Deaktivieren für das farbige Symbol.', 'Usa un icono monocromático adaptado a barras claras y oscuras. Desactiva para mostrar el icono en color.', '明るい・暗いメニューバーに自動適応する単色アイコンを使います。オフにするとカラー表示になります。', '使用自动适应浅色和深色菜单栏的单色模板图标。关闭后显示彩色图标。', 'Использует одноцветный значок, адаптирующийся к светлой и тёмной строкам меню. Отключите для цветного значка.'],
   'openNotificationSettings': ['Open System Settings', 'Ouvrir Réglages Système', 'Systemeinstellungen öffnen', 'Abrir Ajustes del Sistema', 'システム設定を開く', '打开系统设置', 'Открыть системные настройки'],
   'systemTheme': ['System', 'Système', 'System', 'Sistema', 'システム', '跟随系统', 'Системная'],
   'simpleMode': ['Simple mode', 'Mode simple', 'Einfacher Modus', 'Modo sencillo', 'シンプルモード', '简洁模式', 'Простой режим'],

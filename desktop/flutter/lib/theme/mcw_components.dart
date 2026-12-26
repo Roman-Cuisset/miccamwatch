@@ -13,6 +13,7 @@ class McwSurface extends StatelessWidget {
     this.borderColor,
     this.radius = McwRadius.card,
     this.expandWidth = true,
+    this.clipBehavior = Clip.none,
   });
 
   const McwSurface.compact({
@@ -22,6 +23,7 @@ class McwSurface extends StatelessWidget {
     this.color,
     this.borderColor,
     this.expandWidth = true,
+    this.clipBehavior = Clip.none,
   }) : radius = McwRadius.cardCompact;
 
   final Widget child;
@@ -30,6 +32,7 @@ class McwSurface extends StatelessWidget {
   final Color? borderColor;
   final double radius;
   final bool expandWidth;
+  final Clip clipBehavior;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class McwSurface extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         side: BorderSide(color: borderColor ?? c.border),
       ),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: clipBehavior,
       child: expandWidth ? SizedBox(width: double.infinity, child: body) : body,
     );
   }
@@ -378,8 +381,27 @@ class McwSwitchRow extends StatefulWidget {
 }
 
 class _McwSwitchRowState extends State<McwSwitchRow> {
+  static final Expando<ThemeData> _transparentSwitchThemes = Expando<ThemeData>('mcwSwitchTheme');
   bool _focused = false;
   bool _hovered = false;
+
+  static ThemeData _switchThemeFor(ThemeData baseTheme) {
+    final cached = _transparentSwitchThemes[baseTheme];
+    if (cached != null) return cached;
+    final derived = baseTheme.copyWith(
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      switchTheme: baseTheme.switchTheme.copyWith(
+        trackColor: const WidgetStatePropertyAll(Colors.transparent),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        thumbColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        splashRadius: 0,
+        padding: EdgeInsets.zero,
+      ),
+    );
+    _transparentSwitchThemes[baseTheme] = derived;
+    return derived;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -414,17 +436,7 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
           alignment: Alignment.centerRight,
           children: [
             Theme(
-              data: baseTheme.copyWith(
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                switchTheme: baseTheme.switchTheme.copyWith(
-                  trackColor: const WidgetStatePropertyAll(Colors.transparent),
-                  trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-                  thumbColor: const WidgetStatePropertyAll(Colors.transparent),
-                  overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-                  splashRadius: 0,
-                  padding: EdgeInsets.zero,
-                ),
-              ),
+              data: _switchThemeFor(baseTheme),
               child: SwitchListTile(
                 key: widget.tileKey,
                 contentPadding: EdgeInsets.zero,
@@ -436,36 +448,38 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
               ),
             ),
             IgnorePointer(
-              child: Container(
-                margin: const EdgeInsets.only(right: 4),
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: _focused ? c.accent : Colors.transparent,
-                    width: 1.5,
-                  ),
-                ),
-                child: AnimatedContainer(
-                  duration: McwDuration.fast,
-                  curve: Curves.easeOut,
-                  width: 40,
-                  height: 20,
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  alignment: selected ? Alignment.centerRight : Alignment.centerLeft,
+              child: RepaintBoundary(
+                child: Container(
+                  margin: const EdgeInsets.only(right: 4),
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: trackColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: borderColor, width: 1.25),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _focused ? c.accent : Colors.transparent,
+                      width: 1.5,
+                    ),
                   ),
                   child: AnimatedContainer(
                     duration: McwDuration.fast,
                     curve: Curves.easeOut,
-                    width: knobSize,
-                    height: knobSize,
+                    width: 40,
+                    height: 20,
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    alignment: selected ? Alignment.centerRight : Alignment.centerLeft,
                     decoration: BoxDecoration(
-                      color: knobColor,
-                      shape: BoxShape.circle,
+                      color: trackColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor, width: 1.25),
+                    ),
+                    child: AnimatedContainer(
+                      duration: McwDuration.fast,
+                      curve: Curves.easeOut,
+                      width: knobSize,
+                      height: knobSize,
+                      decoration: BoxDecoration(
+                        color: knobColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),

@@ -54,8 +54,10 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
     if (oldWidget.client != widget.client) {
       oldWidget.client.removeListener(_maybeAutoLoad);
       widget.client.addListener(_maybeAutoLoad);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoLoad());
+    } else if (_loadedSession != widget.client.session && !_busy && widget.client.canRequest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoLoad());
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoLoad());
   }
 
   @override
@@ -434,72 +436,77 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                   detail: l['rulesEmptyDetail'],
                 )
               else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < rules.length; i++) ...[
-                      if (i > 0) Divider(color: c.borderSubtle, height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: LayoutBuilder(
-                          builder: (context, rowConstraints) {
-                            final displayLabel = friendlyAppName(
-                              rules[i].app.displayName,
-                              unattributedFallback: l['unidentifiedApp'],
-                            );
-                            final info = Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
+                LayoutBuilder(
+                  builder: (context, listConstraints) {
+                    final compactRow = listConstraints.maxWidth < 460 ||
+                        MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < rules.length; i++) ...[
+                          if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Builder(
+                              builder: (context) {
+                                final displayLabel = friendlyAppName(
+                                  rules[i].app.displayName,
+                                  unattributedFallback: l['unidentifiedApp'],
+                                );
+                                final info = Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(displayLabel, style: c.bodyStrong),
-                                    McwStatusBadge(
-                                      label: _effectiveLabel(rules[i].effective),
-                                      tone: _effectiveTone(rules[i].effective),
-                                      compact: true,
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        Text(displayLabel, style: c.bodyStrong),
+                                        McwStatusBadge(
+                                          label: _effectiveLabel(rules[i].effective),
+                                          tone: _effectiveTone(rules[i].effective),
+                                          compact: true,
+                                        ),
+                                      ],
                                     ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${l[rules[i].resource == 'both' ? 'rulesBothResources' : rules[i].resource]}'
+                                      '${rules[i].expiresAt != null ? ' · ${formatLocalDateTime(context, rules[i].expiresAt!)}' : ' · ${l['rulesPersistent']}'}',
+                                      style: c.muted,
+                                    ),
+                                    if (widget.advanced && rules[i].detail != null) ...[
+                                      const SizedBox(height: 2),
+                                      Text(rules[i].detail!, style: c.caption),
+                                    ],
                                   ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${l[rules[i].resource == 'both' ? 'rulesBothResources' : rules[i].resource]}'
-                                  '${rules[i].expiresAt != null ? ' · ${formatLocalDateTime(context, rules[i].expiresAt!)}' : ' · ${l['rulesPersistent']}'}',
-                                  style: c.muted,
-                                ),
-                                if (widget.advanced && rules[i].detail != null) ...[
-                                  const SizedBox(height: 2),
-                                  Text(rules[i].detail!, style: c.caption),
-                                ],
-                              ],
-                            );
-                            final actionBtn = OutlinedButton(
-                              key: ValueKey('rules.remove.${rules[i].id}'),
-                              style: mcwSecondaryButtonStyle(context, danger: rules[i].ownsAnyWrite, compact: true),
-                              onPressed: canMutate ? () => _confirmRemove(rules[i]) : null,
-                              child: Text(l['rulesRemoveShort']),
-                            );
-                            if (rowConstraints.maxWidth < 460 ||
-                                MediaQuery.textScalerOf(context).scale(1.0) > 1.3) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [info, const SizedBox(height: 8), actionBtn],
-                              );
-                            }
-                            return Row(
-                              children: [
-                                Expanded(child: info),
-                                const SizedBox(width: 8),
-                                actionBtn,
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ],
+                                );
+                                final actionBtn = OutlinedButton(
+                                  key: ValueKey('rules.remove.${rules[i].id}'),
+                                  style: mcwSecondaryButtonStyle(context, danger: rules[i].ownsAnyWrite, compact: true),
+                                  onPressed: canMutate ? () => _confirmRemove(rules[i]) : null,
+                                  child: Text(l['rulesRemoveShort']),
+                                );
+                                if (compactRow) {
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [info, const SizedBox(height: 8), actionBtn],
+                                  );
+                                }
+                                return Row(
+                                  children: [
+                                    Expanded(child: info),
+                                    const SizedBox(width: 8),
+                                    actionBtn,
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               if (_showAppsList && caps != null && caps.packagedPerAppSupported) ...[
                 const SizedBox(height: McwSpace.md),
@@ -538,85 +545,91 @@ class _PerAppRulesPanelState extends State<PerAppRulesPanel> {
                 if (apps.isEmpty)
                   Text(l['rulesNoPackagedApps'], style: c.muted)
                 else
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < apps.length; i++) ...[
-                        if (i > 0) Divider(color: c.borderSubtle, height: 1),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: LayoutBuilder(
-                            builder: (context, rowConstraints) {
-                              final displayLabel = friendlyAppName(
-                                apps[i].app.displayName,
-                                unattributedFallback: l['unidentifiedApp'],
-                              );
-                              final micLabel = translateConsentValue(apps[i].microphoneConsent, (k) => l[k]);
-                              final camLabel = translateConsentValue(apps[i].cameraConsent, (k) => l[k]);
-                              final info = Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(displayLabel, style: c.body.copyWith(fontWeight: FontWeight.w500)),
-                                  const SizedBox(height: 2),
-                                  Wrap(
-                                    spacing: 10,
-                                    runSpacing: 2,
+                  LayoutBuilder(
+                    builder: (context, listConstraints) {
+                      final compactRow = listConstraints.maxWidth < 460 ||
+                          MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < apps.length; i++) ...[
+                            if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Builder(
+                                builder: (context) {
+                                  final app = apps[i];
+                                  final displayLabel = friendlyAppName(
+                                    app.app.displayName,
+                                    unattributedFallback: l['unidentifiedApp'],
+                                  );
+                                  final micLabel = translateConsentValue(app.microphoneConsent, (k) => l[k]);
+                                  final camLabel = translateConsentValue(app.cameraConsent, (k) => l[k]);
+                                  final info = Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        '${l['microphone']}: $micLabel',
-                                        style: c.muted.copyWith(
-                                          color: apps[i].microphoneConsent?.toLowerCase() == 'deny' ? c.active : c.textMuted,
-                                        ),
+                                      Text(displayLabel, style: c.body.copyWith(fontWeight: FontWeight.w500)),
+                                      const SizedBox(height: 2),
+                                      Wrap(
+                                        spacing: 10,
+                                        runSpacing: 2,
+                                        children: [
+                                          Text(
+                                            '${l['microphone']}: $micLabel',
+                                            style: c.muted.copyWith(
+                                              color: app.microphoneConsent?.toLowerCase() == 'deny' ? c.active : c.textMuted,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${l['camera']}: $camLabel',
+                                            style: c.muted.copyWith(
+                                              color: app.cameraConsent?.toLowerCase() == 'deny' ? c.active : c.textMuted,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      Text(
-                                        '${l['camera']}: $camLabel',
-                                        style: c.muted.copyWith(
-                                          color: apps[i].cameraConsent?.toLowerCase() == 'deny' ? c.active : c.textMuted,
+                                      if (widget.advanced)
+                                        Text(
+                                          app.app.id,
+                                          style: c.numeric.copyWith(fontSize: 10.5, color: c.textMuted),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      ),
                                     ],
-                                  ),
-                                  if (widget.advanced)
-                                    Text(
-                                      apps[i].app.id,
-                                      style: c.numeric.copyWith(fontSize: 10.5, color: c.textMuted),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                ],
-                              );
-                              final actionBtn = apps[i].controllable
-                                  ? OutlinedButton.icon(
-                                      key: ValueKey('rules.block.${apps[i].app.id}'),
-                                      style: mcwTonalButtonStyle(context, compact: true),
-                                      onPressed: canMutate ? () => _confirmBlock(apps[i]) : null,
-                                      icon: const Icon(Icons.block_outlined, size: 14),
-                                      label: Text(l['rulesBlockShort']),
-                                    )
-                                  : McwStatusBadge(
-                                      label: l['rulesNotControllable'],
-                                      tone: McwStatusTone.unknown,
-                                      compact: true,
+                                  );
+                                  final actionBtn = app.controllable
+                                      ? OutlinedButton.icon(
+                                          key: ValueKey('rules.block.${app.app.id}'),
+                                          style: mcwTonalButtonStyle(context, compact: true),
+                                          onPressed: canMutate ? () => _confirmBlock(app) : null,
+                                          icon: const Icon(Icons.block_outlined, size: 14),
+                                          label: Text(l['rulesBlockShort']),
+                                        )
+                                      : McwStatusBadge(
+                                          label: l['rulesNotControllable'],
+                                          tone: McwStatusTone.unknown,
+                                          compact: true,
+                                        );
+                                  if (compactRow) {
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [info, const SizedBox(height: 8), actionBtn],
                                     );
-                              if (rowConstraints.maxWidth < 460 ||
-                                  MediaQuery.textScalerOf(context).scale(1.0) > 1.3) {
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [info, const SizedBox(height: 8), actionBtn],
-                                );
-                              }
-                              return Row(
-                                children: [
-                                  Expanded(child: info),
-                                  const SizedBox(width: 8),
-                                  actionBtn,
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ],
+                                  }
+                                  return Row(
+                                    children: [
+                                      Expanded(child: info),
+                                      const SizedBox(width: 8),
+                                      actionBtn,
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
               ],
             ],

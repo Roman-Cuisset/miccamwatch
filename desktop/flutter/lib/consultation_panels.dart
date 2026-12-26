@@ -10,11 +10,29 @@ import 'theme/design_tokens.dart';
 import 'theme/mcw_components.dart';
 import 'theme/mcw_theme.dart';
 
+final RegExp _historyPathSeparator = RegExp(r'[/\\]');
+final RegExp _historyExeSuffix = RegExp(r'\.(exe|bin|app)$', caseSensitive: false);
+
 class HistoryPanel extends StatefulWidget {
-  const HistoryPanel({super.key, required this.client, required this.locale, this.advanced = true});
+  const HistoryPanel({
+    super.key,
+    required this.client,
+    required this.locale,
+    this.advanced = true,
+    this.useViewport = false,
+    this.viewportPadding = EdgeInsets.zero,
+    this.maxContentWidth,
+    this.viewportHeader,
+    this.viewportFooter,
+  });
   final ConsultationClient client;
   final String locale;
   final bool advanced;
+  final bool useViewport;
+  final EdgeInsetsGeometry viewportPadding;
+  final double? maxContentWidth;
+  final Widget? viewportHeader;
+  final Widget? viewportFooter;
 
   @override
   State<HistoryPanel> createState() => _HistoryPanelState();
@@ -24,8 +42,83 @@ class _HistoryPanelState extends State<HistoryPanel> {
   String search = '';
   String resource = 'all';
   bool confirmedOnly = false;
+  List<HistoryEntry>? _cachedSource;
+  String _cachedQuery = '';
+  String _cachedResource = 'all';
+  bool _cachedConfirmedOnly = false;
+  List<HistoryEntry> _cachedEntries = const [];
+  final Map<String, DateTime> _parsedTimes = {};
   ConsultationClient get client => widget.client;
   String get locale => widget.locale;
+
+  List<HistoryEntry> _filterEntries(List<HistoryEntry> source) {
+    final query = search.trim().toLowerCase();
+    if (identical(source, _cachedSource) &&
+        query == _cachedQuery &&
+        resource == _cachedResource &&
+        confirmedOnly == _cachedConfirmedOnly) {
+      return _cachedEntries;
+    }
+    if (!identical(source, _cachedSource)) {
+      _parsedTimes.clear();
+    }
+    final advanced = widget.advanced;
+    final filtered = source.where((entry) =>
+      (resource == 'all' || entry.resource == resource) &&
+      (!confirmedOnly || entry.activity == 'active') &&
+      (query.isEmpty ||
+          (entry.application ?? '').toLowerCase().contains(query) ||
+          (advanced && (entry.pid?.toString() ?? '').contains(query)))).toList(growable: false);
+    _cachedSource = source;
+    _cachedQuery = query;
+    _cachedResource = resource;
+    _cachedConfirmedOnly = confirmedOnly;
+    _cachedEntries = filtered;
+    return filtered;
+  }
+
+  DateTime _parseLocalTime(String observedAt) =>
+      _parsedTimes.putIfAbsent(observedAt, () => DateTime.parse(observedAt).toLocal());
+
+  Widget _tableHeader(McwColors c, Labels l, bool advanced) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    decoration: BoxDecoration(
+      color: c.surfaceSubtle,
+      border: Border(bottom: BorderSide(color: c.borderSubtle)),
+    ),
+    child: Row(
+      children: [
+        const SizedBox(width: 36),
+        if (advanced) ...[
+          Expanded(
+            flex: 2,
+            child: Text(l['historyColResource'], style: c.sectionLabel),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(l['historyColEvent'], style: c.sectionLabel),
+          ),
+        ] else
+          Expanded(
+            flex: 6,
+            child: Text(l['historyColEvent'], style: c.sectionLabel),
+          ),
+        Expanded(
+          flex: 5,
+          child: Text(l['historyColApp'], style: c.sectionLabel),
+        ),
+        SizedBox(
+          width: 136,
+          child: Text(
+            l['historyColTime'],
+            style: c.sectionLabel,
+            textAlign: TextAlign.right,
+          ),
+        ),
+        const SizedBox(width: 28),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -33,107 +126,93 @@ class _HistoryPanelState extends State<HistoryPanel> {
     builder: (context, _) {
       final l = Labels(locale);
       final c = McwColors.of(context);
-      final query = search.trim().toLowerCase();
       final advanced = widget.advanced;
-      final entries = client.entries.where((entry) =>
-        (resource == 'all' || entry.resource == resource) &&
-        (!confirmedOnly || entry.activity == 'active') &&
-        (query.isEmpty || (entry.application ?? '').toLowerCase().contains(query) ||
-          (advanced && (entry.pid?.toString() ?? '').contains(query)))).toList(growable: false);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          McwSurface.compact(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LayoutBuilder(builder: (context, constraints) {
-                  final buttons = Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Semantics(
-                        identifier: 'history.refresh',
-                        enabled: client.canRequest,
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('history.refresh'),
-                          style: mcwSecondaryButtonStyle(context),
-                          onPressed: client.canRequest ? () => client.refreshHistory() : null,
-                          icon: const Icon(Icons.refresh, size: McwSize.iconMd),
-                          label: Text(l['queryRefresh']),
-                        ),
-                      ),
-                      Semantics(
-                        identifier: 'history.clear',
-                        enabled: client.canRequest,
-                        child: TextButton.icon(
-                          key: const ValueKey('history.clear'),
-                          style: mcwSecondaryButtonStyle(context, danger: true),
-                          onPressed: client.canRequest
-                              ? () => clearRecordedHistory(context, client, l)
-                              : null,
-                          icon: const Icon(Icons.delete_outline, size: McwSize.iconMd),
-                          label: Text(l['clearHistory']),
-                        ),
-                      ),
-                    ],
-                  );
-                  final info = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: c.secondary),
-                      if (advanced) ...[
-                        const SizedBox(height: 2),
-                        Text(l['historyOrdering'], style: c.muted),
-                      ],
-                    ],
-                  );
-                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                  if (constraints.maxWidth < 680 || textScale > 1.3) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        buttons,
-                        const SizedBox(height: 8),
-                        info,
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: info),
-                      const SizedBox(width: McwSpace.md),
-                      Flexible(child: Align(alignment: Alignment.centerRight, child: buttons)),
-                    ],
-                  );
-                }),
-                _Availability(client: client, labels: l),
-                _Status(status: client.historyStatus, labels: l, name: 'history', hideSuccess: true),
-              ],
-            ),
-          ),
-          if (client.historyStale)
-            _Warning(
-              key: const ValueKey('history.stale'),
-              text: l['historyPrevious'],
-            ),
-          if (client.historyIncomplete) _Warning(text: l['historyPartial']),
-          if (advanced) for (final issue in client.historyIssues) _Warning(text: issue),
-          if (!client.historyLoaded && !client.historyStatus.busy)
-            Padding(
-              padding: const EdgeInsets.only(top: McwSpace.cardGap),
-              child: McwSurface(
-                child: McwEmptyState(
-                  icon: Icons.history_outlined,
-                  message: l['historyNotLoaded'],
-                ),
-              ),
-            ),
-          if (client.historyLoaded) ...[
-            const SizedBox(height: McwSpace.cardGap),
+      final entries = _filterEntries(client.entries);
+
+      final toolbar = McwSurface.compact(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             LayoutBuilder(builder: (context, constraints) {
+              final buttons = Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    identifier: 'history.refresh',
+                    enabled: client.canRequest,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('history.refresh'),
+                      style: mcwSecondaryButtonStyle(context),
+                      onPressed: client.canRequest ? () => client.refreshHistory() : null,
+                      icon: const Icon(Icons.refresh, size: McwSize.iconMd),
+                      label: Text(l['queryRefresh']),
+                    ),
+                  ),
+                  Semantics(
+                    identifier: 'history.clear',
+                    enabled: client.canRequest,
+                    child: TextButton.icon(
+                      key: const ValueKey('history.clear'),
+                      style: mcwSecondaryButtonStyle(context, danger: true),
+                      onPressed: client.canRequest
+                          ? () => clearRecordedHistory(context, client, l)
+                          : null,
+                      icon: const Icon(Icons.delete_outline, size: McwSize.iconMd),
+                      label: Text(l['clearHistory']),
+                    ),
+                  ),
+                ],
+              );
+              final info = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l[advanced ? 'historyScope' : 'historyLocalTime'], style: c.secondary),
+                  if (advanced) ...[
+                    const SizedBox(height: 2),
+                    Text(l['historyOrdering'], style: c.muted),
+                  ],
+                ],
+              );
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              if (constraints.maxWidth < 680 || textScale > 1.3) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    buttons,
+                    const SizedBox(height: 8),
+                    info,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: info),
+                  const SizedBox(width: McwSpace.md),
+                  Flexible(child: Align(alignment: Alignment.centerRight, child: buttons)),
+                ],
+              );
+            }),
+            _Availability(client: client, labels: l),
+            _Status(status: client.historyStatus, labels: l, name: 'history', hideSuccess: true),
+          ],
+        ),
+      );
+
+      final notices = <Widget>[
+        if (client.historyStale)
+          _Warning(
+            key: const ValueKey('history.stale'),
+            text: l['historyPrevious'],
+          ),
+        if (client.historyIncomplete) _Warning(text: l['historyPartial']),
+        if (advanced) for (final issue in client.historyIssues) _Warning(text: issue),
+      ];
+
+      final filtersBlock = client.historyLoaded
+          ? LayoutBuilder(builder: (context, constraints) {
               final searchField = TextField(
                 key: const ValueKey('history.search'),
                 style: c.body,
@@ -193,82 +272,11 @@ class _HistoryPanelState extends State<HistoryPanel> {
                   filters,
                 ],
               );
-            }),
-            const SizedBox(height: McwSpace.sm + 2),
-            if (entries.isEmpty)
-              McwSurface(
-                key: const ValueKey('history.empty'),
-                child: McwEmptyState(
-                  icon: Icons.filter_list_off_outlined,
-                  message: l[client.entries.isEmpty ? 'historyEmpty' : 'viewNoMatchingRows'],
-                ),
-              )
-            else
-              McwSurface(
-                padding: EdgeInsets.zero,
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                  final tableMode = constraints.maxWidth >= 620 && textScale <= 1.35;
-                  return Column(
-                    key: const ValueKey('history.records'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (tableMode)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: c.surfaceSubtle,
-                            border: Border(bottom: BorderSide(color: c.borderSubtle)),
-                          ),
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 36),
-                              if (advanced) ...[
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(l['historyColResource'], style: c.sectionLabel),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(l['historyColEvent'], style: c.sectionLabel),
-                                ),
-                              ] else
-                                Expanded(
-                                  flex: 6,
-                                  child: Text(l['historyColEvent'], style: c.sectionLabel),
-                                ),
-                              Expanded(
-                                flex: 5,
-                                child: Text(l['historyColApp'], style: c.sectionLabel),
-                              ),
-                              SizedBox(
-                                width: 136,
-                                child: Text(
-                                  l['historyColTime'],
-                                  style: c.sectionLabel,
-                                  textAlign: TextAlign.right,
-                                ),
-                              ),
-                              const SizedBox(width: 28),
-                            ],
-                          ),
-                        ),
-                      for (var i = 0; i < entries.length; i++) ...[
-                        if (i > 0) Divider(color: c.borderSubtle, height: 1),
-                        _HistoryRecord(
-                          key: ValueKey('history.entry.$i'),
-                          entry: entries[i],
-                          labels: l,
-                          advanced: advanced,
-                          tableMode: tableMode,
-                        ),
-                      ],
-                    ],
-                  );
-                }),
-              ),
-            const SizedBox(height: McwSpace.sm + 2),
-            Wrap(
+            })
+          : null;
+
+      final moreRow = client.historyLoaded
+          ? Wrap(
               spacing: 12,
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -285,7 +293,194 @@ class _HistoryPanelState extends State<HistoryPanel> {
                     client.historyStatus.state == QueryState.succeeded)
                   Text(l['historyEnd'], style: c.muted),
               ],
+            )
+          : null;
+
+      if (widget.useViewport) {
+        return LayoutBuilder(builder: (context, constraints) {
+          final horizontalPad = widget.viewportPadding.resolve(Directionality.of(context));
+          final innerMax = widget.maxContentWidth;
+          final availableWidth = constraints.maxWidth - horizontalPad.horizontal;
+          final sideInset = innerMax != null && availableWidth > innerMax
+              ? (availableWidth - innerMax) / 2
+              : 0.0;
+          final contentWidth = innerMax != null && availableWidth > innerMax
+              ? innerMax
+              : availableWidth;
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final tableMode = contentWidth >= 620 && textScale <= 1.35;
+          final padding = EdgeInsets.fromLTRB(
+            horizontalPad.left + sideInset,
+            horizontalPad.top,
+            horizontalPad.right + sideInset,
+            horizontalPad.bottom,
+          );
+          final hasRows = client.historyLoaded && entries.isNotEmpty;
+          return CustomScrollView(
+            key: const ValueKey('history.viewport'),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.viewportHeader != null) widget.viewportHeader!,
+                      toolbar,
+                      ...notices,
+                      if (!client.historyLoaded && !client.historyStatus.busy)
+                        Padding(
+                          padding: const EdgeInsets.only(top: McwSpace.cardGap),
+                          child: McwSurface(
+                            child: McwEmptyState(
+                              icon: Icons.history_outlined,
+                              message: l['historyNotLoaded'],
+                            ),
+                          ),
+                        ),
+                      if (filtersBlock != null) ...[
+                        const SizedBox(height: McwSpace.cardGap),
+                        filtersBlock,
+                        const SizedBox(height: McwSpace.sm + 2),
+                      ],
+                      if (client.historyLoaded && entries.isEmpty)
+                        McwSurface(
+                          key: const ValueKey('history.empty'),
+                          child: McwEmptyState(
+                            icon: Icons.filter_list_off_outlined,
+                            message: l[client.entries.isEmpty ? 'historyEmpty' : 'viewNoMatchingRows'],
+                          ),
+                        ),
+                      if (hasRows)
+                        DecoratedBox(
+                          key: const ValueKey('history.records'),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(McwRadius.card)),
+                            border: Border(
+                              top: BorderSide(color: c.border),
+                              left: BorderSide(color: c.border),
+                              right: BorderSide(color: c.border),
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(McwRadius.card)),
+                            child: tableMode ? _tableHeader(c, l, advanced) : const SizedBox(height: 2),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (hasRows)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: padding.left),
+                  sliver: SliverList.builder(
+                    itemCount: entries.length,
+                    itemBuilder: (context, i) {
+                      final entry = entries[i];
+                      final isLast = i == entries.length - 1;
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: isLast
+                              ? const BorderRadius.vertical(bottom: Radius.circular(McwRadius.card))
+                              : null,
+                          border: Border(
+                            left: BorderSide(color: c.border),
+                            right: BorderSide(color: c.border),
+                            top: i > 0 ? BorderSide(color: c.borderSubtle) : BorderSide.none,
+                            bottom: isLast ? BorderSide(color: c.border) : BorderSide.none,
+                          ),
+                        ),
+                        child: _HistoryRecord(
+                          key: ValueKey('history.entry.$i'),
+                          entry: entry,
+                          localTime: _parseLocalTime(entry.observedAt),
+                          labels: l,
+                          advanced: advanced,
+                          tableMode: tableMode,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(padding.left, 0, padding.right, padding.bottom),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (moreRow != null) ...[
+                        const SizedBox(height: McwSpace.sm + 2),
+                        moreRow,
+                      ],
+                      if (widget.viewportFooter != null) widget.viewportFooter!,
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        });
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          toolbar,
+          ...notices,
+          if (!client.historyLoaded && !client.historyStatus.busy)
+            Padding(
+              padding: const EdgeInsets.only(top: McwSpace.cardGap),
+              child: McwSurface(
+                child: McwEmptyState(
+                  icon: Icons.history_outlined,
+                  message: l['historyNotLoaded'],
+                ),
+              ),
             ),
+          if (client.historyLoaded) ...[
+            const SizedBox(height: McwSpace.cardGap),
+            filtersBlock!,
+            const SizedBox(height: McwSpace.sm + 2),
+            if (entries.isEmpty)
+              McwSurface(
+                key: const ValueKey('history.empty'),
+                child: McwEmptyState(
+                  icon: Icons.filter_list_off_outlined,
+                  message: l[client.entries.isEmpty ? 'historyEmpty' : 'viewNoMatchingRows'],
+                ),
+              )
+            else
+              McwSurface(
+                padding: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final tableMode = constraints.maxWidth >= 620 && textScale <= 1.35;
+                  return Column(
+                    key: const ValueKey('history.records'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (tableMode) _tableHeader(c, l, advanced),
+                      for (var i = 0; i < entries.length; i++) ...[
+                        if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                        _HistoryRecord(
+                          key: ValueKey('history.entry.$i'),
+                          entry: entries[i],
+                          localTime: _parseLocalTime(entries[i].observedAt),
+                          labels: l,
+                          advanced: advanced,
+                          tableMode: tableMode,
+                        ),
+                      ],
+                    ],
+                  );
+                }),
+              ),
+            const SizedBox(height: McwSpace.sm + 2),
+            moreRow!,
           ],
         ],
       );
@@ -297,11 +492,13 @@ class _HistoryRecord extends StatefulWidget {
   const _HistoryRecord({
     super.key,
     required this.entry,
+    required this.localTime,
     required this.labels,
     required this.advanced,
     required this.tableMode,
   });
   final HistoryEntry entry;
+  final DateTime localTime;
   final Labels labels;
   final bool advanced;
   final bool tableMode;
@@ -318,8 +515,7 @@ class _HistoryRecordState extends State<_HistoryRecord> {
     final c = McwColors.of(context);
     final entry = widget.entry;
     final labels = widget.labels;
-    final localTime = DateTime.parse(entry.observedAt).toLocal();
-    final timeText = formatLocalDateTime(context, localTime);
+    final timeText = formatLocalDateTime(context, widget.localTime);
     final action = switch (entry.activity) {
       'active' when const ['start', 'update', 'stop'].contains(entry.action) => labels[entry.action],
       'active' => labels['active'],
@@ -331,9 +527,9 @@ class _HistoryRecordState extends State<_HistoryRecord> {
         ? labels['unattributedCameraStream']
         : application;
     final isPathLike =
-        application != null && RegExp(r'[/\\]').hasMatch(application);
+        application != null && _historyPathSeparator.hasMatch(application);
     final friendlyApp = localizedApp != null && !isPathLike
-        ? localizedApp.replaceFirst(RegExp(r'\.(exe|bin|app)$', caseSensitive: false), '')
+        ? localizedApp.replaceFirst(_historyExeSuffix, '')
         : null;
     final showApplication = friendlyApp != null && friendlyApp.isNotEmpty;
     final isActive = entry.activity == 'active';
@@ -373,32 +569,7 @@ class _HistoryRecordState extends State<_HistoryRecord> {
       color: c.textMuted,
     );
 
-    final detailDrawer = Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(50, 8, 14, 10),
-      decoration: BoxDecoration(
-        color: c.surfaceSubtle,
-        border: Border(top: BorderSide(color: c.borderSubtle)),
-      ),
-      child: Wrap(
-        spacing: 18,
-        runSpacing: 4,
-        children: [
-          if (application != null && !showApplication)
-            SelectableText(application, style: c.secondary),
-          SelectableText(
-            entry.observedAt,
-            style: c.numeric.copyWith(fontSize: 11.5, color: c.textMuted),
-          ),
-          Text('${labels['historyActivity']}: ${labels[entry.activity]}', style: c.secondary),
-          Text('${labels['confidence']}: ${labels[entry.confidence]}', style: c.secondary),
-          Text(
-            '${labels['historyPid']}: ${entry.pid ?? labels['unknown']}',
-            style: c.numeric.copyWith(fontSize: 11.5, color: c.textSecondary),
-          ),
-        ],
-      ),
-    );
+    final showDrawer = _expanded || (widget.advanced && !widget.tableMode);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -419,49 +590,40 @@ class _HistoryRecordState extends State<_HistoryRecord> {
                         if (widget.advanced) ...[
                           Expanded(
                             flex: 2,
-                            child: Tooltip(
-                              message: labels[entry.resource],
-                              child: Text(
-                                labels[entry.resource],
-                                style: c.body.copyWith(fontWeight: FontWeight.w500),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                            child: Text(
+                              labels[entry.resource],
+                              style: c.body.copyWith(fontWeight: FontWeight.w500),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           Expanded(
                             flex: 3,
-                            child: Tooltip(
-                              message: action,
-                              child: Text(
-                                action,
-                                style: c.secondary.copyWith(
-                                  color: isActive && !isStop ? c.active : c.textSecondary,
-                                  fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            child: Text(
+                              action,
+                              style: c.secondary.copyWith(
+                                color: isActive && !isStop ? c.active : c.textSecondary,
+                                fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ] else
                           Expanded(
                             flex: 6,
-                            child: Tooltip(
-                              message: '${labels[entry.resource]} · $action',
-                              child: Text(
-                                '${labels[entry.resource]} · $action',
-                                style: c.body.copyWith(
-                                  color: isActive && !isStop
-                                      ? c.active
-                                      : entry.activity == 'ready'
-                                          ? c.warning
-                                          : c.textPrimary,
-                                  fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            child: Text(
+                              '${labels[entry.resource]} · $action',
+                              style: c.body.copyWith(
+                                color: isActive && !isStop
+                                    ? c.active
+                                    : entry.activity == 'ready'
+                                        ? c.warning
+                                        : c.textPrimary,
+                                fontWeight: isActive && !isStop ? FontWeight.w500 : FontWeight.w400,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         Expanded(
@@ -532,7 +694,33 @@ class _HistoryRecordState extends State<_HistoryRecord> {
             ),
           ),
         ),
-        if (_expanded || (widget.advanced && !widget.tableMode)) detailDrawer,
+        if (showDrawer)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(50, 8, 14, 10),
+            decoration: BoxDecoration(
+              color: c.surfaceSubtle,
+              border: Border(top: BorderSide(color: c.borderSubtle)),
+            ),
+            child: Wrap(
+              spacing: 18,
+              runSpacing: 4,
+              children: [
+                if (application != null && !showApplication)
+                  SelectableText(application, style: c.secondary),
+                SelectableText(
+                  entry.observedAt,
+                  style: c.numeric.copyWith(fontSize: 11.5, color: c.textMuted),
+                ),
+                Text('${labels['historyActivity']}: ${labels[entry.activity]}', style: c.secondary),
+                Text('${labels['confidence']}: ${labels[entry.confidence]}', style: c.secondary),
+                Text(
+                  '${labels['historyPid']}: ${entry.pid ?? labels['unknown']}',
+                  style: c.numeric.copyWith(fontSize: 11.5, color: c.textSecondary),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

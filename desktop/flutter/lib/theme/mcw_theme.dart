@@ -197,16 +197,45 @@ class McwColors extends ThemeExtension<McwColors> {
   static String? get fontFamily => Platform.isWindows ? 'Segoe UI Variable Text' : null;
   static String? get displayFontFamily =>
       Platform.isWindows ? 'Segoe UI Variable Display' : null;
-  static const List<String> fontFallbacks = <String>[
+
+  // Platform-specific fallback chains keep Latin/Cyrillic-native fonts BEFORE
+  // CJK fonts. On macOS, placing PingFang SC / Hiragino Sans ahead of native
+  // Cyrillic-capable fonts caused "Русский" to fall back to full-width CJK
+  // Cyrillic glyphs ("Р у с с к и й").
+  static const List<String> _windowsFontFallbacks = <String>[
     'Segoe UI',
+    'Noto Sans',
+    'DejaVu Sans',
     'Microsoft YaHei UI',
     'Yu Gothic UI',
-    'Noto Sans',
-    'PingFang SC',
-    'Hiragino Sans',
-    'DejaVu Sans',
     'sans-serif',
   ];
+  static const List<String> _macosFontFallbacks = <String>[
+    '.AppleSystemUIFont',
+    'Helvetica Neue',
+    'Arial',
+    'Noto Sans',
+    'DejaVu Sans',
+    'PingFang SC',
+    'Hiragino Sans',
+    'Apple Symbols',
+    'sans-serif',
+  ];
+  static const List<String> _linuxFontFallbacks = <String>[
+    'Noto Sans',
+    'DejaVu Sans',
+    'Liberation Sans',
+    'Ubuntu',
+    'Noto Sans CJK SC',
+    'Noto Sans CJK JP',
+    'sans-serif',
+  ];
+
+  static List<String> get fontFallbacks => Platform.isWindows
+      ? _windowsFontFallbacks
+      : Platform.isMacOS
+          ? _macosFontFallbacks
+          : _linuxFontFallbacks;
 
   (Color fg, Color icon, Color bg, Color border) toneColors(McwStatusTone tone) => switch (tone) {
     McwStatusTone.active => (active, activeIcon, activeTint, activeBorder),
@@ -338,7 +367,7 @@ class McwColors extends ThemeExtension<McwColors> {
 ThemeData buildMcwTheme(bool dark) {
   final c = dark ? McwColors.darkPalette : McwColors.light;
   final family = McwColors.fontFamily;
-  const fallbacks = McwColors.fontFallbacks;
+  final fallbacks = McwColors.fontFallbacks;
 
   TextStyle base(double size, FontWeight weight, Color color,
       {double height = 1.35, double letterSpacing = 0.0, bool display = false}) =>

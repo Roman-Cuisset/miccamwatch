@@ -87,6 +87,18 @@ pub struct DesktopSettings {
     pub last_update_notification: Option<String>,
 }
 
+impl DesktopSettings {
+    /// Defaults for a brand-new installation when `desktop-settings.toml` does not exist yet.
+    /// Native monochrome template icons are the macOS menu bar convention, while existing
+    /// installations (including files that omit `monochrome_icons`) preserve their prior value.
+    pub fn default_for_new_install() -> Self {
+        Self {
+            monochrome_icons: cfg!(target_os = "macos"),
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 struct PrivacyPreferences {
@@ -215,13 +227,13 @@ impl Settings {
     }
 
     pub fn load_desktop() -> Result<DesktopSettings> {
-        read_toml(&desktop_path(&settings_path()?))
+        load_desktop_at(&desktop_path(&settings_path()?))
     }
 
     pub fn load_all() -> Result<Self> {
         let path = settings_path()?;
         let mut settings = load_at(&path)?;
-        settings.desktop = read_toml(&desktop_path(&path))?;
+        settings.desktop = load_desktop_at(&desktop_path(&path))?;
         Ok(settings)
     }
 
@@ -240,7 +252,7 @@ impl Settings {
         change: impl FnOnce(&mut DesktopSettings) -> Result<()>,
     ) -> Result<DesktopSettings> {
         let path = settings_path()?;
-        update_saved(&path, &desktop_path(&path), change)
+        update_desktop_at(&path, &desktop_path(&path), change)
     }
 
     pub fn notifications_paused(&self) -> bool {
@@ -339,6 +351,19 @@ fn read_settings_with_privacy(
     Ok((settings, base_privacy, migrated))
 }
 
+fn load_desktop_at(path: &std::path::Path) -> Result<DesktopSettings> {
+    match fs::read_to_string(path) {
+        Ok(contents) => toml::from_str(&contents)
+            .with_context(|| format!("invalid settings {}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Ok(DesktopSettings::default_for_new_install())
+        }
+        Err(error) => {
+            Err(error).with_context(|| format!("failed to read settings {}", path.display()))
+        }
+    }
+}
+
 fn read_toml<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> Result<T> {
     match fs::read_to_string(path) {
         Ok(contents) => toml::from_str(&contents)
@@ -381,6 +406,31 @@ fn update_checked_at(
     if migrated || next_privacy != prev_privacy {
         save_at(&next_privacy, &privacy_path(path))?;
     }
+    save_at(&settings, path)?;
+    Ok(settings)
+}
+
+fn update_desktop_at(
+    lock_path: &std::path::Path,
+    path: &std::path::Path,
+    change: impl FnOnce(&mut DesktopSettings) -> Result<()>,
+) -> Result<DesktopSettings> {
+    fs::create_dir_all(lock_path.parent().context("settings path has no parent")?)?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    let lock = options
+        .open(lock_path.with_extension("lock"))
+        .context("cannot open settings lock")?;
+    lock.lock().context("cannot lock settings")?;
+    let mut settings = load_desktop_at(path)?;
+    change(&mut settings)?;
     save_at(&settings, path)?;
     Ok(settings)
 }
@@ -611,6 +661,62 @@ mod tests {
             fs::read_to_string(&path).unwrap(),
             "sound_enabled = true\nprofile = 'meeting'\n"
         );
+    }
+
+    #[test]
+    fn desktop_monochrome_default_applies_only_to_new_installs_and_never_overwrites_existing() {
+        let directory = tempfile::tempdir().unwrap();
+        let lock_path = directory.path().join("settings.toml");
+        let desktop_file = desktop_path(&lock_path);
+
+        // 1. Fresh install (file does not exist yet): macOS defaults to monochrome; Windows/Linux stay false.
+        let fresh = load_desktop_at(&desktop_file).unwrap();
+        assert_eq!(fresh.monochrome_icons, cfg!(target_os = "macos"));
+
+        // 2. Updating another field on a fresh install persists that initial default.
+        let initialized = update_desktop_at(&lock_path, &desktop_file, |s| {
+            s.appearance.theme = DesktopTheme::Dark;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(initialized.monochrome_icons, cfg!(target_os = "macos"));
+        assert_eq!(
+            load_desktop_at(&desktop_file).unwrap().monochrome_icons,
+            cfg!(target_os = "macos")
+        );
+
+        // 3. Explicit false is preserved across reload and unrelated updates.
+        update_desktop_at(&lock_path, &desktop_file, |s| {
+            s.monochrome_icons = false;
+            Ok(())
+        })
+        .unwrap();
+        assert!(!load_desktop_at(&desktop_file).unwrap().monochrome_icons);
+        update_desktop_at(&lock_path, &desktop_file, |s| {
+            s.appearance.theme = DesktopTheme::Light;
+            Ok(())
+        })
+        .unwrap();
+        assert!(!load_desktop_at(&desktop_file).unwrap().monochrome_icons);
+
+        // 4. Explicit true is preserved across reload and unrelated updates.
+        update_desktop_at(&lock_path, &desktop_file, |s| {
+            s.monochrome_icons = true;
+            Ok(())
+        })
+        .unwrap();
+        assert!(load_desktop_at(&desktop_file).unwrap().monochrome_icons);
+
+        // 5. Legacy desktop-settings.toml without monochrome_icons stays false (never flipped on migration).
+        fs::write(
+            &desktop_file,
+            "automatic_updates = true\n\n[appearance]\ntheme = \"dark\"\nadvanced = false\nlast_page = \"overview\"\nonboarding_seen = true\n",
+        )
+        .unwrap();
+        let migrated = load_desktop_at(&desktop_file).unwrap();
+        assert!(!migrated.monochrome_icons);
+        assert!(migrated.automatic_updates);
+        assert_eq!(migrated.appearance.theme, DesktopTheme::Dark);
     }
 
     fn isolated_path(label: &str) -> PathBuf {

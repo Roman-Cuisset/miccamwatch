@@ -2,14 +2,20 @@ import AppKit
 
 // Canonical native rendering of site/assets/mark.svg (48 × 48 coordinates).
 // Shared by the embedded desktop helper and the packaging-only icon generator.
-func mcwBrandImage(size: CGFloat, menuBar: Bool = false) -> NSImage {
+func mcwBrandImage(size: CGFloat, menuBar: Bool = false, compactTile: Bool = false) -> NSImage {
     let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
         guard let context = NSGraphicsContext.current?.cgContext else { return false }
         context.saveGState()
         defer { context.restoreGState() }
-        // The menu has no rounded tile: remove its outer padding, not the glyph.
+        // In monochrome menu bar mode, remove the rounded tile padding so the
+        // eye+microphone glyph fills the optical area cleanly at 16–18 pt.
+        // In color menu bar mode (compactTile), inset the rounded tile slightly
+        // so it aligns harmoniously with native macOS status bar icons.
+        let inset: CGFloat = (!menuBar && compactTile) ? (rect.width / 18.0) : 0
+        let drawRect = rect.insetBy(dx: inset, dy: inset)
         let canvas: CGFloat = menuBar ? 40 : 48
-        context.scaleBy(x: rect.width / canvas, y: rect.height / canvas)
+        context.translateBy(x: drawRect.minX, y: drawRect.minY)
+        context.scaleBy(x: drawRect.width / canvas, y: drawRect.height / canvas)
         if menuBar { context.translateBy(x: -4, y: -4) }
         if !menuBar {
             context.setFillColor(NSColor(srgbRed: 204 / 255, green: 237 / 255, blue: 206 / 255, alpha: 1).cgColor)
@@ -19,7 +25,7 @@ func mcwBrandImage(size: CGFloat, menuBar: Bool = false) -> NSImage {
         }
         context.setStrokeColor((menuBar ? NSColor.black :
             NSColor(srgbRed: 18 / 255, green: 107 / 255, blue: 80 / 255, alpha: 1)).cgColor)
-        context.setLineWidth(2.3)
+        context.setLineWidth(menuBar ? 2.8 : (compactTile ? 2.7 : 2.3))
         context.setLineCap(.round)
         context.setLineJoin(.round)
         // SVG smooth cubics expanded to explicit control points.

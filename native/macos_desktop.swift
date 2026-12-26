@@ -280,37 +280,125 @@ func validDesktopState(_ frame: DesktopFrame) -> Bool {
 }
 
 // Vector/template rendering is resolved by AppKit at the current backing scale
-// and appearance. Badge shape (not color alone) distinguishes each state.
-func desktopStatusImage(_ visual: String, monochrome: Bool = false, confirmedCapture: Bool = false) -> NSImage {
-    let brand = mcwBrandImage(size: 20, menuBar: monochrome)
-    let image = NSImage(size: NSSize(width: 26, height: 20), flipped: false) { _ in
-        brand.draw(in: NSRect(x: 0, y: 0, width: 20, height: 20))
-        guard visual != "idle" else { return true }
-        let badge = NSRect(x: 18, y: 0, width: 8, height: 8)
-        NSColor.clear.setFill()
-        badge.insetBy(dx: -1, dy: -1).fill(using: .copy)
+// and appearance. Uses an exact 18×18 canvas when idle (no trailing gap) and
+// a compact 21×18 canvas with a shape-matched transparent halo when badged,
+// avoiding harsh rectangular cutouts. Distinct shapes ensure status remains
+// legible in monochrome template mode without relying on color alone.
+func desktopStatusImage(
+    _ visual: String,
+    monochrome: Bool = false,
+    confirmedCapture: Bool = false,
+    microphone: String = "unknown",
+    camera: String = "unknown",
+    microphoneMuted: Bool = false,
+    cameraBlocked: Bool = false
+) -> NSImage {
+    let iconSize: CGFloat = 18
+    let brand = mcwBrandImage(size: iconSize, menuBar: monochrome, compactTile: !monochrome)
+    let isProtectedIdle = visual == "idle" && (microphoneMuted || cameraBlocked)
+    let hasBadge = visual != "idle" || isProtectedIdle
+    let canvasWidth: CGFloat = hasBadge ? 21 : iconSize
+
+    let image = NSImage(size: NSSize(width: canvasWidth, height: iconSize), flipped: false) { _ in
+        brand.draw(in: NSRect(x: 0, y: 0, width: iconSize, height: iconSize))
+        guard hasBadge else { return true }
+
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return true }
+
+        func clearShape(_ path: NSBezierPath, extraStroke: CGFloat = 0) {
+            ctx.saveGState()
+            ctx.setBlendMode(.copy)
+            NSColor.clear.setFill()
+            NSColor.clear.setStroke()
+            path.fill()
+            if extraStroke > 0 {
+                path.lineWidth = extraStroke
+                path.lineJoinStyle = .round
+                path.lineCapStyle = .round
+                path.stroke()
+            }
+            ctx.restoreGState()
+        }
+
+        // Badge geometry sits cleanly at bottom-right (AppKit flipped: false → y=0 is bottom).
+        let center = NSPoint(x: 17.25, y: 4.25)
+
+        if isProtectedIdle {
+            let halo = NSBezierPath(ovalIn: NSRect(x: center.x - 3.6, y: center.y - 3.6, width: 7.2, height: 7.2))
+            clearShape(halo)
+            let badgeColor: NSColor = monochrome ? .black : .systemGreen
+            badgeColor.setFill()
+            NSBezierPath(ovalIn: NSRect(x: center.x - 2.65, y: center.y - 2.65, width: 5.3, height: 5.3)).fill()
+            let bar = NSBezierPath(roundedRect: NSRect(x: center.x - 1.5, y: center.y - 0.55, width: 3.0, height: 1.1), xRadius: 0.55, yRadius: 0.55)
+            clearShape(bar)
+            return true
+        }
+
         let badgeColor: NSColor = monochrome ? .black :
             (confirmedCapture || visual == "active") ? .systemRed : visual == "error" ? .systemGray : .systemOrange
         badgeColor.setFill()
         badgeColor.setStroke()
+
         if visual == "active" {
-            NSBezierPath(ovalIn: badge.insetBy(dx: 0.5, dy: 0.5)).fill()
+            let micActive = microphone == "active"
+            let camActive = camera == "active"
+            if micActive && camActive {
+                // Dual stacked compact dots distinguish simultaneous mic + camera capture.
+                let top = NSPoint(x: 17.5, y: 7.3)
+                let bot = NSPoint(x: 17.5, y: 3.0)
+                clearShape(NSBezierPath(ovalIn: NSRect(x: top.x - 2.75, y: top.y - 2.75, width: 5.5, height: 5.5)))
+                clearShape(NSBezierPath(ovalIn: NSRect(x: bot.x - 2.75, y: bot.y - 2.75, width: 5.5, height: 5.5)))
+                NSBezierPath(ovalIn: NSRect(x: top.x - 1.9, y: top.y - 1.9, width: 3.8, height: 3.8)).fill()
+                NSBezierPath(ovalIn: NSRect(x: bot.x - 1.9, y: bot.y - 1.9, width: 3.8, height: 3.8)).fill()
+            } else if camActive && !micActive {
+                // Rounded rectangle (lens silhouette) distinguishes camera-only capture.
+                let outer = NSBezierPath(roundedRect: NSRect(x: center.x - 3.8, y: center.y - 3.1, width: 7.6, height: 6.2), xRadius: 2.0, yRadius: 2.0)
+                clearShape(outer)
+                NSBezierPath(roundedRect: NSRect(x: center.x - 2.95, y: center.y - 2.25, width: 5.9, height: 4.5), xRadius: 1.2, yRadius: 1.2).fill()
+            } else {
+                // Solid circle marks microphone (or unattributed active) capture.
+                let halo = NSBezierPath(ovalIn: NSRect(x: center.x - 3.6, y: center.y - 3.6, width: 7.2, height: 7.2))
+                clearShape(halo)
+                NSBezierPath(ovalIn: NSRect(x: center.x - 2.65, y: center.y - 2.65, width: 5.3, height: 5.3)).fill()
+            }
         } else if visual == "ready" {
-            let ring = NSBezierPath(ovalIn: badge.insetBy(dx: 1, dy: 1))
-            ring.lineWidth = 1.5
+            // Hollow ring clearly separates unconfirmed readiness from active capture.
+            let halo = NSBezierPath(ovalIn: NSRect(x: center.x - 3.55, y: center.y - 3.55, width: 7.1, height: 7.1))
+            clearShape(halo)
+            let ring = NSBezierPath(ovalIn: NSRect(x: center.x - 2.15, y: center.y - 2.15, width: 4.3, height: 4.3))
+            ring.lineWidth = 1.2
             ring.stroke()
         } else if visual == "partial" {
-            let triangle = NSBezierPath()
-            triangle.move(to: NSPoint(x: badge.midX, y: badge.maxY))
-            triangle.line(to: NSPoint(x: badge.minX, y: badge.minY))
-            triangle.line(to: NSPoint(x: badge.maxX, y: badge.minY))
-            triangle.close()
-            triangle.fill()
+            // Compact rounded warning triangle with shape-matched halo (not an 8×8 square cutout).
+            let tri = NSBezierPath()
+            tri.move(to: NSPoint(x: center.x, y: center.y + 2.8))
+            tri.line(to: NSPoint(x: center.x - 2.75, y: center.y - 2.05))
+            tri.line(to: NSPoint(x: center.x + 2.75, y: center.y - 2.05))
+            tri.close()
+            tri.lineJoinStyle = .round
+            tri.lineWidth = 0.7
+            clearShape(tri, extraStroke: 1.9)
+            badgeColor.setFill()
+            badgeColor.setStroke()
+            tri.fill()
+            tri.stroke()
         } else {
+            // Neutral compact cross marks unavailable / error / unknown (never confused with capture).
             let cross = NSBezierPath()
-            cross.lineWidth = 2
-            cross.move(to: NSPoint(x: badge.minX + 1, y: badge.minY + 1)); cross.line(to: NSPoint(x: badge.maxX - 1, y: badge.maxY - 1))
-            cross.move(to: NSPoint(x: badge.minX + 1, y: badge.maxY - 1)); cross.line(to: NSPoint(x: badge.maxX - 1, y: badge.minY + 1))
+            let r: CGFloat = 2.15
+            cross.move(to: NSPoint(x: center.x - r, y: center.y - r))
+            cross.line(to: NSPoint(x: center.x + r, y: center.y + r))
+            cross.move(to: NSPoint(x: center.x - r, y: center.y + r))
+            cross.line(to: NSPoint(x: center.x + r, y: center.y - r))
+            cross.lineCapStyle = .round
+            ctx.saveGState()
+            ctx.setBlendMode(.copy)
+            NSColor.clear.setStroke()
+            cross.lineWidth = 3.1
+            cross.stroke()
+            ctx.restoreGState()
+            badgeColor.setStroke()
+            cross.lineWidth = 1.3
             cross.stroke()
         }
         return true
@@ -948,6 +1036,35 @@ final class DesktopMenu: NSObject {
     private let textWidth: CGFloat
     let qualificationBridge: Bool
 
+    private func menuSymbol(_ name: String) -> NSImage? {
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) else { return nil }
+        image.isTemplate = true
+        return image
+    }
+
+    private func statusSymbol(_ visual: String) -> String {
+        switch visual {
+        case "active": return "record.circle"
+        case "ready": return "circle.dotted"
+        case "partial": return "exclamationmark.triangle"
+        case "error": return "xmark.circle"
+        default: return "checkmark.shield"
+        }
+    }
+
+    private func actionSymbol(_ action: String, protection: DesktopProtection, preferences: DesktopPreferences) -> String? {
+        switch action {
+        case "mic": return protection.microphone == "muted" ? "mic.slash" : "mic"
+        case "camera": return (protection.camera == "owned" || protection.camera == "system_managed") ? "video.slash" : "video"
+        case "pause": return preferences.notifications_paused ? "bell.slash" : "bell"
+        case "profile": return "slider.horizontal.3"
+        case "exit": return "power"
+        default: return nil
+        }
+    }
+
     init(frame: DesktopFrame, consultation: DesktopConsultation) {
         self.consultation = consultation
         let words = DesktopWords(frame.language!)
@@ -1009,9 +1126,11 @@ final class DesktopMenu: NSObject {
         menu.autoenablesItems = false
         let open = NSMenuItem(title: boundedTitle(words.open), action: #selector(showConsultation(_:)), keyEquivalent: "")
         open.target = self
+        open.image = menuSymbol("macwindow")
         menu.addItem(open)
         let status = NSMenuItem(title: boundedTitle(summary.components(separatedBy: .newlines).first ?? summary), action: nil, keyEquivalent: "")
         status.isEnabled = false
+        status.image = menuSymbol(statusSymbol(frame.visual ?? "error"))
         menu.addItem(status)
         menu.addItem(.separator())
         for entry in entries where !["header", "status", "camera_inspect", "autostart"].contains(entry.action) {
@@ -1019,9 +1138,14 @@ final class DesktopMenu: NSObject {
                 menu.addItem(.separator())
                 let about = NSMenuItem(title: boundedTitle(words.about), action: #selector(showAbout(_:)), keyEquivalent: "")
                 about.target = self
+                about.image = menuSymbol("info.circle")
                 menu.addItem(about)
             }
-            menu.addItem(makeRow(entry))
+            let row = makeRow(entry)
+            if let symbol = actionSymbol(entry.action, protection: protection, preferences: preferences) {
+                row.image = menuSymbol(symbol)
+            }
+            menu.addItem(row)
         }
         consultation.update(frame, diagnostic: diagnostic)
     }
@@ -1141,7 +1265,9 @@ private final class DesktopDelegate: NSObject, NSApplicationDelegate {
         button.target = self
         button.action = #selector(clicked(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        button.imagePosition = .imageOnly
         button.toolTip = "MicCamWatch"
+        button.setAccessibilityLabel("MicCamWatch")
         button.image = desktopStatusImage("error")
         desktopDiagnostic("statusItem registered visible=\(item.isVisible) buttonWindow=\(button.window != nil)")
         DispatchQueue.global(qos: .utility).async { [weak self] in self?.readFrames() }
@@ -1206,9 +1332,18 @@ private final class DesktopDelegate: NSObject, NSApplicationDelegate {
               let summary = frame.summary, let visual = frame.visual else {
             desktopEmit(DesktopEvent(kind: "error", error: "invalid desktop state frame")); stop(); return
         }
-        item?.button?.toolTip = summary.components(separatedBy: .newlines).first ?? summary
-        item?.button?.image = desktopStatusImage(visual, monochrome: frame.monochrome ?? false,
-                                                 confirmedCapture: frame.confirmed_capture ?? false)
+        let firstLine = summary.components(separatedBy: .newlines).first ?? summary
+        item?.button?.toolTip = firstLine
+        item?.button?.setAccessibilityLabel("MicCamWatch — \(firstLine)")
+        item?.button?.image = desktopStatusImage(
+            visual,
+            monochrome: frame.monochrome ?? false,
+            confirmedCapture: frame.confirmed_capture ?? false,
+            microphone: frame.overview?.microphone ?? "unknown",
+            camera: frame.overview?.camera ?? "unknown",
+            microphoneMuted: frame.protection?.microphone == "muted",
+            cameraBlocked: frame.protection?.camera == "owned" || frame.protection?.camera == "system_managed"
+        )
         let content = DesktopMenu(frame: frame, consultation: consultation)
         menuContent = content
         if !initialized {

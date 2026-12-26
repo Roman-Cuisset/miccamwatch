@@ -314,24 +314,30 @@ class SnapshotInput {
   bool _discarding = false;
 
   void _chunk(List<int> bytes) {
-    for (final byte in bytes) {
-      if (byte == 10) {
-        if (!_discarding) {
-          final before = session.sequence;
-          session.accept(_pending);
-          if (before != session.sequence) onSnapshot();
-        }
-        _pending.clear();
-        _discarding = false;
-      } else if (!_discarding) {
-        if (_pending.length == maxFrameBytes) {
+    var offset = 0;
+    final length = bytes.length;
+    while (offset < length) {
+      final newline = bytes.indexOf(10, offset);
+      final end = newline == -1 ? length : newline;
+      if (!_discarding) {
+        final chunkLen = end - offset;
+        if (_pending.length + chunkLen > maxFrameBytes) {
           _pending.clear();
           _discarding = true;
           session.fail('Snapshot exceeds byte limit');
-        } else {
-          _pending.add(byte);
+        } else if (chunkLen > 0) {
+          _pending.addAll(offset == 0 && end == length ? bytes : bytes.sublist(offset, end));
         }
       }
+      if (newline == -1) break;
+      if (!_discarding) {
+        final before = session.sequence;
+        session.accept(_pending);
+        if (before != session.sequence) onSnapshot();
+      }
+      _pending.clear();
+      _discarding = false;
+      offset = newline + 1;
     }
   }
   Future<void> close() => _subscription.cancel();
