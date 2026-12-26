@@ -1080,7 +1080,9 @@ final class DesktopMenu: NSObject {
                 (["status", "exit"].contains(entry.action) || !entry.enabled)
                     && (entry.children?.allSatisfy { !$0.enabled } ?? true)
             }
-        textWidth = min(340, max(80, (NSScreen.main?.visibleFrame.width ?? 400) - 60))
+        // Reserve room for native macOS menu chrome plus monochrome SF Symbols
+        // so intrinsic NSMenu width stays within the 400 pt bound across locales.
+        textWidth = min(308, max(80, (NSScreen.main?.visibleFrame.width ?? 400) - 92))
         func flag(_ value: Bool?) -> String { value.map { $0 ? words.yes : words.no } ?? words.noRequest }
         let mic: String
         switch protection.microphone {

@@ -112,6 +112,7 @@ void main() {
         controller.add(wireLine(liveFrame(locale: 'de', platform: 'linux', mode: 'settings_development')));
         await tester.pump();
         await tester.pump();
+        await tester.pump();
         expect(sent.any((m) => m['type'] == 'ready' && m['sequence'] == 1), isTrue);
 
         for (final page in AppPage.values) {
