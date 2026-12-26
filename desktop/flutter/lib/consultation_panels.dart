@@ -380,6 +380,14 @@ class _HistoryPanelState extends State<HistoryPanel> {
                     itemBuilder: (context, i) {
                       final entry = entries[i];
                       final isLast = i == entries.length - 1;
+                      final row = _HistoryRecord(
+                        key: ValueKey('history.entry.$i'),
+                        entry: entry,
+                        localTime: _parseLocalTime(entry.observedAt),
+                        labels: l,
+                        advanced: advanced,
+                        tableMode: tableMode,
+                      );
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           color: c.surface,
@@ -389,18 +397,29 @@ class _HistoryPanelState extends State<HistoryPanel> {
                           border: Border(
                             left: BorderSide(color: c.border),
                             right: BorderSide(color: c.border),
-                            top: i > 0 ? BorderSide(color: c.borderSubtle) : BorderSide.none,
                             bottom: isLast ? BorderSide(color: c.border) : BorderSide.none,
                           ),
                         ),
-                        child: _HistoryRecord(
-                          key: ValueKey('history.entry.$i'),
-                          entry: entry,
-                          localTime: _parseLocalTime(entry.observedAt),
-                          labels: l,
-                          advanced: advanced,
-                          tableMode: tableMode,
-                        ),
+                        child: isLast
+                            ? ClipRRect(
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(McwRadius.card),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                                    row,
+                                  ],
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (i > 0) Divider(color: c.borderSubtle, height: 1),
+                                  row,
+                                ],
+                              ),
                       );
                     },
                   ),
