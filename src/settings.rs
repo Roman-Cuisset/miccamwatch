@@ -435,33 +435,6 @@ fn update_desktop_at(
     Ok(settings)
 }
 
-fn update_saved<T: serde::de::DeserializeOwned + Default + Serialize>(
-    lock_path: &std::path::Path,
-    path: &std::path::Path,
-    change: impl FnOnce(&mut T) -> Result<()>,
-) -> Result<T> {
-    fs::create_dir_all(lock_path.parent().context("settings path has no parent")?)?;
-    let mut options = fs::OpenOptions::new();
-    options.read(true).write(true).create(true).truncate(false);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
-    }
-    // Never remove or atomically replace this file: all writers must lock the
-    // same inode, even while the adjacent settings file is replaced.
-    let lock = options
-        .open(lock_path.with_extension("lock"))
-        .context("cannot open settings lock")?;
-    lock.lock().context("cannot lock settings")?;
-    let mut settings = read_toml(path)?;
-    change(&mut settings)?;
-    save_at(&settings, path)?;
-    Ok(settings)
-}
-
 fn save_at(settings: &impl Serialize, path: &std::path::Path) -> Result<()> {
     let parent = path.parent().context("settings path has no parent")?;
     fs::create_dir_all(parent)?;
@@ -639,7 +612,7 @@ mod tests {
             DesktopTheme::Light,
             DesktopTheme::System,
         ] {
-            update_saved(&path, &desktop_path, |settings: &mut DesktopSettings| {
+            update_desktop_at(&path, &desktop_path, |settings: &mut DesktopSettings| {
                 settings.appearance = DesktopAppearance {
                     theme,
                     advanced: true,
