@@ -594,7 +594,35 @@ fn owned_control(command: &[u8], wait_for_exit: bool) -> Result<Option<String>> 
             && owner.data == current.data,
         "another configuration/data namespace owns the tray; no stop or removal permitted"
     );
-    peer.verify_image(&executable)?;
+    if let Err(error) = peer.verify_image(&executable) {
+        #[cfg(target_os = "macos")]
+        if command == b"open\n" && peer.is_replaced_macos_bundle_mcw(&executable) {
+            eprintln!(
+                "MicCamWatch: stopping replaced resident engine (pid {}) before starting {}",
+                peer.pid(),
+                env!("CARGO_PKG_VERSION")
+            );
+            control_deadline(reader.get_ref(), true)?;
+            reader
+                .get_mut()
+                .write_all(b"stop\n")
+                .context("tray control: stop replaced resident engine")?;
+            let frame = read_frame(&mut reader, 64)
+                .context("tray control: read replaced engine stop acknowledgment")?
+                .context(
+                    "replaced resident engine closed control connection before acknowledgment",
+                )?;
+            let reply =
+                String::from_utf8(frame).context("tray control: decode stop acknowledgment")?;
+            ensure!(
+                reply == "stopped",
+                "replaced resident engine shutdown was not acknowledged: {reply}"
+            );
+            peer.wait_exit(Duration::from_secs(15))?;
+            return Ok(None);
+        }
+        return Err(error);
+    }
     control_deadline(reader.get_ref(), command == b"stop\n")?;
     reader
         .get_mut()
@@ -1551,6 +1579,7 @@ struct MenuContext<'a> {
     overview: &'a DesktopOverview,
 }
 
+#[cfg(test)]
 fn make_view(
     status: (String, &'static str),
     mute: MicrophoneMuteState,
@@ -1559,6 +1588,23 @@ fn make_view(
     lang: Language,
     feedback: &Option<String>,
     context: MenuContext<'_>,
+) -> View {
+    let autostart = crate::autostart::state().map_err(|error| format!("{error:#}"));
+    make_view_with_autostart(
+        status, mute, camera, settings, lang, feedback, context, &autostart,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_view_with_autostart(
+    status: (String, &'static str),
+    mute: MicrophoneMuteState,
+    camera: (bool, Option<&str>),
+    settings: &Settings,
+    lang: Language,
+    feedback: &Option<String>,
+    context: MenuContext<'_>,
+    autostart: &std::result::Result<crate::autostart::AutostartState, String>,
 ) -> View {
     let MenuContext {
         lock,
@@ -1721,13 +1767,12 @@ fn make_view(
         profile
     };
     items.push(profile);
-    let autostart = crate::autostart::state();
     items.push(compact_entry(
         "autostart",
-        match &autostart {
+        match autostart {
             Ok(crate::autostart::AutostartState::Enabled) => text.autostart_on.to_owned(),
             Ok(crate::autostart::AutostartState::Disabled) => text.autostart_off.to_owned(),
-            Err(error) => format!("{}: {error:#}", text.state_unknown),
+            Err(error) => format!("{}: {error}", text.state_unknown),
         },
         autostart.is_ok(),
         &text,
@@ -1791,6 +1836,13 @@ fn make_view(
 /// controls and alerts never depend on the disposable child remaining open.
 #[cfg(feature = "flutter-desktop")]
 use crate::frontends::desktop::session;
+
+#[cfg(feature = "flutter-desktop")]
+#[derive(Default)]
+struct RefreshOutcome {
+    preference_completed: bool,
+    observation_refresh: bool,
+}
 
 #[cfg(feature = "flutter-desktop")]
 struct FlutterFrontend {
@@ -1946,7 +1998,7 @@ impl FlutterFrontend {
         self.presentation.published(Instant::now());
         Ok(())
     }
-    fn refresh(&mut self) -> Result<bool> {
+    fn refresh(&mut self) -> Result<RefreshOutcome> {
         use crate::frontends::desktop::{
             commands::CommandState,
             preferences::{PreferenceWork, PreferenceWorker},
@@ -1955,6 +2007,7 @@ impl FlutterFrontend {
         if let Some(ui) = self.ui.as_mut() {
             ui.poll();
         }
+        let mut outcome = RefreshOutcome::default();
         let mut changed = false;
         if let Some(completion) = self
             .worker
@@ -1970,6 +2023,7 @@ impl FlutterFrontend {
                 }
             }
             changed = true;
+            outcome.preference_completed = true;
         }
         if let Some(command) = self.ui.as_mut().and_then(Supervisor::take_preference) {
             let ticket = command.ticket;
@@ -1995,10 +2049,14 @@ impl FlutterFrontend {
             }
             changed = true;
         }
-        changed |= self
+        let controls_changed = self
             .ui
             .as_mut()
             .is_some_and(Supervisor::take_controls_changed);
+        if controls_changed {
+            changed = true;
+            outcome.observation_refresh = true;
+        }
         let presentation_changed = self
             .ui
             .as_mut()
@@ -2014,7 +2072,7 @@ impl FlutterFrontend {
         if let Some(error) = self.ui.as_mut().and_then(Supervisor::take_error) {
             eprintln!("MicCamWatch Flutter desktop: {error}; native controls remain available");
         }
-        Ok(changed)
+        Ok(outcome)
     }
     fn take_open_failure(&mut self) -> Option<String> {
         self.ui
@@ -2026,6 +2084,11 @@ impl FlutterFrontend {
             .as_ref()
             .is_some_and(crate::frontends::desktop::preferences::PreferenceWorker::is_pending)
             || self.ui.as_ref().is_some_and(|ui| ui.has_pending_work())
+    }
+    fn has_in_flight_preference(&self) -> bool {
+        self.worker
+            .as_ref()
+            .is_some_and(crate::frontends::desktop::preferences::PreferenceWorker::is_pending)
     }
     fn poll_exit(&self) -> bool {
         let ready = !self
@@ -2455,7 +2518,7 @@ fn run_flutter_development(
                     );
                 }
             }
-            frontend.refresh()?;
+            let _ = frontend.refresh()?;
             if frontend.poll_exit() {
                 break;
             }
@@ -2557,9 +2620,327 @@ fn run_flutter_development(
     outcome
 }
 
+enum CollectorCameraState {
+    Observed(crate::privacy::CameraPrivacyState),
+    Error {
+        message: String,
+        #[cfg(target_os = "macos")]
+        inventory_incomplete: bool,
+    },
+}
+
+struct CollectorSettings {
+    profile: PrivacyProfile,
+    mute_on_lock: bool,
+    restore_on_unlock: bool,
+}
+
+enum CollectorCommand {
+    UpdateSettings(CollectorSettings),
+    PollNow {
+        refresh_camera: bool,
+        refresh_autostart: bool,
+    },
+    #[cfg(target_os = "macos")]
+    SetCameraPending(bool),
+    ToggleMic(mpsc::SyncSender<Result<()>>),
+    Shutdown,
+}
+
+struct CollectorReading {
+    snapshot: std::result::Result<Snapshot, String>,
+    observed_at: chrono::DateTime<chrono::Utc>,
+    mute: std::result::Result<MicrophoneMuteState, String>,
+    #[cfg(target_os = "macos")]
+    mute_detail: Option<std::result::Result<String, String>>,
+    camera: Option<CollectorCameraState>,
+    autostart: Option<std::result::Result<crate::autostart::AutostartState, String>>,
+    lock: SessionLockState,
+    lock_error: Option<String>,
+    applied_profile: PrivacyProfile,
+}
+
+struct BackgroundCollector {
+    commands: mpsc::Sender<CollectorCommand>,
+    readings: mpsc::Receiver<CollectorReading>,
+    handle: Option<thread::JoinHandle<Result<()>>>,
+}
+
+impl BackgroundCollector {
+    fn spawn(
+        mut monitor: PlatformMonitor,
+        mut policy: Policy,
+        initial: CollectorSettings,
+        explicit_policy: bool,
+    ) -> Result<Self> {
+        let (cmd_tx, cmd_rx) = mpsc::channel::<CollectorCommand>();
+        let (read_tx, read_rx) = mpsc::sync_channel::<CollectorReading>(4);
+        let perf_diag =
+            std::env::var_os("MCW_PERF_DIAG").as_deref() == Some(std::ffi::OsStr::new("1"));
+        let handle = thread::Builder::new()
+            .name("miccamwatch-unix-collector".into())
+            .spawn(move || -> Result<()> {
+                let filter = Filter {
+                    include_ready: true,
+                    ..Filter::default()
+                };
+                let mut settings = initial;
+                let mut applied_profile = settings.profile;
+                let mut lock_previous = SessionLockState::Unknown;
+                let mut lock_intent = false;
+                let mut lock = SessionLockState::Unknown;
+                #[cfg(target_os = "macos")]
+                let mut camera_pending = false;
+                let mut next_poll = Instant::now();
+                let mut next_camera_poll = Instant::now();
+                let mut next_autostart_poll = Instant::now();
+                let camera_interval = if cfg!(target_os = "macos") {
+                    Duration::from_secs(30)
+                } else {
+                    Duration::from_secs(10)
+                };
+                let autostart_interval = Duration::from_secs(30);
+
+                loop {
+                    let wait = next_poll.saturating_duration_since(Instant::now());
+                    let mut force_poll = false;
+                    let mut force_camera = false;
+                    let mut force_autostart = false;
+                    match cmd_rx.recv_timeout(wait) {
+                        Ok(cmd) => {
+                            let mut commands = vec![cmd];
+                            while let Ok(extra) = cmd_rx.try_recv() {
+                                commands.push(extra);
+                            }
+                            let mut shutdown = false;
+                            for command in commands {
+                                match command {
+                                    CollectorCommand::UpdateSettings(updated) => {
+                                        let profile_changed = updated.profile != settings.profile;
+                                        settings = updated;
+                                        if profile_changed && !explicit_policy {
+                                            force_poll = true;
+                                        }
+                                    }
+                                    CollectorCommand::PollNow {
+                                        refresh_camera,
+                                        refresh_autostart,
+                                    } => {
+                                        force_poll = true;
+                                        force_camera |= refresh_camera;
+                                        force_autostart |= refresh_autostart;
+                                    }
+                                    #[cfg(target_os = "macos")]
+                                    CollectorCommand::SetCameraPending(pending) => {
+                                        camera_pending = pending;
+                                        if pending {
+                                            next_camera_poll = Instant::now();
+                                        }
+                                    }
+                                    CollectorCommand::ToggleMic(reply) => {
+                                        let result = monitor.toggle_microphone_mute();
+                                        let _ = reply.send(result);
+                                        force_poll = true;
+                                    }
+                                    CollectorCommand::Shutdown => {
+                                        shutdown = true;
+                                    }
+                                }
+                            }
+                            if shutdown {
+                                break;
+                            }
+                        }
+                        Err(mpsc::RecvTimeoutError::Timeout) => {}
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+
+                    if !force_poll && Instant::now() < next_poll {
+                        continue;
+                    }
+
+                    let poll_start = Instant::now();
+                    if !explicit_policy && settings.profile != applied_profile {
+                        policy.profile = match settings.profile {
+                            PrivacyProfile::Private => crate::config::Profile::Strict,
+                            PrivacyProfile::Development => crate::config::Profile::Conservative,
+                            PrivacyProfile::Meeting | PrivacyProfile::Balanced => {
+                                crate::config::Profile::Balanced
+                            }
+                        };
+                        monitor.set_policy(policy.clone());
+                        applied_profile = settings.profile;
+                    }
+
+                    let mut lock_error = None;
+                    lock = crate::platform::session_lock_state();
+                    if lock == SessionLockState::Locked
+                        && lock_previous != SessionLockState::Locked
+                        && settings.mute_on_lock
+                    {
+                        lock_intent = true;
+                        #[cfg(target_os = "linux")]
+                        let result = monitor.begin_lock_microphone_mute();
+                        #[cfg(target_os = "macos")]
+                        let result = monitor.begin_lock_mute();
+                        if let Err(error) = result {
+                            lock_error = Some(format!("{error:#}"));
+                        }
+                    } else if lock == SessionLockState::Unlocked
+                        && settings.restore_on_unlock
+                        && ((lock_previous == SessionLockState::Locked && lock_intent)
+                            || lock_previous == SessionLockState::Unknown)
+                    {
+                        #[cfg(target_os = "linux")]
+                        let result = monitor.restore_lock_microphone_mute();
+                        #[cfg(target_os = "macos")]
+                        let result = monitor.restore_lock_mute();
+                        match result {
+                            Ok(()) => lock_intent = false,
+                            Err(error) => lock_error = Some(format!("{error:#}")),
+                        }
+                    }
+                    if lock != SessionLockState::Unknown {
+                        lock_previous = lock;
+                    }
+
+                    let snap_start = Instant::now();
+                    let snapshot = monitor
+                        .snapshot((&filter).into())
+                        .map_err(|error| format!("{error:#}"));
+                    let observed_at = chrono::Utc::now();
+                    let snap_us = snap_start.elapsed().as_micros();
+
+                    let mic_start = Instant::now();
+                    #[cfg(target_os = "macos")]
+                    let (mute, mute_detail) = match monitor.microphone_mute_state_and_detail() {
+                        Ok((state, detail)) => (Ok(state), detail.map(Ok)),
+                        Err(error) => (Err(format!("{error:#}")), None),
+                    };
+                    #[cfg(target_os = "linux")]
+                    let mute = monitor
+                        .microphone_mute_state()
+                        .map_err(|error| format!("{error:#}"));
+                    let mic_us = mic_start.elapsed().as_micros();
+
+                    let now = Instant::now();
+                    let cam_start = Instant::now();
+                    let camera = if force_camera || now >= next_camera_poll {
+                        let next_interval = {
+                            #[cfg(target_os = "macos")]
+                            {
+                                if camera_pending {
+                                    Duration::from_secs(5)
+                                } else {
+                                    camera_interval
+                                }
+                            }
+                            #[cfg(target_os = "linux")]
+                            {
+                                camera_interval
+                            }
+                        };
+                        next_camera_poll = Instant::now() + next_interval;
+                        Some(match crate::privacy::camera_state() {
+                            Ok(state) => CollectorCameraState::Observed(state),
+                            Err(error) => CollectorCameraState::Error {
+                                #[cfg(target_os = "macos")]
+                                inventory_incomplete: error
+                                    .is::<crate::privacy::CameraInventoryIncomplete>(),
+                                message: format!("{error:#}"),
+                            },
+                        })
+                    } else {
+                        None
+                    };
+                    let cam_us = cam_start.elapsed().as_micros();
+
+                    let auto_start = Instant::now();
+                    let autostart = if force_autostart || now >= next_autostart_poll {
+                        next_autostart_poll = Instant::now() + autostart_interval;
+                        Some(crate::autostart::state().map_err(|error| format!("{error:#}")))
+                    } else {
+                        None
+                    };
+                    let auto_us = auto_start.elapsed().as_micros();
+
+                    if perf_diag {
+                        eprintln!(
+                            "MCW_PERF event=collector_poll total_us={} snapshot_us={} mic_us={} camera_us={} autostart_us={} polled_camera={} polled_autostart={}",
+                            poll_start.elapsed().as_micros(),
+                            snap_us,
+                            mic_us,
+                            cam_us,
+                            auto_us,
+                            camera.is_some(),
+                            autostart.is_some(),
+                        );
+                    }
+
+                    next_poll = Instant::now() + INTERVAL;
+
+                    let reading = CollectorReading {
+                        snapshot,
+                        observed_at,
+                        mute,
+                        #[cfg(target_os = "macos")]
+                        mute_detail,
+                        camera,
+                        autostart,
+                        lock,
+                        lock_error,
+                        applied_profile,
+                    };
+                    match read_tx.try_send(reading) {
+                        Ok(()) | Err(mpsc::TrySendError::Full(_)) => {}
+                        Err(mpsc::TrySendError::Disconnected(_)) => break,
+                    }
+                }
+
+                // Unknown or still-locked sessions never justify restoring lock-owned controls.
+                // Manual operations invalidate stale lock restoration inside the platform monitor.
+                if lock == SessionLockState::Unlocked && lock_intent && settings.restore_on_unlock {
+                    #[cfg(target_os = "linux")]
+                    {
+                        monitor.restore_lock_microphone_mute()?;
+                    }
+                    #[cfg(target_os = "macos")]
+                    {
+                        monitor.restore_lock_mute()?;
+                    }
+                }
+                Ok(())
+            })
+            .context("start native background collector")?;
+        Ok(Self {
+            commands: cmd_tx,
+            readings: read_rx,
+            handle: Some(handle),
+        })
+    }
+
+    fn shutdown(&mut self) -> Result<()> {
+        let _ = self.commands.send(CollectorCommand::Shutdown);
+        if let Some(handle) = self.handle.take() {
+            handle
+                .join()
+                .map_err(|_| anyhow::anyhow!("native background collector panicked"))??;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for BackgroundCollector {
+    fn drop(&mut self) {
+        if self.handle.is_some() {
+            let _ = self.shutdown();
+        }
+    }
+}
+
 pub fn run_tray(
-    mut monitor: PlatformMonitor,
-    mut policy: Policy,
+    monitor: PlatformMonitor,
+    policy: Policy,
     lang: Language,
     mut settings: Settings,
     explicit_policy: bool,
@@ -2579,7 +2960,8 @@ pub fn run_tray(
     let mut inspection = CameraInspectionWorker::default();
     #[cfg(target_os = "macos")]
     let mut overview = DesktopOverview::default();
-    let initial = make_view(
+    let mut autostart_state = crate::autostart::state().map_err(|error| format!("{error:#}"));
+    let initial = make_view_with_autostart(
         (words(lang).degraded.to_owned(), "error"),
         MicrophoneMuteState::Unavailable,
         (false, Some(words(lang).degraded)),
@@ -2595,6 +2977,7 @@ pub fn run_tray(
             #[cfg(target_os = "macos")]
             overview: &overview,
         },
+        &autostart_state,
     );
     #[cfg(target_os = "linux")]
     let mut host = DesktopHost::start(sender, lifecycle.ready.clone(), initial)?;
@@ -2616,6 +2999,16 @@ pub fn run_tray(
         // not wait for the first potentially slow device/privacy observation.
         host.show_window()?;
     }
+    let mut collector = BackgroundCollector::spawn(
+        monitor,
+        policy,
+        CollectorSettings {
+            profile: settings.profile,
+            mute_on_lock: settings.mute_on_lock,
+            restore_on_unlock: settings.restore_on_unlock,
+        },
+        explicit_policy,
+    )?;
     let mut tracker = TransitionTracker::default();
     let mut dispatcher = EventDispatcher::new(
         lang,
@@ -2626,18 +3019,10 @@ pub fn run_tray(
         settings.sound_enabled,
         settings.history_enabled,
     )?;
-    let filter = Filter {
-        include_ready: true,
-        ..Filter::default()
-    };
-    let mut applied_profile = settings.profile;
-    let mut lock_previous = SessionLockState::Unknown;
-    let mut lock_intent = false;
     let mut action_error = false;
     let mut summary = words(lang).degraded.to_owned();
     let mut visual = "error";
     let mut confirmed_capture = false;
-    let mut next_poll = Instant::now();
     #[cfg(feature = "flutter-desktop")]
     let mut update_schedule = crate::release_updates::Schedule::new();
     let mut mute = MicrophoneMuteState::Unavailable;
@@ -2650,6 +3035,9 @@ pub fn run_tray(
     let mut requested = [None; 2];
     #[cfg(all(target_os = "linux", not(feature = "flutter-desktop")))]
     let mut show_initial_window = initial_window;
+    let mut next_settings_sync = Instant::now() + INTERVAL;
+    let mut settings_error: Option<String> = None;
+
     let outcome = (|| -> Result<()> {
         loop {
             if lifecycle.stop.load(Ordering::Acquire) {
@@ -2661,10 +3049,19 @@ pub fn run_tray(
                 break;
             }
             host.check()?;
+            let mut view_dirty = false;
+            let mut sync_settings_now = false;
             #[cfg(feature = "flutter-desktop")]
             {
-                if flutter.refresh()? {
-                    next_poll = Instant::now();
+                let refresh = flutter.refresh()?;
+                if refresh.preference_completed {
+                    sync_settings_now = true;
+                }
+                if refresh.observation_refresh {
+                    let _ = collector.commands.send(CollectorCommand::PollNow {
+                        refresh_camera: true,
+                        refresh_autostart: true,
+                    });
                 }
                 if flutter.poll_exit() {
                     break;
@@ -2679,14 +3076,14 @@ pub fn run_tray(
                         feedback = Some(format!("{}: {error:#}", words(lang).failed));
                         action_error = true;
                     }
-                    next_poll = Instant::now();
+                    view_dirty = true;
                 }
             }
             #[cfg(target_os = "linux")]
             if let Some(error) = host.take_window_error() {
                 feedback = Some(format!("{}: {error}", words(lang).failed));
                 action_error = true;
-                next_poll = Instant::now();
+                view_dirty = true;
             }
             if lifecycle.open_requested.swap(false, Ordering::AcqRel) {
                 #[cfg(feature = "flutter-desktop")]
@@ -2697,15 +3094,26 @@ pub fn run_tray(
                     feedback = Some(format!("{}: {error:#}", words(lang).failed));
                     action_error = true;
                 }
-                next_poll = Instant::now();
+                view_dirty = true;
             }
             #[cfg(target_os = "macos")]
             if inspection.poll() {
                 // Diagnostic completion never changes controls or manual action feedback.
-                next_poll = Instant::now();
+                view_dirty = true;
             }
-            if Instant::now() >= next_poll {
-                let settings_error = match Settings::load() {
+
+            if sync_settings_now || Instant::now() >= next_settings_sync {
+                next_settings_sync = Instant::now() + INTERVAL;
+                let prev_profile = settings.profile;
+                let prev_mute_on_lock = settings.mute_on_lock;
+                let prev_restore_on_unlock = settings.restore_on_unlock;
+                let prev_monochrome = settings.desktop.monochrome_icons;
+                let prev_paused = settings.notifications_paused();
+                let prev_notifications = settings.notifications_enabled;
+                let prev_sound = settings.sound_enabled;
+                let prev_history = settings.history_enabled;
+                let prev_err = settings_error.clone();
+                settings_error = match Settings::load() {
                     Ok(mut current) => {
                         let desktop_error = match Settings::load_desktop() {
                             Ok(desktop) => {
@@ -2722,68 +3130,48 @@ pub fn run_tray(
                     Err(error) => Some(format!("{error:#}")),
                 };
                 dispatcher.preferences(settings.sound_enabled, settings.history_enabled);
-                if !explicit_policy && settings.profile != applied_profile {
-                    // An explicit --config remains authoritative across preference changes.
-                    policy.profile = match settings.profile {
-                        PrivacyProfile::Private => crate::config::Profile::Strict,
-                        PrivacyProfile::Development => crate::config::Profile::Conservative,
-                        PrivacyProfile::Meeting | PrivacyProfile::Balanced => {
-                            crate::config::Profile::Balanced
-                        }
-                    };
-                    monitor.set_policy(policy.clone());
-                    applied_profile = settings.profile;
+                if settings.profile != prev_profile
+                    || settings.mute_on_lock != prev_mute_on_lock
+                    || settings.restore_on_unlock != prev_restore_on_unlock
+                {
+                    let _ = collector.commands.send(CollectorCommand::UpdateSettings(
+                        CollectorSettings {
+                            profile: settings.profile,
+                            mute_on_lock: settings.mute_on_lock,
+                            restore_on_unlock: settings.restore_on_unlock,
+                        },
+                    ));
+                }
+                if settings.profile != prev_profile
+                    || settings.desktop.monochrome_icons != prev_monochrome
+                    || settings.notifications_paused() != prev_paused
+                    || settings.notifications_enabled != prev_notifications
+                    || settings.sound_enabled != prev_sound
+                    || settings.history_enabled != prev_history
+                    || settings_error != prev_err
+                {
+                    view_dirty = true;
+                }
+            }
+
+            while let Ok(reading) = collector.readings.try_recv() {
+                lock = reading.lock;
+                if let Some(error) = reading.lock_error {
+                    feedback = Some(format!("{}: {error}", words(lang).failed));
+                    action_error = true;
                 }
                 #[cfg(feature = "flutter-desktop")]
                 {
-                    flutter.applied_profile = (!explicit_policy).then_some(applied_profile);
+                    flutter.applied_profile = (!explicit_policy).then_some(reading.applied_profile);
                 }
-                lock = crate::platform::session_lock_state();
-                if lock == SessionLockState::Locked
-                    && lock_previous != SessionLockState::Locked
-                    && settings.mute_on_lock
-                {
-                    // The monitor persists the intent before any mutation, including partial failures.
-                    lock_intent = true;
-                    #[cfg(target_os = "linux")]
-                    let result = monitor.begin_lock_microphone_mute();
-                    #[cfg(target_os = "macos")]
-                    let result = monitor.begin_lock_mute();
-                    if let Err(error) = result {
-                        feedback = Some(format!("{}: {error:#}", words(lang).failed));
-                        action_error = true;
-                    }
-                } else if lock == SessionLockState::Unlocked
-                    && settings.restore_on_unlock
-                    && ((lock_previous == SessionLockState::Locked && lock_intent)
-                        || lock_previous == SessionLockState::Unknown)
-                {
-                    #[cfg(target_os = "linux")]
-                    let result = monitor.restore_lock_microphone_mute();
-                    #[cfg(target_os = "macos")]
-                    let result = monitor.restore_lock_mute();
-                    match result {
-                        Ok(()) => lock_intent = false,
-                        Err(error) => {
-                            feedback = Some(format!("{}: {error:#}", words(lang).failed));
-                            action_error = true;
-                        }
-                    }
-                }
-                // An unknown probe is never an unlock and does not discard a known lock.
-                if lock != SessionLockState::Unknown {
-                    lock_previous = lock;
-                }
-                match monitor.snapshot((&filter).into()) {
+                match reading.snapshot {
                     Ok(snapshot) => {
                         #[cfg(feature = "flutter-desktop")]
                         flutter.enforcement.observe(&snapshot);
-                        #[cfg(feature = "flutter-desktop")]
-                        let observed_at = chrono::Utc::now();
                         #[cfg(target_os = "macos")]
                         {
                             overview =
-                                DesktopOverview::from_snapshot(&snapshot, chrono::Utc::now());
+                                DesktopOverview::from_snapshot(&snapshot, reading.observed_at);
                         }
                         #[cfg(target_os = "linux")]
                         host.observe(Some(&snapshot));
@@ -2796,13 +3184,13 @@ pub fn run_tray(
                             .iter()
                             .any(|access| access.activity == Activity::Active);
                         #[cfg(feature = "flutter-desktop")]
-                        flutter.observe(Ok(snapshot), observed_at);
+                        flutter.observe(Ok(snapshot), reading.observed_at);
                     }
                     Err(error) => {
                         #[cfg(feature = "flutter-desktop")]
                         flutter.enforcement.observation_gap();
                         #[cfg(feature = "flutter-desktop")]
-                        flutter.observe(Err(format!("{error:#}")), chrono::Utc::now());
+                        flutter.observe(Err(error.clone()), reading.observed_at);
                         #[cfg(target_os = "macos")]
                         {
                             overview = DesktopOverview::default();
@@ -2812,34 +3200,31 @@ pub fn run_tray(
                         tracker.observation_gap();
                         visual = "error";
                         confirmed_capture = false;
-                        summary = format!("{}: {error:#}", words(lang).degraded);
+                        summary = format!("{}: {error}", words(lang).degraded);
                     }
                 }
-                match monitor.microphone_mute_state() {
+                match reading.mute {
                     Ok(state) => mute = state,
                     Err(error) => {
                         mute = MicrophoneMuteState::Unavailable;
-                        let _ = write!(summary, "\n\n{}: {error:#}", words(lang).unavailable);
+                        let _ = write!(summary, "\n\n{}: {error}", words(lang).unavailable);
                         if visual != "error" {
                             visual = "partial";
                         }
                     }
                 }
                 #[cfg(target_os = "macos")]
-                if matches!(
-                    mute,
-                    MicrophoneMuteState::Unavailable | MicrophoneMuteState::Mixed
-                ) {
-                    match monitor.microphone_control_detail() {
+                if let Some(detail) = reading.mute_detail {
+                    match detail {
                         Ok(detail) => {
                             let _ = write!(summary, "\n\n{detail}");
                         }
                         Err(error) => {
-                            let _ = write!(summary, "\n\n{}: {error:#}", words(lang).unavailable);
+                            let _ = write!(summary, "\n\n{}: {error}", words(lang).unavailable);
                         }
                     }
                 }
-                if let Some(error) = settings_error {
+                if let Some(error) = &settings_error {
                     let _ = write!(
                         summary,
                         "\n\nSettings — {}: {error}",
@@ -2847,40 +3232,62 @@ pub fn run_tray(
                     );
                     visual = "error";
                 }
-                #[cfg(target_os = "linux")]
-                match crate::privacy::camera_state() {
-                    Ok(state) => {
-                        // Mixed/stale ownership still offers explicit restoration.
-                        camera_blocked = state != crate::privacy::CameraPrivacyState::Allowed;
-                        inspection.ui.system_managed =
-                            state == crate::privacy::CameraPrivacyState::SystemManaged;
-                        camera_error = None;
-                    }
-                    Err(error) => {
-                        camera_error = Some(format!("{error:#}"));
-                    }
-                }
-                #[cfg(target_os = "macos")]
-                match crate::privacy::camera_state() {
-                    Ok(state) => {
-                        camera_blocked = state == crate::privacy::CameraPrivacyState::Blocked;
-                        inspection.observe_passive_state(state);
-                        camera_error = None;
-                        if camera_pending_target == Some(camera_blocked) {
-                            camera_pending_target = None;
-                            feedback = Some(words(lang).done.to_owned());
-                            action_error = false;
+                if let Some(camera) = reading.camera {
+                    #[cfg(target_os = "linux")]
+                    match camera {
+                        CollectorCameraState::Observed(state) => {
+                            camera_blocked = state != crate::privacy::CameraPrivacyState::Allowed;
+                            inspection.ui.system_managed =
+                                state == crate::privacy::CameraPrivacyState::SystemManaged;
+                            camera_error = None;
+                        }
+                        CollectorCameraState::Error { message } => {
+                            camera_error = Some(message);
                         }
                     }
-                    Err(error) => {
-                        inspection.ui.inventory_incomplete =
-                            error.is::<crate::privacy::CameraInventoryIncomplete>();
-                        camera_error = Some(format!("{error:#}"));
+                    #[cfg(target_os = "macos")]
+                    match camera {
+                        CollectorCameraState::Observed(state) => {
+                            camera_blocked = state == crate::privacy::CameraPrivacyState::Blocked;
+                            inspection.observe_passive_state(state);
+                            camera_error = None;
+                            if camera_pending_target == Some(camera_blocked) {
+                                camera_pending_target = None;
+                                let _ = collector
+                                    .commands
+                                    .send(CollectorCommand::SetCameraPending(false));
+                                feedback = Some(words(lang).done.to_owned());
+                                action_error = false;
+                            }
+                        }
+                        CollectorCameraState::Error {
+                            message,
+                            inventory_incomplete,
+                        } => {
+                            inspection.ui.inventory_incomplete = inventory_incomplete;
+                            camera_error = Some(message);
+                        }
                     }
                 }
-                next_poll = Instant::now() + INTERVAL;
+                if let Some(state) = reading.autostart {
+                    autostart_state = state;
+                }
+                #[cfg(feature = "flutter-desktop")]
+                flutter.publish()?;
+                view_dirty = true;
+                #[cfg(all(target_os = "linux", not(feature = "flutter-desktop")))]
+                if show_initial_window {
+                    if let Err(error) = host.show_window() {
+                        feedback = Some(format!("{}: {error:#}", words(lang).failed));
+                        action_error = true;
+                    }
+                    show_initial_window = false;
+                }
+            }
+
+            if view_dirty {
                 host.update(
-                    make_view(
+                    make_view_with_autostart(
                         (summary.clone(), if action_error { "error" } else { visual }),
                         mute,
                         (camera_blocked, camera_error.as_deref()),
@@ -2896,25 +3303,54 @@ pub fn run_tray(
                             #[cfg(target_os = "macos")]
                             overview: &overview,
                         },
+                        &autostart_state,
                     )
                     .with_confirmed_capture(confirmed_capture),
                 )?;
-                #[cfg(all(target_os = "linux", not(feature = "flutter-desktop")))]
-                if show_initial_window {
-                    if let Err(error) = host.show_window() {
-                        feedback = Some(format!("{}: {error:#}", words(lang).failed));
-                        action_error = true;
-                        next_poll = Instant::now();
-                    }
-                    show_initial_window = false;
-                }
             }
-            match actions.recv_timeout(Duration::from_millis(100)) {
+
+            let wait_timeout = {
+                #[cfg(feature = "flutter-desktop")]
+                {
+                    if flutter.has_in_flight_preference() || flutter.has_pending_work() {
+                        Duration::from_millis(2)
+                    } else if flutter.attached() {
+                        Duration::from_millis(10)
+                    } else {
+                        Duration::from_millis(50)
+                    }
+                }
+                #[cfg(not(feature = "flutter-desktop"))]
+                {
+                    Duration::from_millis(50)
+                }
+            };
+            match actions.recv_timeout(wait_timeout) {
                 Ok(Command::Exit) => {
                     #[cfg(feature = "flutter-desktop")]
                     if flutter.has_pending_work() {
                         feedback = Some("Finish the accepted native operation before exiting; nothing was cancelled.".into());
-                        next_poll = Instant::now();
+                        host.update(
+                            make_view_with_autostart(
+                                (summary.clone(), if action_error { "error" } else { visual }),
+                                mute,
+                                (camera_blocked, camera_error.as_deref()),
+                                &settings,
+                                lang,
+                                &feedback,
+                                MenuContext {
+                                    lock,
+                                    explicit_policy,
+                                    inspection: &inspection.ui,
+                                    #[cfg(target_os = "macos")]
+                                    requested,
+                                    #[cfg(target_os = "macos")]
+                                    overview: &overview,
+                                },
+                                &autostart_state,
+                            )
+                            .with_confirmed_capture(confirmed_capture),
+                        )?;
                         continue;
                     }
                     break;
@@ -2933,7 +3369,6 @@ pub fn run_tray(
                             feedback = Some(format!("{}: {error:#}", words(lang).failed));
                             action_error = true;
                         }
-                        next_poll = Instant::now();
                         continue;
                     }
                     #[cfg(target_os = "linux")]
@@ -2944,7 +3379,6 @@ pub fn run_tray(
                             words(lang).unavailable
                         ));
                         action_error = true;
-                        next_poll = Instant::now();
                         continue;
                     }
                     #[cfg(target_os = "macos")]
@@ -2953,13 +3387,17 @@ pub fn run_tray(
                             inspection.ui.detail =
                                 Some(format!("Read-only camera inspection failed: {error:#}"));
                         }
-                        next_poll = Instant::now();
                         continue;
                     }
                     #[cfg(target_os = "macos")]
-                    if !matches!(command, Command::Camera) {
+                    if !matches!(command, Command::Camera) && camera_pending_target.is_some() {
                         camera_pending_target = None;
+                        let _ = collector
+                            .commands
+                            .send(CollectorCommand::SetCameraPending(false));
                     }
+                    let mut poll_camera = false;
+                    let mut poll_autostart = false;
                     let result: Result<()> = (|| {
                         match command {
                             Command::Status => unreachable!(),
@@ -2972,16 +3410,30 @@ pub fn run_tray(
                                 {
                                     host.requested[0] = Some(mute != MicrophoneMuteState::Muted);
                                 }
-                                monitor.toggle_microphone_mute()?;
+                                let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+                                collector
+                                    .commands
+                                    .send(CollectorCommand::ToggleMic(reply_tx))
+                                    .context("background collector unavailable")?;
+                                reply_rx
+                                    .recv_timeout(Duration::from_secs(15))
+                                    .context("microphone toggle timed out")??;
                             }
                             Command::Camera => {
+                                poll_camera = true;
                                 #[cfg(target_os = "macos")]
                                 {
                                     camera_pending_target = Some(!camera_blocked);
+                                    let _ = collector
+                                        .commands
+                                        .send(CollectorCommand::SetCameraPending(true));
                                     requested[1] = Some(!camera_blocked);
                                     camera_blocked = crate::privacy::toggle_camera()?
                                         == crate::privacy::CameraPrivacyState::Blocked;
                                     camera_pending_target = None;
+                                    let _ = collector
+                                        .commands
+                                        .send(CollectorCommand::SetCameraPending(false));
                                 }
                                 #[cfg(target_os = "linux")]
                                 {
@@ -3011,23 +3463,37 @@ pub fn run_tray(
                             | Command::HistoryEnable
                             | Command::HistoryDisable => {
                                 settings = select_desktop_preference(command)?;
+                                dispatcher
+                                    .preferences(settings.sound_enabled, settings.history_enabled);
                             }
                             Command::ProfileBalanced
                             | Command::ProfilePrivate
                             | Command::ProfileMeeting
                             | Command::ProfileDevelopment => {
                                 settings = select_profile(command, explicit_policy, lang)?;
+                                let _ = collector.commands.send(CollectorCommand::UpdateSettings(
+                                    CollectorSettings {
+                                        profile: settings.profile,
+                                        mute_on_lock: settings.mute_on_lock,
+                                        restore_on_unlock: settings.restore_on_unlock,
+                                    },
+                                ));
                             }
                             #[cfg(target_os = "macos")]
                             Command::CameraInspect => unreachable!(),
-                            Command::Autostart => match crate::autostart::state()? {
-                                crate::autostart::AutostartState::Enabled => {
-                                    crate::autostart::disable()?
+                            Command::Autostart => {
+                                poll_autostart = true;
+                                match crate::autostart::state()? {
+                                    crate::autostart::AutostartState::Enabled => {
+                                        crate::autostart::disable()?
+                                    }
+                                    crate::autostart::AutostartState::Disabled => {
+                                        crate::autostart::enable()?
+                                    }
                                 }
-                                crate::autostart::AutostartState::Disabled => {
-                                    crate::autostart::enable()?
-                                }
-                            },
+                                autostart_state =
+                                    crate::autostart::state().map_err(|error| format!("{error:#}"));
+                            }
                             Command::Exit => unreachable!(),
                         }
                         Ok(())
@@ -3042,9 +3508,14 @@ pub fn run_tray(
                             action_error = true;
                         }
                     }
-                    next_poll = Instant::now();
+                    if poll_camera || poll_autostart {
+                        let _ = collector.commands.send(CollectorCommand::PollNow {
+                            refresh_camera: poll_camera,
+                            refresh_autostart: poll_autostart,
+                        });
+                    }
                     host.update(
-                        make_view(
+                        make_view_with_autostart(
                             (summary.clone(), if action_error { "error" } else { visual }),
                             mute,
                             (camera_blocked, camera_error.as_deref()),
@@ -3060,6 +3531,7 @@ pub fn run_tray(
                                 #[cfg(target_os = "macos")]
                                 overview: &overview,
                             },
+                            &autostart_state,
                         )
                         .with_confirmed_capture(confirmed_capture),
                     )?;
@@ -3075,21 +3547,7 @@ pub fn run_tray(
     lifecycle.ready.store(false, Ordering::Release);
     #[cfg(feature = "flutter-desktop")]
     flutter.finish();
-    // Unknown or still-locked sessions never justify restoring lock-owned controls.
-    // Manual operations invalidate stale lock restoration inside the platform monitor.
-    let restore = if lock == SessionLockState::Unlocked && lock_intent && settings.restore_on_unlock
-    {
-        #[cfg(target_os = "linux")]
-        {
-            monitor.restore_lock_microphone_mute()
-        }
-        #[cfg(target_os = "macos")]
-        {
-            monitor.restore_lock_mute()
-        }
-    } else {
-        Ok(())
-    };
+    let restore = collector.shutdown();
     let shutdown = host.shutdown();
     let result = outcome.and(restore).and(shutdown);
     lifecycle
@@ -3454,6 +3912,7 @@ struct DesktopHost {
     stdin: Arc<DesktopInput>,
     events: Receiver<Result<DesktopEvent>>,
     ready: Arc<AtomicBool>,
+    last_frame: Option<Vec<u8>>,
 }
 #[cfg(target_os = "macos")]
 impl DesktopHost {
@@ -3519,6 +3978,7 @@ impl DesktopHost {
             stdin: input,
             events,
             ready,
+            last_frame: None,
         };
         host.update(view)?;
         match host
@@ -3544,7 +4004,11 @@ impl DesktopHost {
             "bounded desktop projection exceeded frame budget"
         );
         frame.push(b'\n');
+        if self.last_frame.as_deref() == Some(frame.as_slice()) {
+            return Ok(());
+        }
         self.stdin.write(&frame)?;
+        self.last_frame = Some(frame);
         Ok(())
     }
     fn show_window(&mut self) -> Result<()> {

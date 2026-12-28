@@ -21,6 +21,7 @@ import 'session_panel.dart';
 import 'app_names.dart';
 import 'm3_panels.dart';
 import 'observation_view.dart';
+import 'perf_diagnostics.dart';
 import 'rules_panel.dart';
 import 'theme/design_tokens.dart';
 import 'theme/mcw_theme.dart';
@@ -141,6 +142,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
               'reason': error is FormatException ? error.message : error.runtimeType.toString(),
             })}')
         : null,
+    onDecoded: (bytes, decodeUs) {
+      if (PerfDiagnostics.instance.active) {
+        PerfDiagnostics.instance.recordSnapshotDecode(bytes: bytes, decodeUs: decodeUs);
+      }
+    },
   );
   late final wire.SnapshotInput input;
   late final MicrophoneCommandClient microphoneCommands;
@@ -152,6 +158,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       widget.dark == null ? widget.initialTheme : (widget.dark! ? 'dark' : 'light');
   late bool? windowsAppsDark = widget.windowsAppsDark;
   bool _explicitThemeChanged = false;
+  ({String theme, bool advanced, String lastPage, bool onboardingSeen})? _optimisticAppearance;
+  ({String theme, bool advanced, String lastPage, bool onboardingSeen})? _queuedAppearance;
+  ThemeSwitchTrace? _queuedThemeTrace;
+  bool? _lastPlatformDark;
+  Object? _lastNonLiveSignature;
   bool _sidebarCollapsed = false;
   bool _windowMaximized = false;
   _SettingsTab _settingsTab = _SettingsTab.all;
@@ -267,6 +278,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PerfDiagnostics.instance.maybeAutoStart();
+    _lastPlatformDark = dark;
     if (Platform.isWindows) {
       window.setMethodCallHandler((call) async {
         if (call.method == 'systemAppsDark' && call.arguments is bool) {
@@ -354,38 +367,73 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
 
   void _changed() {
     if (!mounted || closing) return;
+    final snapshot = session.snapshot;
+    if (snapshot != null) {
+      PerfDiagnostics.instance.updateContext(
+        engineVersion: snapshot.engine['version'] as String?,
+        platform: snapshot.engine['platform'] as String?,
+        engineMode: snapshot.engine['mode'] as String?,
+      );
+    }
     microphoneCommands.update(
-      session.snapshot?.controls ?? const <String, dynamic>{},
+      snapshot?.controls ?? const <String, dynamic>{},
       session.sequence ?? 0,
       session.transportLive,
     );
     preferenceCommands.update(
-      session.snapshot?.preferences ?? const PreferenceView.unavailable(),
-      session.snapshot?.controls['session'] as String? ?? '',
+      snapshot?.preferences ?? const PreferenceView.unavailable(),
+      snapshot?.controls['session'] as String? ?? '',
       session.sequence ?? 0,
       session.transportLive,
     );
+    PerfDiagnostics.instance.observePreferenceOutcome(
+      commandId: preferenceCommands.pendingId ?? snapshot?.preferences.command?.id,
+      state: preferenceCommands.state,
+      pending: preferenceCommands.pending,
+    );
     consultation.update(
-      session.snapshot?.consultation ?? const ConsultationView.unavailable(),
-      session.snapshot?.controls['session'] as String? ?? '',
+      snapshot?.consultation ?? const ConsultationView.unavailable(),
+      snapshot?.controls['session'] as String? ?? '',
       session.sequence ?? 0,
       session.transportLive,
-      operational: session.snapshot?.engine['mode'] == 'operational',
+      operational: snapshot?.engine['mode'] == 'operational',
     );
     final values = preferenceCommands.view?.values;
     final appearance = values?.desktopAppearance;
     if (values != null && appearance == null) advanced = true;
     if (appearance != null) {
       final previouslyDark = dark;
-      if (!preferenceCommands.pending &&
-          (session.snapshot?.engine['mode'] == 'operational' ||
+      if (!preferenceCommands.pending) {
+        if (_queuedAppearance != null &&
+            preferenceCommands.canChange(PreferenceKey.desktopAppearance)) {
+          final queued = _queuedAppearance!;
+          final queuedTrace = _queuedThemeTrace;
+          _queuedAppearance = null;
+          _queuedThemeTrace = null;
+          _optimisticAppearance = queued;
+          final sent = preferenceCommands.request(PreferenceKey.desktopAppearance, queued);
+          final commandId = preferenceCommands.pendingId;
+          if (queuedTrace != null) {
+            unawaited(sent.whenComplete(() {
+              PerfDiagnostics.instance.markThemeIpcSent(queuedTrace, commandId: commandId);
+            }));
+          } else {
+            unawaited(sent);
+          }
+        } else {
+          // Reconcile local optimistic state with authoritative persisted state
+          // (confirms success and cleanly rolls back failed/rejected writes).
+          _optimisticAppearance = null;
+          if (snapshot?.engine['mode'] == 'operational' ||
               widget.initialTheme == 'system' ||
-              _explicitThemeChanged)) {
-        themeMode = appearance.theme;
-      }
-      advanced = appearance.advanced;
-      if (!advanced && _settingsTab == _SettingsTab.advanced) {
-        _settingsTab = _SettingsTab.all;
+              _explicitThemeChanged) {
+            themeMode = appearance.theme;
+          }
+          advanced = appearance.advanced;
+          if (!advanced && _settingsTab == _SettingsTab.advanced) {
+            _settingsTab = _SettingsTab.all;
+          }
+        }
       }
       if (!restoredPage) {
         restoredPage = true;
@@ -393,10 +441,36 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         page = pendingPage ?? (_pageAvailable(savedPage) ? savedPage : AppPage.overview);
       }
       if (previouslyDark != dark || (Platform.isMacOS && _frameMode != themeMode)) {
-        unawaited(_frameTheme());
+        _scheduleFrameTheme();
       }
       _savePage();
       _loadCurrentPage();
+    }
+    if (ready &&
+        (page == AppPage.history || page == AppPage.settings || page == AppPage.about)) {
+      final sig = (
+        session.state,
+        session.error,
+        session.transportLive,
+        session.sequence == 0,
+        snapshot?.locale,
+        snapshot?.engine['version'],
+        snapshot?.engine['state'],
+        snapshot?.engine['mode'],
+        snapshot?.engine['platform'],
+        themeMode,
+        dark,
+        advanced,
+        preferenceCommands.pending,
+        preferenceCommands.state,
+        preferenceCommands.view?.writable,
+        preferenceCommands.view?.values?.monochromeIcons,
+        preferenceCommands.view?.values?.desktopAppearance?.onboardingSeen,
+      );
+      if (sig == _lastNonLiveSignature) return;
+      _lastNonLiveSignature = sig;
+    } else {
+      _lastNonLiveSignature = null;
     }
     setState(() {});
   }
@@ -430,8 +504,11 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   @override
   void didChangePlatformBrightness() {
     if (themeMode == 'system' && windowsAppsDark == null) {
+      final currentDark = dark;
+      if (_lastPlatformDark == currentDark) return;
+      _lastPlatformDark = currentDark;
       setState(() {});
-      unawaited(_frameTheme());
+      _scheduleFrameTheme();
     }
   }
 
@@ -440,8 +517,19 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     windowsAppsDark = value;
     if (themeMode == 'system') {
       setState(() {});
-      unawaited(_frameTheme());
+      _scheduleFrameTheme();
     }
+  }
+
+  void _scheduleFrameTheme() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !closing) unawaited(_frameTheme());
+    });
+  }
+
+  bool get _canEditAppearance {
+    final reason = preferenceCommands.disabledReasonFor(PreferenceKey.desktopAppearance);
+    return reason == null || reason == 'busy';
   }
 
   Future<void> _frameTheme() async {
@@ -462,6 +550,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
 
   void _selectPage(AppPage destination) {
     if (page == destination) return;
+    _lastNonLiveSignature = null;
     setState(() {
       page = destination;
       pendingPage = destination;
@@ -501,7 +590,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
 
   void _savePage() {
     final destination = pendingPage;
-    if (destination == null || !preferenceCommands.canChange(PreferenceKey.desktopAppearance)) {
+    if (destination == null || !_canEditAppearance) {
       return;
     }
     pendingPage = null;
@@ -515,24 +604,74 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     bool? onboardingSeen,
   }) {
     final known = preferenceCommands.view?.values?.desktopAppearance;
-    if (known == null || !preferenceCommands.canChange(PreferenceKey.desktopAppearance)) {
+    if (known == null || !_canEditAppearance) {
       return;
     }
+    final trace = theme == null
+        ? null
+        : PerfDiagnostics.instance.beginThemeSwitch(
+            fromTheme: themeMode,
+            toTheme: theme,
+          );
+    final base = _queuedAppearance ??
+        _optimisticAppearance ??
+        (
+          theme: known.theme,
+          advanced: known.advanced,
+          lastPage: known.lastPage,
+          onboardingSeen: known.onboardingSeen,
+        );
+    final next = (
+      theme: theme ?? base.theme,
+      advanced: showAdvanced ?? base.advanced,
+      lastPage: lastPage ?? base.lastPage,
+      onboardingSeen: onboardingSeen ?? base.onboardingSeen,
+    );
+    _optimisticAppearance = next;
+    final previouslyDark = dark;
     if (theme != null) {
       _explicitThemeChanged = true;
-      final previouslyDark = dark;
       themeMode = theme;
-      if (previouslyDark != dark || (Platform.isMacOS && _frameMode != themeMode)) {
-        unawaited(_frameTheme());
+    }
+    if (showAdvanced != null) {
+      advanced = showAdvanced;
+      if (!advanced && _settingsTab == _SettingsTab.advanced) {
+        _settingsTab = _SettingsTab.all;
       }
     }
-    final next = (
-      theme: theme ?? known.theme,
-      advanced: showAdvanced ?? known.advanced,
-      lastPage: lastPage ?? known.lastPage,
-      onboardingSeen: onboardingSeen ?? known.onboardingSeen,
-    );
-    unawaited(preferenceCommands.request(PreferenceKey.desktopAppearance, next));
+    if (previouslyDark != dark || (Platform.isMacOS && _frameMode != themeMode)) {
+      _scheduleFrameTheme();
+    }
+    if (preferenceCommands.canChange(PreferenceKey.desktopAppearance)) {
+      _queuedAppearance = null;
+      _queuedThemeTrace = null;
+      final sent = preferenceCommands.request(PreferenceKey.desktopAppearance, next);
+      final commandId = preferenceCommands.pendingId;
+      if (trace != null) {
+        unawaited(sent.whenComplete(() {
+          PerfDiagnostics.instance.markThemeIpcSent(trace, commandId: commandId);
+        }));
+      } else {
+        unawaited(sent);
+      }
+    } else {
+      // Another preference write is already in flight; keep UI non-blocking and
+      // flush the latest desired appearance immediately upon completion.
+      _queuedAppearance = next;
+      if (trace != null) {
+        _queuedThemeTrace = trace;
+      }
+    }
+    if (trace != null) {
+      PerfDiagnostics.instance.markThemeDartState(trace);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        PerfDiagnostics.instance.markThemeFirstFrame(trace);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          PerfDiagnostics.instance.markThemeStabilized(trace);
+        });
+      });
+    }
+    _lastNonLiveSignature = null;
     setState(() {});
   }
 
@@ -563,7 +702,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     final titles = _cachedTitles!;
     final subtitles = _cachedSubtitles!;
     final pages = AppPage.values.where(_pageAvailable);
-    final canChangeAppearance = preferenceCommands.canChange(PreferenceKey.desktopAppearance);
+    final canChangeAppearance = _canEditAppearance;
     final welcome = preferenceCommands.view?.values?.desktopAppearance?.onboardingSeen == false;
     final engineModeKey = snapshot?.engine['mode'] == 'read_only_development'
         ? 'readOnly'
@@ -763,17 +902,33 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                             .copyWith(fontSize: 11.5, color: c.textMuted),
                                       ),
                                     ),
-                                    Text(
-                                      '${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}',
-                                      style: c.numeric
-                                          .copyWith(fontSize: 11.5, color: c.textMuted),
-                                    ),
-                                    if (snapshot != null)
-                                      Text(
-                                        '${l['observedAt']}: ${snapshot.data['observed_at']} · #${snapshot.sequence}',
-                                        style: c.numeric
-                                            .copyWith(fontSize: 11.5, color: c.textMuted),
+                                    RepaintBoundary(
+                                      child: ListenableBuilder(
+                                        listenable: session,
+                                        builder: (context, _) {
+                                          final live = session.snapshot;
+                                          final style = c.numeric.copyWith(
+                                            fontSize: 11.5,
+                                            color: c.textMuted,
+                                          );
+                                          return Wrap(
+                                            spacing: McwSpace.lg,
+                                            runSpacing: 4,
+                                            children: [
+                                              Text(
+                                                '${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}',
+                                                style: style,
+                                              ),
+                                              if (live != null)
+                                                Text(
+                                                  '${l['observedAt']}: ${live.data['observed_at']} · #${live.sequence}',
+                                                  style: style,
+                                                ),
+                                            ],
+                                          );
+                                        },
                                       ),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -874,6 +1029,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                                 const SizedBox(height: McwSpace.cardGap),
                                                 NetworkCorrelationPanel(
                                                     client: consultation, locale: locale),
+                                                const SizedBox(height: McwSpace.cardGap),
+                                                PerformanceDiagnosticsPanel(locale: locale),
                                                 const SizedBox(height: McwSpace.sectionGap),
                                                 McwSectionHeader(title: l['reportLive']),
                                                 ..._diagnostics(c, l, snapshot),
@@ -1880,6 +2037,10 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
           McwKeyValueRow(label: l['aboutLicense'], value: 'MIT'),
           const SizedBox(height: 8),
           McwKeyValueRow(label: l['aboutProtocol'], value: 'IPC v${wire.protocolVersion}', tabular: true),
+          if (kBuildCommit.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            McwKeyValueRow(label: l['aboutBuildCommit'], value: kBuildCommit, tabular: true),
+          ],
           if (snapshot?.engine['platform'] case final String platform) ...[
             const SizedBox(height: 8),
             McwKeyValueRow(label: l['reportPlatform'], value: platform),

@@ -26,6 +26,15 @@ def run(*args, **kwargs):
     return subprocess.run([str(arg) for arg in args], check=True, **kwargs)
 
 
+def apple_bundle_version(version):
+    base, sep, pre = version.partition("-")
+    if sep:
+        tail = pre.rsplit(".", 1)[-1]
+        if tail.isdigit():
+            return f"{base}.{tail}"
+    return base
+
+
 FLUTTER_LINKS = {
     f"Frameworks/{name}.framework/{link}": target
     for name in ("App", "FlutterMacOS")
@@ -180,7 +189,7 @@ def main():
             'CFBundleName': 'MicCamWatch',
             'CFBundleDisplayName': 'MicCamWatch',
             'CFBundlePackageType': 'APPL',
-            'CFBundleVersion': version,
+            'CFBundleVersion': apple_bundle_version(version),
             'CFBundleShortVersionString': version,
             'CFBundleIconFile': 'MicCamWatch.icns',
             'LSMinimumSystemVersion': '15.0',
@@ -191,6 +200,8 @@ def main():
             'NSCameraUsageDescription': 'MicCamWatch passively inventories cameras; it does not request capture access or record video.',
             'NSMicrophoneUsageDescription': 'MicCamWatch passively observes input clients; it does not request capture access or record audio.',
         }
+        if args.revision:
+            plist['MCWBuildCommit'] = args.revision[:12]
         with (contents / 'Info.plist').open('wb') as stream:
             plistlib.dump(plist, stream)
         if args.flutter:

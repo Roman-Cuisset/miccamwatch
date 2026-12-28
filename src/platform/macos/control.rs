@@ -402,19 +402,44 @@ impl PlatformMonitor {
     }
 
     pub fn microphone_mute_state(&self) -> Result<MicrophoneMuteState> {
+        Ok(self.microphone_mute_state_and_detail()?.0)
+    }
+    /// Single CoreAudio inventory round-trip returning both the aggregate mute
+    /// state and the optional diagnostic detail needed for Unavailable/Mixed.
+    pub fn microphone_mute_state_and_detail(
+        &self,
+    ) -> Result<(MicrophoneMuteState, Option<String>)> {
         let reply = inventory()?;
-        let mut controls = reply.controls.iter().filter(|c| c.writable);
-        let Some(first) = controls.next() else {
-            return Ok(MicrophoneMuteState::Unavailable);
+        let state = {
+            let mut controls = reply.controls.iter().filter(|c| c.writable);
+            match controls.next() {
+                None => MicrophoneMuteState::Unavailable,
+                Some(first) if controls.any(|c| c.muted != first.muted) => {
+                    MicrophoneMuteState::Mixed
+                }
+                Some(first) if first.muted => MicrophoneMuteState::Muted,
+                Some(_) => MicrophoneMuteState::Unmuted,
+            }
         };
-        if controls.any(|c| c.muted != first.muted) {
-            return Ok(MicrophoneMuteState::Mixed);
-        }
-        Ok(if first.muted {
-            MicrophoneMuteState::Muted
+        let detail = if matches!(
+            state,
+            MicrophoneMuteState::Unavailable | MicrophoneMuteState::Mixed
+        ) {
+            let supported = reply.controls.iter().filter(|c| c.writable).count();
+            let unsupported = reply
+                .unsupported
+                .iter()
+                .map(|d| format!("{} [{}]: {}", d.name, d.uid, d.reason))
+                .collect::<Vec<_>>();
+            Some(format!(
+                "{supported} writable device INPUT mute controls; {} unsupported/degraded inputs: {}. No universal microphone permission or physical cutoff is asserted.",
+                unsupported.len(),
+                unsupported.join("; ")
+            ))
         } else {
-            MicrophoneMuteState::Unmuted
-        })
+            None
+        };
+        Ok((state, detail))
     }
     pub fn microphone_control_detail(&self) -> Result<String> {
         let reply = inventory()?;

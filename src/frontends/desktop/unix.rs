@@ -864,6 +864,8 @@ impl Supervisor {
         Ok(())
     }
     pub fn publish(&mut self, snapshot: DesktopSnapshot) -> Result<()> {
+        let now = Instant::now();
+        let mut pump_error = None;
         if let Some(child) = self.child.as_mut()
             && child.closing.is_none()
             && child.outbox.accepts(snapshot.sequence)
@@ -872,7 +874,22 @@ impl Supervisor {
             child.outbox.replace(frame);
             child.changed = false;
             child.presentation_changed = false;
+            // Flush immediately to the nonblocking pipe so preference/consultation
+            // completions reach Flutter on the same tick instead of waiting for the
+            // next supervisor poll interval.
+            if let Some(input) = child.input.as_mut()
+                && let Err(error) = child.outbox.pump(input, now)
+            {
+                let failure = format!("{error:#}");
+                if child.failed_opening() {
+                    self.open_failure = Some(failure.clone());
+                }
+                self.error = Some(failure);
+                child.begin_close(now);
+                pump_error = Some(error);
+            }
         }
+        let _ = pump_error;
         Ok(())
     }
     pub fn poll(&mut self) {

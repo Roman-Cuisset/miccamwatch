@@ -251,14 +251,14 @@ jobs:
             flutter analyze --no-pub 2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/flutter-analyze.log"
             flutter test --no-pub 2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/flutter-tests.log"
           fi
-          flutter build macos --release --no-pub 2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/flutter-build.log"
+          flutter build macos --release --no-pub --dart-define=MCW_GIT_COMMIT="${GITHUB_SHA:0:12}" 2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/flutter-build.log"
           /usr/bin/ditto build/macos/Build/Products/Release/MicCamWatch.app "$RUNNER_TEMP/mcw-flutter-macos/release/MicCamWatch.app"
       - name: Build separately identified native-window instrumentation (same release sandbox)
         if: ${{ !inputs.startup-only && !inputs.runtime-replay }}
         working-directory: desktop/flutter
         run: |
           set -euo pipefail
-          flutter build macos --release --no-pub --dart-define=MCW_UI_QUALIFICATION=consultation \
+          flutter build macos --release --no-pub --dart-define=MCW_UI_QUALIFICATION=consultation --dart-define=MCW_GIT_COMMIT="${GITHUB_SHA:0:12}" \
             2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/instrumented-dart-build.log"
           /usr/bin/xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
             -configuration Release -destination "platform=macOS,arch=$EXPECTED_ARCH" \
@@ -273,7 +273,7 @@ jobs:
         working-directory: desktop/flutter
         run: |
           set -euo pipefail
-          flutter build macos --release --no-pub --dart-define=MCW_UI_QUALIFICATION=quit \
+          flutter build macos --release --no-pub --dart-define=MCW_UI_QUALIFICATION=quit --dart-define=MCW_GIT_COMMIT="${GITHUB_SHA:0:12}" \
             2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/quit-dart-build.log"
           /usr/bin/xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
             -configuration Release -destination "platform=macOS,arch=$EXPECTED_ARCH" \
@@ -378,6 +378,13 @@ jobs:
             --session "$RUNNER_TEMP/mcw-flutter-macos/evidence/session.json" \
             --proof "$RUNNER_TEMP/mcw-flutter-macos/evidence/flutter-quit" \
             2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/quit-qualification.log"
+      - name: Verify native AppKit menu icons and monochrome/colored status icons
+        if: ${{ !inputs.startup-only && !inputs.runtime-replay }}
+        run: |
+          set -euo pipefail
+          python3 -B installer/tests/native_macos_menu.py --no-screen-capture \
+            --proof "$RUNNER_TEMP/mcw-flutter-macos/evidence/native-menu" \
+            2>&1 | tee "$RUNNER_TEMP/mcw-flutter-macos/native-menu.log"
       - name: Summarize observed graphical status (never infer from a successful build)
         if: ${{ always() && !inputs.startup-only }}
         timeout-minutes: 1

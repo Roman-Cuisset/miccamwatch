@@ -295,7 +295,7 @@ def main():
     source = args.source or os.environ["GITHUB_SHA"]
     require(re.fullmatch(r"[a-f0-9]{40}", source), "expected complete package source revision")
     cargo = Path(__file__).resolve().parents[2] / "Cargo.toml"
-    candidate_version = re.search(r'^version = "([0-9]+\.[0-9]+\.[0-9]+)"$', cargo.read_text(), re.M)[1]
+    candidate_version = re.search(r'^version = "([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)"$', cargo.read_text(), re.M)[1]
     report = {"status": "failed", "source": source, "target": arch}
     try:
         applications = Path("/Applications")
@@ -345,8 +345,25 @@ def main():
         config.write_text("notifications_enabled = false\nhistory_enabled = false\nmute_on_lock = false\n")
         history.write_text('{"fixture":"persistent history"}\n')
         data = {file: digest(file) for file in (config, history)}
-        exchange(installed, staged)
-        require(version(installed) == candidate_version and version(staged) == STABLE_VERSION, "whole-app update failed")
+        # Exercise live replacement while an older resident engine is still running.
+        old_engine = installed / "Contents/MacOS/mcw"
+        with (proof / "replaced-old-engine.log").open("xb") as old_log:
+            old_proc = subprocess.Popen([old_engine, "tray", "run"], env=env,
+                                        stdout=old_log, stderr=subprocess.STDOUT)
+            try:
+                until(lambda: "statusItem registered visible=true" in (proof / "replaced-old-engine.log").read_text(errors="replace"),
+                      "baseline resident engine did not register before live replacement")
+                exchange(installed, staged)
+                require(version(installed) == candidate_version and version(staged) == STABLE_VERSION, "whole-app update failed")
+                perf_env = dict(env, MCW_PERF_DIAG="1")
+                first = run_app(installed, perf_env, proof / "installed-first.log")
+                require(old_proc.wait(timeout=15) == 0, "replaced old resident engine did not exit cleanly")
+                require(first["owner"] != old_proc.pid, "candidate launch kept the old resident engine PID")
+            finally:
+                if old_proc.poll() is None:
+                    old_proc.terminate()
+                    old_proc.wait(timeout=5)
+        report["live_engine_replacement"] = True
         report["notification_capture_helper"] = inspect_embedded_helper(installed, args.direct_engine)
         report["direct_collectors"] = inspect_collectors(args.direct_engine.resolve(strict=True), env)
         report["installed_collectors"] = inspect_collectors(installed / "Contents/MacOS/mcw", env)
@@ -354,7 +371,6 @@ def main():
             installed / "Contents/MacOS/mcw", env
         )
         report["native_notification_delivery"] = "not exercised"
-        first = run_app(installed, env, proof / "installed-first.log")
         exchange(installed, staged)
         require(version(installed) == STABLE_VERSION, "whole-app rollback lost the stable app")
         exchange(installed, staged)

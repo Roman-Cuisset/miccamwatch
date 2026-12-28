@@ -661,6 +661,7 @@ impl Helper {
         };
         let result = (|| {
             let mut exit_info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+            let mut poll_attempt: u32 = 0;
             let status = loop {
                 if stdout.metadata()?.len() > MAX_OUTPUT || stderr.metadata()?.len() > MAX_OUTPUT {
                     bail!("macOS helper output exceeds {MAX_OUTPUT}-byte size limit");
@@ -701,7 +702,15 @@ impl Helper {
                 if start.elapsed() >= timeout {
                     bail!("macOS helper exceeded {}ms timeout", timeout.as_millis());
                 }
-                thread::sleep(Duration::from_millis(20));
+                poll_attempt = poll_attempt.saturating_add(1);
+                let sleep_ms = if poll_attempt <= 10 {
+                    2
+                } else if poll_attempt <= 30 {
+                    5
+                } else {
+                    15
+                };
+                thread::sleep(Duration::from_millis(sleep_ms));
             };
             if !status.success() {
                 bail!("macOS helper exited {status}");

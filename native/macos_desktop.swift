@@ -294,16 +294,26 @@ func desktopStatusImage(
     cameraBlocked: Bool = false
 ) -> NSImage {
     let iconSize: CGFloat = 18
-    let brand = mcwBrandImage(size: iconSize, menuBar: monochrome, compactTile: !monochrome)
     let isProtectedIdle = visual == "idle" && (microphoneMuted || cameraBlocked)
     let hasBadge = visual != "idle" || isProtectedIdle
     let canvasWidth: CGFloat = hasBadge ? 21 : iconSize
 
     let image = NSImage(size: NSSize(width: canvasWidth, height: iconSize), flipped: false) { _ in
-        brand.draw(in: NSRect(x: 0, y: 0, width: iconSize, height: iconSize))
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+        // Draw the brand mark directly into this single CGContext instead of
+        // nesting a template NSImage inside another template NSImage, which can
+        // double-tint or drop alpha on some macOS Light/Dark menu bars.
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: iconSize)
+        ctx.scaleBy(x: 1, y: -1)
+        mcwDrawBrand(
+            in: CGRect(x: 0, y: 0, width: iconSize, height: iconSize),
+            context: ctx,
+            menuBar: monochrome,
+            compactTile: !monochrome
+        )
+        ctx.restoreGState()
         guard hasBadge else { return true }
-
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return true }
 
         func clearShape(_ path: NSBezierPath, extraStroke: CGFloat = 0) {
             ctx.saveGState()
@@ -1036,31 +1046,77 @@ final class DesktopMenu: NSObject {
     private let textWidth: CGFloat
     let qualificationBridge: Bool
 
-    private func menuSymbol(_ name: String) -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config) else { return nil }
+    private func menuFallbackGlyph(_ kind: String) -> NSImage {
+        let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            let stroke = NSBezierPath()
+            stroke.lineWidth = 1.4
+            stroke.lineCapStyle = .round
+            stroke.lineJoinStyle = .round
+            switch kind {
+            case "active":
+                NSBezierPath(ovalIn: NSRect(x: 3.5, y: 3.5, width: 7, height: 7)).fill()
+            case "ready":
+                let ring = NSBezierPath(ovalIn: NSRect(x: 2.5, y: 2.5, width: 9, height: 9))
+                ring.lineWidth = 1.4
+                ring.stroke()
+            case "partial":
+                stroke.move(to: NSPoint(x: 7, y: 12))
+                stroke.line(to: NSPoint(x: 1.8, y: 2.5))
+                stroke.line(to: NSPoint(x: 12.2, y: 2.5))
+                stroke.close()
+                stroke.stroke()
+            case "error":
+                stroke.move(to: NSPoint(x: 3.2, y: 3.2))
+                stroke.line(to: NSPoint(x: 10.8, y: 10.8))
+                stroke.move(to: NSPoint(x: 3.2, y: 10.8))
+                stroke.line(to: NSPoint(x: 10.8, y: 3.2))
+                stroke.stroke()
+            default:
+                let rect = NSBezierPath(roundedRect: NSRect(x: 2.2, y: 2.2, width: 9.6, height: 9.6), xRadius: 2.5, yRadius: 2.5)
+                rect.lineWidth = 1.4
+                rect.stroke()
+            }
+            return true
+        }
         image.isTemplate = true
         return image
     }
 
-    private func statusSymbol(_ visual: String) -> String {
+    private func menuSymbol(_ candidates: [String], fallback: String = "default") -> NSImage {
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        for (index, name) in candidates.enumerated() {
+            if let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) {
+                let image = base.withSymbolConfiguration(config) ?? base
+                image.isTemplate = true
+                if index > 0 {
+                    desktopDiagnostic("menu symbol fallback used: \(candidates[0]) -> \(name)")
+                }
+                return image
+            }
+        }
+        desktopDiagnostic("menu symbol vector fallback used for: \(candidates.joined(separator: ","))")
+        return menuFallbackGlyph(fallback)
+    }
+
+    private func statusSymbol(_ visual: String) -> ([String], String) {
         switch visual {
-        case "active": return "record.circle"
-        case "ready": return "circle.dotted"
-        case "partial": return "exclamationmark.triangle"
-        case "error": return "xmark.circle"
-        default: return "checkmark.shield"
+        case "active": return (["record.circle", "circle.fill"], "active")
+        case "ready": return (["circle.dotted", "circle.dashed", "circle"], "ready")
+        case "partial": return (["exclamationmark.triangle", "exclamationmark.circle"], "partial")
+        case "error": return (["xmark.circle", "xmark"], "error")
+        default: return (["checkmark.shield", "checkmark.circle"], "idle")
         }
     }
 
-    private func actionSymbol(_ action: String, protection: DesktopProtection, preferences: DesktopPreferences) -> String? {
+    private func actionSymbol(_ action: String, protection: DesktopProtection, preferences: DesktopPreferences) -> [String]? {
         switch action {
-        case "mic": return protection.microphone == "muted" ? "mic.slash" : "mic"
-        case "camera": return (protection.camera == "owned" || protection.camera == "system_managed") ? "video.slash" : "video"
-        case "pause": return preferences.notifications_paused ? "bell.slash" : "bell"
-        case "profile": return "slider.horizontal.3"
-        case "exit": return "power"
+        case "mic": return protection.microphone == "muted" ? ["mic.slash", "mic.slash.fill"] : ["mic", "mic.fill"]
+        case "camera": return (protection.camera == "owned" || protection.camera == "system_managed") ? ["video.slash", "video.slash.fill"] : ["video", "video.fill"]
+        case "pause": return preferences.notifications_paused ? ["bell.slash", "bell.slash.fill"] : ["bell", "bell.fill"]
+        case "profile": return ["slider.horizontal.3", "line.3.horizontal.decrease.circle"]
+        case "exit": return ["power", "xmark.circle"]
         default: return nil
         }
     }
@@ -1128,11 +1184,12 @@ final class DesktopMenu: NSObject {
         menu.autoenablesItems = false
         let open = NSMenuItem(title: boundedTitle(words.open), action: #selector(showConsultation(_:)), keyEquivalent: "")
         open.target = self
-        open.image = menuSymbol("macwindow")
+        open.image = menuSymbol(["macwindow", "rectangle.on.rectangle"])
         menu.addItem(open)
         let status = NSMenuItem(title: boundedTitle(summary.components(separatedBy: .newlines).first ?? summary), action: nil, keyEquivalent: "")
         status.isEnabled = false
-        status.image = menuSymbol(statusSymbol(frame.visual ?? "error"))
+        let (statusCandidates, statusFallback) = statusSymbol(frame.visual ?? "error")
+        status.image = menuSymbol(statusCandidates, fallback: statusFallback)
         menu.addItem(status)
         menu.addItem(.separator())
         for entry in entries where !["header", "status", "camera_inspect", "autostart"].contains(entry.action) {
@@ -1140,12 +1197,12 @@ final class DesktopMenu: NSObject {
                 menu.addItem(.separator())
                 let about = NSMenuItem(title: boundedTitle(words.about), action: #selector(showAbout(_:)), keyEquivalent: "")
                 about.target = self
-                about.image = menuSymbol("info.circle")
+                about.image = menuSymbol(["info.circle", "questionmark.circle"])
                 menu.addItem(about)
             }
             let row = makeRow(entry)
-            if let symbol = actionSymbol(entry.action, protection: protection, preferences: preferences) {
-                row.image = menuSymbol(symbol)
+            if let symbols = actionSymbol(entry.action, protection: protection, preferences: preferences) {
+                row.image = menuSymbol(symbols)
             }
             menu.addItem(row)
         }

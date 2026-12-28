@@ -564,6 +564,11 @@ fn diagnostics() -> Result<Diagnostics> {
         });
     }
     let limitations = vec![
+        format!(
+            "Build provenance: version {} · commit {}.",
+            env!("CARGO_PKG_VERSION"),
+            option_env!("MCW_GIT_COMMIT").unwrap_or("unknown")
+        ),
         "Point-in-time native diagnostics; successful checks do not guarantee absence of capture or protection.".into(),
         "Applied policy comes from the live observer snapshot, not this separate passive diagnostic monitor.".into(),
         "No elevation, device mutation, installation change or permission grant was performed by this request.".into(),

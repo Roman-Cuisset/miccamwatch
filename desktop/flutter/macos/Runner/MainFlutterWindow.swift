@@ -3,8 +3,11 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var themeChannel: FlutterMethodChannel?
+  private var currentTheme: String?
 
   private func applyTheme(_ theme: String) {
+    guard currentTheme != theme else { return }
+    currentTheme = theme
     switch theme {
     case "dark": appearance = NSAppearance(named: .darkAqua)
     case "light": appearance = NSAppearance(named: .aqua)

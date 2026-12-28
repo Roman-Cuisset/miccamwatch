@@ -109,8 +109,8 @@ def release_metadata():
     dart_protocols = [int(number) for path in dart_dir.glob("*.dart") for number in
                       re.findall(r"\bprotocolVersion\s*=\s*(\d+);",
                                  path.read_text(encoding="utf-8"))]
-    version = re.search(r'^version = "(\d+\.\d+\.\d+)"$', cargo, re.M)[1]
-    dart_version = re.search(r"^version: (\d+\.\d+\.\d+)\+\d+$", flutter, re.M)[1]
+    version = re.search(r'^version = "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"$', cargo, re.M)[1]
+    dart_version = re.search(r"^version: (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\+\d+$", flutter, re.M)[1]
     protocol = int(re.search(r"^pub const PROTOCOL_VERSION: u8 = (\d+);$", rust_protocol, re.M)[1])
     check(dart_version == version, "Cargo and Flutter versions differ")
     check(dart_protocols == [protocol], "Rust and Flutter protocol versions differ")
@@ -179,7 +179,7 @@ def verify(root, target, revision=None, *, current=True):
     revision_value = data["revision"]
     version_value = data["version"]
     ipc = data["ipc"]
-    check(isinstance(version_value, str) and re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version_value)
+    check(isinstance(version_value, str) and re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:-[0-9A-Za-z.-]+)?", version_value)
           and type(ipc) is int and 0 < ipc <= 255
           and (not current or (version_value, ipc) == (version, protocol))
           and type(data["schema"]) is int and data["schema"] == 1

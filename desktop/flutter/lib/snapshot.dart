@@ -216,13 +216,16 @@ enum ConnectionState { connecting, live, stale, error, disconnected }
 
 class SnapshotSession extends ChangeNotifier {
   SnapshotSession({Duration Function()? elapsed, DateTime Function()? now,
-      void Function(Object)? onInvalidFrame})
+      void Function(Object)? onInvalidFrame,
+      void Function(int bytes, int decodeUs)? onDecoded})
       : _elapsed = elapsed ?? (Stopwatch()..start()).elapsedDuration,
-        _now = now ?? DateTime.now, _onInvalidFrame = onInvalidFrame;
+        _now = now ?? DateTime.now, _onInvalidFrame = onInvalidFrame,
+        _onDecoded = onDecoded;
 
   final DateTime Function() _now;
   final Duration Function() _elapsed;
   final void Function(Object)? _onInvalidFrame;
+  final void Function(int bytes, int decodeUs)? _onDecoded;
   Snapshot? snapshot;
   Duration? _received;
   DateTime? receivedAt;
@@ -248,6 +251,7 @@ class SnapshotSession extends ChangeNotifier {
   }
 
   void accept(List<int> bytes) {
+    final Stopwatch? timer = _onDecoded == null ? null : (Stopwatch()..start());
     try {
       final accepted = Snapshot.decode(bytes, afterSequence: sequence);
       snapshot = accepted;
@@ -255,6 +259,9 @@ class SnapshotSession extends ChangeNotifier {
       receivedAt = _now();
       error = null;
       state = _observationFresh ? ConnectionState.live : ConnectionState.stale;
+      if (timer != null) {
+        _onDecoded?.call(bytes.length, timer.elapsedMicroseconds);
+      }
     } on Object catch (error) {
       _onInvalidFrame?.call(error);
       fail('Invalid snapshot / incompatible protocol');

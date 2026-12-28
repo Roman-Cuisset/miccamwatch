@@ -156,6 +156,52 @@ impl PeerProcess {
         self.require_live()
     }
 
+    /// Used ONLY after the authenticated same-UID/same-namespace handshake when
+    /// a user replaced MicCamWatch.app on disk while an older resident `mcw` was
+    /// still running. Verifies the live peer is an `mcw` bundle binary before
+    /// cooperatively requesting it to stop so the replacement binary can take over.
+    #[cfg(target_os = "macos")]
+    pub(super) fn is_replaced_macos_bundle_mcw(&self, expected: &Path) -> bool {
+        if self.require_live().is_err() {
+            return false;
+        }
+        let Ok(expected_path) = fs::canonicalize(expected) else {
+            return false;
+        };
+        let is_bundle_mcw = |path: &Path| {
+            path.file_name().is_some_and(|name| name == "mcw")
+                && path
+                    .parent()
+                    .and_then(Path::file_name)
+                    .is_some_and(|name| name == "MacOS")
+                && path
+                    .parent()
+                    .and_then(Path::parent)
+                    .and_then(Path::file_name)
+                    .is_some_and(|name| name == "Contents")
+                && path
+                    .parent()
+                    .and_then(Path::parent)
+                    .and_then(Path::parent)
+                    .and_then(Path::extension)
+                    .is_some_and(|ext| ext == "app")
+        };
+        if !is_bundle_mcw(&expected_path) {
+            return false;
+        }
+        let Ok(audited) = mac::audited_path(&self.token) else {
+            return false;
+        };
+        let Ok(live_path) = mac::pid_path(self.pid) else {
+            return false;
+        };
+        if audited != live_path || !is_bundle_mcw(&audited) {
+            return false;
+        }
+        // Only treat as replaced if it was NOT already the exact same image.
+        self.verify_image(expected).is_err()
+    }
+
     fn check_image(&self, image: &Image, expected: &Path, file: &fs::Metadata) -> Result<()> {
         if image.instance != self.instance
             || image.uid != self.uid

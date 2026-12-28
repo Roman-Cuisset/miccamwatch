@@ -384,6 +384,13 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
   static final Expando<ThemeData> _transparentSwitchThemes = Expando<ThemeData>('mcwSwitchTheme');
   bool _focused = false;
   bool _hovered = false;
+  bool _animateToggle = false;
+
+  @override
+  void didUpdateWidget(covariant McwSwitchRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _animateToggle = oldWidget.value != widget.value;
+  }
 
   static ThemeData _switchThemeFor(ThemeData baseTheme) {
     final cached = _transparentSwitchThemes[baseTheme];
@@ -409,6 +416,7 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
     final baseTheme = Theme.of(context);
     final enabled = widget.onChanged != null;
     final selected = widget.value;
+    final animDuration = _animateToggle ? McwDuration.fast : McwDuration.none;
     final trackColor = !enabled
         ? c.surfaceSubtle
         : selected
@@ -460,7 +468,7 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
                     ),
                   ),
                   child: AnimatedContainer(
-                    duration: McwDuration.fast,
+                    duration: animDuration,
                     curve: Curves.easeOut,
                     width: 40,
                     height: 20,
@@ -472,7 +480,7 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
                       border: Border.all(color: borderColor, width: 1.25),
                     ),
                     child: AnimatedContainer(
-                      duration: McwDuration.fast,
+                      duration: animDuration,
                       curve: Curves.easeOut,
                       width: knobSize,
                       height: knobSize,

@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:miccamwatch_desktop/consultation.dart';
 import 'package:miccamwatch_desktop/consultation_model.dart';
 import 'package:miccamwatch_desktop/consultation_panels.dart';
+import 'package:miccamwatch_desktop/main.dart';
+import 'package:miccamwatch_desktop/perf_diagnostics.dart';
 import 'package:miccamwatch_desktop/snapshot.dart' as wire;
 import 'package:miccamwatch_desktop/theme/mcw_theme.dart';
 
@@ -226,5 +228,218 @@ void main() {
 
     expect(legacy['built_rows'] as int, 210);
     expect(virtualized['built_rows'] as int, lessThan(40));
+  });
+
+  testWidgets('rapid theme switches stay non-blocking, flush queued write, and roll back on failure', (tester) async {
+    tester.view.physicalSize = const Size(1180, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final stream = StreamController<List<int>>();
+    final sent = <Map<String, dynamic>>[];
+    addTearDown(() async {
+      PerfDiagnostics.instance.stop();
+      PerfDiagnostics.instance.clear();
+      await stream.close();
+    });
+
+    void sendSnap(
+      int seq, {
+      String theme = 'light',
+      String lastPage = 'settings',
+      Map<String, dynamic>? prefCommand,
+    }) {
+      final payload = {
+        'type': 'snapshot',
+        'protocol_version': wire.protocolVersion,
+        'sequence': seq,
+        'observed_at': DateTime.now().toUtc().toIso8601String(),
+        'engine': {
+          'version': '0.25.0-rc-macos.1',
+          'platform': 'macos',
+          'mode': 'operational',
+          'state': 'healthy',
+          'detail': null,
+        },
+        'locale': 'en',
+        'cadence': {
+          'native_ms': 2000,
+          'camera_inventory_ms': 30000,
+          'requested_ms': null,
+          'presentation_ms': 2000,
+        },
+        'observation_session': {
+          'phase': 'idle',
+          'session_id': null,
+          'started_at': null,
+          'path': null,
+          'events_written': 0,
+          'bytes_written': 0,
+          'last_error': null,
+          'max_bytes': 33554432,
+          'origin': 'native_owner',
+          'cadence': {
+            'native_ms': 2000,
+            'camera_inventory_ms': 30000,
+            'requested_ms': null,
+            'presentation_ms': 2000,
+          },
+        },
+        'resources': [
+          {
+            'resource': 'microphone',
+            'activity': 'none_observed',
+            'coverage': 'complete',
+            'confidence': 'high',
+            'active_count': 0,
+            'ready_count': 0,
+          },
+          {
+            'resource': 'camera',
+            'activity': 'unknown',
+            'coverage': 'incomplete',
+            'confidence': 'low',
+            'active_count': 0,
+            'ready_count': 0,
+          },
+        ],
+        'accesses': <Map<String, dynamic>>[],
+        'collectors': [
+          {'collector': 'coreaudio_input', 'state': 'healthy', 'detail': null},
+        ],
+        'observation_gaps': <String>[],
+        'protection': {
+          'microphone': {'state': 'unmuted', 'requested': false, 'service_active': false, 'detail': null},
+          'camera': {'state': 'unknown', 'requested': false, 'service_active': false, 'detail': null},
+        },
+        'diagnostics': <String>[],
+        'truncated': false,
+        'controls': {
+          'session': _session,
+          'microphone': {
+            'can_enable': false,
+            'can_release': false,
+            'current_requested': false,
+            'generation': 1,
+            'reason': null,
+          },
+          'command': null,
+        },
+        'preferences': {
+          'available': true,
+          'writable': true,
+          'profile_writable': true,
+          'values': {
+            'notifications_enabled': true,
+            'sound_enabled': false,
+            'history_enabled': true,
+            'profile': 'balanced',
+            'pause_notifications_until': null,
+            'notifications_paused': false,
+            'desktop_appearance': {
+              'theme': theme,
+              'advanced': false,
+              'last_page': lastPage,
+              'onboarding_seen': true,
+            },
+            'automatic_updates': true,
+            'last_automatic_check': null,
+            'monochrome_icons': true,
+          },
+          'applied_profile': 'balanced',
+          'effects': {
+            'capture_notifications_supported': true,
+            'capture_sounds_supported': true,
+            'history_recording_supported': true,
+            'history_recording_active': true,
+          },
+          'reason': null,
+          'command': prefCommand,
+        },
+        'consultation': {'available': true, 'reason': null, 'result': null},
+      };
+      stream.add([...utf8.encode(jsonEncode(payload)), 10]);
+    }
+
+    await tester.pumpWidget(MicCamWatchApp(
+      inputStream: stream.stream,
+      sendCommandOverride: (msg) async => sent.add(msg),
+      onTransportDone: () {},
+    ));
+    sendSnap(1, theme: 'light', lastPage: 'settings');
+    await tester.pump();
+    await tester.pump();
+
+    // Perf diagnostics must be disabled by default.
+    expect(PerfDiagnostics.instance.active, isFalse);
+    PerfDiagnostics.instance.start(autoStop: false);
+
+    // 1. Click Dark theme chip -> immediate optimistic UI switch + command #1 sent.
+    final darkChip = find.widgetWithText(ChoiceChip, 'Dark');
+    final lightChip = find.widgetWithText(ChoiceChip, 'Light');
+    expect(darkChip, findsOneWidget);
+    await tester.tap(darkChip);
+    await tester.pump();
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).theme?.brightness, Brightness.dark);
+
+    final prefCmds = () => sent.where((m) => m['type'] == 'preferences_command').toList();
+    expect(prefCmds().length, 1);
+    final cmd1 = prefCmds().last['request'] as Map<String, dynamic>;
+    expect((cmd1['value'] as Map<String, dynamic>)['theme'], 'dark');
+
+    // 2. While command #1 is still in flight (not yet settled!), Light chip must
+    //    REMAIN enabled and tapping it must immediately switch back to Light!
+    expect(tester.widget<ChoiceChip>(lightChip).onSelected, isNotNull);
+    await tester.tap(lightChip);
+    await tester.pump();
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).theme?.brightness, Brightness.light);
+    // Queued, not double-sent concurrently while command #1 is in flight.
+    expect(prefCmds().length, 1);
+
+    // 3. Rust completes command #1 -> queued Light command #2 flushes automatically.
+    sendSnap(
+      2,
+      theme: 'dark',
+      prefCommand: {
+        'id': cmd1['id'],
+        'key': 'desktop_appearance',
+        'value': cmd1['value'],
+        'state': 'succeeded',
+        'code': null,
+        'detail': null,
+      },
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(prefCmds().length, 2);
+    final cmd2 = prefCmds().last['request'] as Map<String, dynamic>;
+    expect((cmd2['value'] as Map<String, dynamic>)['theme'], 'light');
+    // Visual state stayed Light (never flickered back to Dark!).
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).theme?.brightness, Brightness.light);
+
+    // 4. Now simulate persistence FAILURE on command #2 (authoritative remains 'dark')
+    //    -> visual theme must cleanly reconcile back to 'dark'.
+    sendSnap(
+      3,
+      theme: 'dark',
+      prefCommand: {
+        'id': cmd2['id'],
+        'key': 'desktop_appearance',
+        'value': cmd2['value'],
+        'state': 'failed',
+        'code': 'preferences_error',
+        'detail': 'Simulated disk error',
+      },
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).theme?.brightness, Brightness.dark);
+
+    // Verify opt-in perf report contains theme traces and zero PII.
+    final report = PerfDiagnostics.instance.buildCompactReport();
+    expect(report, contains('mcw-perf-diag-v1'));
+    expect(report, contains('0.25.0-rc-macos.1'));
+    expect(PerfDiagnostics.instance.themeTraceCount, 2);
   });
 }

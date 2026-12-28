@@ -532,12 +532,24 @@ impl PreferenceWorker {
     pub fn start() -> Result<Self> {
         let (requests, work) = std::sync::mpsc::sync_channel::<PreferenceWork>(1);
         let (completed, responses) = std::sync::mpsc::sync_channel::<PreferenceCompletion>(1);
+        let perf_diag =
+            std::env::var_os("MCW_PERF_DIAG").as_deref() == Some(std::ffi::OsStr::new("1"));
         std::thread::Builder::new()
             .name("miccamwatch-preferences".into())
             .spawn(move || {
                 while let Ok(work) = work.recv() {
+                    let started = perf_diag.then(std::time::Instant::now);
+                    let key = work.request.key;
                     let result = apply_preference(&work.request, work.profile_writable)
                         .map_err(|error| bounded_text(&format!("{error:#}"), MAX_TEXT_BYTES));
+                    if let Some(started) = started {
+                        eprintln!(
+                            "MCW_PERF event=preference_persist ticket={} key={key:?} ok={} duration_us={}",
+                            work.ticket,
+                            result.is_ok(),
+                            started.elapsed().as_micros()
+                        );
+                    }
                     if completed
                         .send(PreferenceCompletion {
                             ticket: work.ticket,

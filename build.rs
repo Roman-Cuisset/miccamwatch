@@ -32,9 +32,52 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 </assembly>
 "#;
 
+fn resolve_git_commit() -> String {
+    for key in ["MCW_GIT_COMMIT", "GITHUB_SHA"] {
+        if let Ok(value) = env::var(key) {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                return trimmed.chars().take(12).collect();
+            }
+        }
+    }
+    if let Ok(output) = Command::new("git")
+        .args(["rev-parse", "--short=12", "HEAD"])
+        .output()
+        && output.status.success()
+    {
+        let commit = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        if !commit.is_empty() {
+            return commit;
+        }
+    }
+    "unknown".to_owned()
+}
+
+fn numeric_bundle_version(version: &str) -> String {
+    let base = version.split('-').next().unwrap_or("0.0.0");
+    if let Some((_, pre)) = version.split_once('-')
+        && let Some(num) = pre.rsplit('.').next()
+        && !num.is_empty()
+        && num.bytes().all(|b| b.is_ascii_digit())
+    {
+        return format!("{base}.{num}");
+    }
+    base.to_owned()
+}
+
+fn windows_manifest_version(version: &str) -> String {
+    let base = version.split('-').next().unwrap_or("0.0.0");
+    format!("{base}.0")
+}
+
 fn main() {
+    let git_commit = resolve_git_commit();
+    println!("cargo:rustc-env=MCW_GIT_COMMIT={git_commit}");
+    println!("cargo:rerun-if-env-changed=MCW_GIT_COMMIT");
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        compile_macos_helper();
+        compile_macos_helper(&git_commit);
     }
     println!("cargo:rerun-if-changed=build.rs");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
@@ -64,7 +107,12 @@ fn main() {
         return;
     }
     let path = out_dir.join("mcw.manifest");
-    if fs::write(&path, MANIFEST.replace("0.0.0.0", &format!("{version}.0"))).is_err() {
+    if fs::write(
+        &path,
+        MANIFEST.replace("0.0.0.0", &windows_manifest_version(&version)),
+    )
+    .is_err()
+    {
         return;
     }
     println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
@@ -74,7 +122,7 @@ fn main() {
     );
 }
 
-fn compile_macos_helper() {
+fn compile_macos_helper(git_commit: &str) {
     let sources = [
         "native/macos_capture.swift",
         "native/macos_controls.swift",
@@ -97,6 +145,7 @@ fn compile_macos_helper() {
     fs::write(&bridge, "#include <libproc.h>\n#include <bsm/libbsm.h>\n")
         .expect("cannot create public libproc/libbsm Swift bridge");
     let version = env::var("CARGO_PKG_VERSION").expect("Cargo must set package version");
+    let bundle_version = numeric_bundle_version(&version);
     let plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -106,8 +155,9 @@ fn compile_macos_helper() {
 <key>CFBundleName</key><string>MicCamWatch</string>
 <key>CFBundleDisplayName</key><string>MicCamWatch</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>{version}</string>
+<key>CFBundleVersion</key><string>{bundle_version}</string>
 <key>CFBundleShortVersionString</key><string>{version}</string>
+<key>MCWBuildCommit</key><string>{git_commit}</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

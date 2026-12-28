@@ -1,6 +1,17 @@
 // Engine-selected language unless the user chooses a window-only override.
 class Labels {
-  Labels(String locale) : index = const ['en', 'fr', 'de', 'es', 'ja', 'zh', 'ru'].indexOf(locale);
+  factory Labels(String locale) => _cache[locale] ?? _default;
+  const Labels._(this.index);
+  static const _default = Labels._(0);
+  static const Map<String, Labels> _cache = {
+    'en': Labels._(0),
+    'fr': Labels._(1),
+    'de': Labels._(2),
+    'es': Labels._(3),
+    'ja': Labels._(4),
+    'zh': Labels._(5),
+    'ru': Labels._(6),
+  };
   final int index;
   String operator [](String key) {
     final values = _labels[key];
@@ -431,4 +442,16 @@ const _labels = <String, List<String>>{
   'rulesCountCompatible': ['compatible', 'compatibles', 'kompatibel', 'compatibles', '対応', '兼容', 'совмест.'],
   'rulesCountInfo': ['info only', 'informatives', 'nur Info', 'solo info', '情報のみ', '仅信息', 'инфо'],
   'consentObserved': ['Observed', 'Observée', 'Beobachtet', 'Observada', '観測済み', '已观测', 'Наблюдалось'],
+  'aboutBuildCommit': ['Build commit', 'Commit de compilation', 'Build-Commit', 'Commit de compilación', 'ビルドコミット', '构建提交', 'Коммит сборки'],
+  'perfDiagTitle': ['Local performance diagnostic', 'Diagnostic local de performances', 'Lokale Leistungsdiagnose', 'Diagnóstico local de rendimiento', 'ローカルパフォーマンス診断', '本地性能诊断', 'Локальная диагностика производительности'],
+  'perfDiagSubtitle': ['Optional bounded capture of theme-switch latency, frame times and IPC cadence (max 60 s).', 'Capture locale optionnelle et bornée des temps de thème, frames et IPC (60 s max).', 'Optionale begrenzte Messung von Theme-Wechsel, Frame-Zeiten und IPC (max. 60 s).', 'Medición local opcional y acotada de cambio de tema, fotogramas e IPC (máx. 60 s).', 'テーマ切替遅延・フレーム時間・IPC 間隔を最大60秒間ローカル記録（任意）。', '可选的受限本地记录：主题切换延迟、帧耗时与 IPC 频率（最长 60 秒）。', 'Необязательная локальная запись задержки смены темы, кадров и IPC (до 60 с).'],
+  'perfDiagNotice': ['Disabled by default. Local only: no audio, no video, no personal data, no automatic upload.', 'Désactivé par défaut. Local uniquement : ni audio, ni vidéo, ni données personnelles, aucun envoi automatique.', 'Standardmäßig aus. Nur lokal: kein Ton, kein Video, keine persönlichen Daten, kein Versand.', 'Desactivado por defecto. Solo local: sin audio, sin vídeo, sin datos personales ni envío automático.', '既定でオフ。ローカル専用：音声・映像・個人情報なし、自動送信なし。', '默认关闭。仅限本地：不采集音视频或个人数据，不自动上传。', 'Отключено по умолчанию. Только локально: без аудио, видео, личных данных и отправки.'],
+  'perfDiagActive': ['Recording (max 60 s)', 'Enregistrement (60 s max)', 'Aufzeichnung (max. 60 s)', 'Grabando (máx. 60 s)', '記録中（最大60秒）', '记录中（最长 60 秒）', 'Запись (до 60 с)'],
+  'perfDiagInactive': ['Off', 'Inactif', 'Aus', 'Inactivo', 'オフ', '已关闭', 'Выкл'],
+  'perfDiagStart': ['Start diagnostic', 'Démarrer le diagnostic', 'Diagnose starten', 'Iniciar diagnóstico', '診断を開始', '开始诊断', 'Начать диагностику'],
+  'perfDiagStop': ['Stop diagnostic', 'Arrêter le diagnostic', 'Diagnose stoppen', 'Detener diagnóstico', '診断を停止', '停止诊断', 'Остановить'],
+  'perfDiagCopy': ['Copy report', 'Copier le rapport', 'Bericht kopieren', 'Copiar informe', 'レポートをコピー', '复制报告', 'Копировать отчёт'],
+  'perfDiagSave': ['Save local report', 'Enregistrer localement', 'Lokal speichern', 'Guardar localmente', 'ローカルに保存', '保存到本地', 'Сохранить локально'],
+  'perfDiagCopied': ['Performance report copied to clipboard.', 'Rapport de performance copié dans le presse-papiers.', 'Leistungsbericht in die Zwischenablage kopiert.', 'Informe de rendimiento copiado al portapapeles.', 'パフォーマンスレポートをコピーしました。', '性能报告已复制到剪贴板。', 'Отчёт о производительности скопирован в буфер обмена.'],
+  'perfDiagSaved': ['Saved local report', 'Rapport enregistré', 'Lokal gespeichert', 'Informe guardado', 'ローカルに保存しました', '已保存到本地', 'Отчёт сохранён'],
 };

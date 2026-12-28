@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 /// Build identifier supplied at compile time via `--dart-define=MCW_BUILD_LABEL=...`.
 const String kBuildLabel = String.fromEnvironment('MCW_BUILD_LABEL');
 
+/// Git commit hash supplied at compile time via `--dart-define=MCW_GIT_COMMIT=...`.
+const String kBuildCommit = String.fromEnvironment('MCW_GIT_COMMIT');
+
 /// Centralized spacing scale aligned with Octelyo-grade desktop proportions.
 abstract final class McwSpace {
   static const double xxs = 2;

@@ -517,6 +517,14 @@ for test in cases {
     }
     let direct = entries.filter { !["header", "status", "camera_inspect", "autostart"].contains($0.action) }
     inspectRows(direct, menu)
+    for row in menu.items where !row.isSeparatorItem {
+        guard let icon = row.image else {
+            require(false, "native menu item missing icon: \(row.title)")
+            continue
+        }
+        require(icon.isTemplate && icon.size.width > 0 && icon.size.height > 0,
+                "native menu item icon invalid: \(row.title)")
+    }
     for entry in entries {
         require(content.diagnostic.contains(entry.detail ?? entry.label), "moving a row lost its full diagnostic")
     }
@@ -887,21 +895,50 @@ require(verifyTrackedMenuUpdate(cases[0].frame, cases.first { $0.name == "produc
 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
     NSApp.appearance = NSAppearance(named: appearance)
     var rendered = Set<Data>()
-    for visual in ["idle", "ready", "active", "partial", "error"] {
-        let colored = desktopStatusImage(visual, monochrome: false)
+    let states: [(String, Bool, String, String, Bool, Bool)] = [
+        ("idle", false, "idle", "idle", false, false),
+        ("idle-protected", false, "idle", "idle", true, false),
+        ("ready", false, "ready", "idle", false, false),
+        ("active-mic", true, "active", "idle", false, false),
+        ("active-cam", true, "idle", "active", false, false),
+        ("active-both", true, "active", "active", false, false),
+        ("partial", false, "unknown", "unknown", false, false),
+        ("error", false, "unknown", "unknown", false, false),
+    ]
+    for (label, confirmed, mic, cam, micMuted, camBlocked) in states {
+        let visual = label.hasPrefix("active") ? "active" : (label == "idle-protected" ? "idle" : label)
+        let colored = desktopStatusImage(
+            visual,
+            monochrome: false,
+            confirmedCapture: confirmed,
+            microphone: mic,
+            camera: cam,
+            microphoneMuted: micMuted,
+            cameraBlocked: camBlocked
+        )
         require(!colored.isTemplate, "colored status mark must preserve semantic badge colors")
-        let image = desktopStatusImage(visual, monochrome: true)
+        let image = desktopStatusImage(
+            visual,
+            monochrome: true,
+            confirmedCapture: confirmed,
+            microphone: mic,
+            camera: cam,
+            microphoneMuted: micMuted,
+            cameraBlocked: camBlocked
+        )
         require(image.isTemplate, "monochrome status mark must adapt to light/dark appearance")
-        for scale in [1, 2] {
-            let view = NSImageView(frame: NSRect(x: 0, y: 0, width: image.size.width * CGFloat(scale), height: image.size.height * CGFloat(scale)))
-            view.imageScaling = .scaleAxesIndependently
-            view.image = image
-            view.appearance = NSAppearance(named: appearance)
-            png(view, proof.appendingPathComponent("\(appearance.rawValue)-\(visual)-\(scale)x-status.png"))
+        for (mode, img) in [("mono", image), ("color", colored)] {
+            for scale in [1, 2] {
+                let view = NSImageView(frame: NSRect(x: 0, y: 0, width: img.size.width * CGFloat(scale), height: img.size.height * CGFloat(scale)))
+                view.imageScaling = .scaleAxesIndependently
+                view.image = img
+                view.appearance = NSAppearance(named: appearance)
+                png(view, proof.appendingPathComponent("\(appearance.rawValue)-\(label)-\(mode)-\(scale)x-status.png"))
+            }
         }
         rendered.insert(image.tiffRepresentation!)
     }
-    require(rendered.count == 5, "status badges fail to distinguish observation states")
+    require(rendered.count == states.count, "status badges fail to distinguish observation and protection states")
 }
 let json = try! JSONSerialization.data(withJSONObject: measurements, options: [.prettyPrinted, .sortedKeys])
 try! json.write(to: proof.appendingPathComponent("native-menu-measurements.json"))

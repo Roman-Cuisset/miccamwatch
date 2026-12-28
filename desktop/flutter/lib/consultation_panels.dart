@@ -48,6 +48,9 @@ class _HistoryPanelState extends State<HistoryPanel> {
   bool _cachedConfirmedOnly = false;
   List<HistoryEntry> _cachedEntries = const [];
   final Map<String, DateTime> _parsedTimes = {};
+  final Map<String, String> _formattedTimes = {};
+  String? _formattedLocale;
+  bool? _formatted24h;
   ConsultationClient get client => widget.client;
   String get locale => widget.locale;
 
@@ -61,6 +64,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
     }
     if (!identical(source, _cachedSource)) {
       _parsedTimes.clear();
+      _formattedTimes.clear();
     }
     final advanced = widget.advanced;
     final filtered = source.where((entry) =>
@@ -79,6 +83,19 @@ class _HistoryPanelState extends State<HistoryPanel> {
 
   DateTime _parseLocalTime(String observedAt) =>
       _parsedTimes.putIfAbsent(observedAt, () => DateTime.parse(observedAt).toLocal());
+
+  String _formatEntryTime(BuildContext context, String observedAt) {
+    final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
+    if (_formattedLocale != locale || _formatted24h != use24h) {
+      _formattedTimes.clear();
+      _formattedLocale = locale;
+      _formatted24h = use24h;
+    }
+    return _formattedTimes.putIfAbsent(
+      observedAt,
+      () => formatLocalDateTime(context, _parseLocalTime(observedAt)),
+    );
+  }
 
   Widget _tableHeader(McwColors c, Labels l, bool advanced) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -380,13 +397,15 @@ class _HistoryPanelState extends State<HistoryPanel> {
                     itemBuilder: (context, i) {
                       final entry = entries[i];
                       final isLast = i == entries.length - 1;
-                      final row = _HistoryRecord(
-                        key: ValueKey('history.entry.$i'),
-                        entry: entry,
-                        localTime: _parseLocalTime(entry.observedAt),
-                        labels: l,
-                        advanced: advanced,
-                        tableMode: tableMode,
+                      final row = RepaintBoundary(
+                        child: _HistoryRecord(
+                          key: ValueKey('history.entry.$i'),
+                          entry: entry,
+                          formattedTime: _formatEntryTime(context, entry.observedAt),
+                          labels: l,
+                          advanced: advanced,
+                          tableMode: tableMode,
+                        ),
                       );
                       return DecoratedBox(
                         decoration: BoxDecoration(
@@ -488,7 +507,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
                         _HistoryRecord(
                           key: ValueKey('history.entry.$i'),
                           entry: entries[i],
-                          localTime: _parseLocalTime(entries[i].observedAt),
+                          formattedTime: _formatEntryTime(context, entries[i].observedAt),
                           labels: l,
                           advanced: advanced,
                           tableMode: tableMode,
@@ -511,13 +530,13 @@ class _HistoryRecord extends StatefulWidget {
   const _HistoryRecord({
     super.key,
     required this.entry,
-    required this.localTime,
+    required this.formattedTime,
     required this.labels,
     required this.advanced,
     required this.tableMode,
   });
   final HistoryEntry entry;
-  final DateTime localTime;
+  final String formattedTime;
   final Labels labels;
   final bool advanced;
   final bool tableMode;
@@ -534,7 +553,7 @@ class _HistoryRecordState extends State<_HistoryRecord> {
     final c = McwColors.of(context);
     final entry = widget.entry;
     final labels = widget.labels;
-    final timeText = formatLocalDateTime(context, widget.localTime);
+    final timeText = widget.formattedTime;
     final action = switch (entry.activity) {
       'active' when const ['start', 'update', 'stop'].contains(entry.action) => labels[entry.action],
       'active' => labels['active'],
