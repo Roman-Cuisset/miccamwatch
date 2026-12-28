@@ -82,10 +82,13 @@ def verify_flutter(app, arch, version):
           f"unexpected Mac Flutter payload: missing {sorted(FLUTTER_FILES - regular)}, "
           f"extra {sorted(regular - FLUTTER_FILES)}, links {links}, directories {sorted(directories ^ expected_directories)}")
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
+    allowed_versions = {version, apple_bundle_version(version), version.split("-", 1)[0]}
     check(plist["CFBundleIdentifier"] == "dev.miccamwatch.desktop"
           and plist["CFBundleExecutable"] == "MicCamWatch"
-          and plist["CFBundleShortVersionString"] in {version, version.split("-", 1)[0]}
-          and plist["LSMinimumSystemVersion"] == "15.0", "unexpected Flutter runner identity")
+          and plist["CFBundleShortVersionString"] in allowed_versions
+          and plist["LSMinimumSystemVersion"] == "15.0",
+          f"unexpected Flutter runner identity: {plist.get('CFBundleIdentifier')!r} "
+          f"{plist.get('CFBundleShortVersionString')!r} (expected one of {sorted(allowed_versions)})")
     for name in ("MacOS/MicCamWatch", "Frameworks/App.framework/Versions/A/App",
                  "Frameworks/FlutterMacOS.framework/Versions/A/FlutterMacOS"):
         architectures = subprocess.check_output(["lipo", "-archs", str(contents / name)], text=True).split()

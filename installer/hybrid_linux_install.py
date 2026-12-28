@@ -147,6 +147,15 @@ def exchange(active, other):
     durable_directory(other.parent)
 
 
+def _semver_key(version):
+    base, sep, pre = version.partition("-")
+    nums = tuple(int(part) for part in base.split("."))
+    if not sep:
+        return (nums, 1, ())
+    pre_key = tuple((0, int(p)) if p.isdigit() else (1, p) for p in pre.split("."))
+    return (nums, 0, pre_key)
+
+
 def install(archive, checksum, root, target):
     with owned_root(root, create=True):
         active = root / ACTIVE
@@ -161,8 +170,7 @@ def install(archive, checksum, root, target):
                 os.rename(verified, active)
                 durable_directory(root)
                 return {"status": "installed", "revision": candidate["revision"]}
-            check(tuple(map(int, candidate["version"].split("."))) >=
-                  tuple(map(int, previous["version"].split("."))),
+            check(_semver_key(candidate["version"]) >= _semver_key(previous["version"]),
                   "older version requires an explicit rollback")
             slot = uuid.uuid4().hex
             rollback = root / BACKUPS / slot
