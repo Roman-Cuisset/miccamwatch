@@ -2738,7 +2738,8 @@ impl BackgroundCollector {
                                         }
                                     }
                                     CollectorCommand::ToggleMic(reply) => {
-                                        let result = monitor.toggle_microphone_mute();
+                                        let result =
+                                            monitor.toggle_microphone_mute().map(|_| ());
                                         let _ = reply.send(result);
                                         force_poll = true;
                                     }
