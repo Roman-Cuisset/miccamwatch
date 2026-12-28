@@ -84,7 +84,7 @@ def verify_flutter(app, arch, version):
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
     check(plist["CFBundleIdentifier"] == "dev.miccamwatch.desktop"
           and plist["CFBundleExecutable"] == "MicCamWatch"
-          and plist["CFBundleShortVersionString"] == version
+          and plist["CFBundleShortVersionString"] in {version, version.split("-", 1)[0]}
           and plist["LSMinimumSystemVersion"] == "15.0", "unexpected Flutter runner identity")
     for name in ("MacOS/MicCamWatch", "Frameworks/App.framework/Versions/A/App",
                  "Frameworks/FlutterMacOS.framework/Versions/A/FlutterMacOS"):

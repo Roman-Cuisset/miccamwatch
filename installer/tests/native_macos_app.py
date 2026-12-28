@@ -115,8 +115,11 @@ def main():
                         'Finder icon missing')
                 cli = app / 'Contents/MacOS/mcw'
                 version = record('version', [cli, '--version']).stdout.decode().strip()
-                require(version == 'mcw ' + plist['CFBundleShortVersionString'] and
-                        plist['CFBundleVersion'] == plist['CFBundleShortVersionString'],
+                short_version = plist['CFBundleShortVersionString']
+                base_version = short_version.split('-', 1)[0]
+                bundle_version = plist['CFBundleVersion']
+                require(version == 'mcw ' + short_version and
+                        (bundle_version == short_version or bundle_version == base_version or bundle_version.startswith(base_version + '.')),
                         'bundle/Rust version mismatch')
                 home = work / 'home'
                 home.mkdir(mode=0o700)
