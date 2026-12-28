@@ -594,8 +594,8 @@ fn owned_control(command: &[u8], wait_for_exit: bool) -> Result<Option<String>> 
             && owner.data == current.data,
         "another configuration/data namespace owns the tray; no stop or removal permitted"
     );
+    #[cfg(target_os = "macos")]
     if let Err(error) = peer.verify_image(&executable) {
-        #[cfg(target_os = "macos")]
         if command == b"open\n" && peer.is_replaced_macos_bundle_mcw(&executable) {
             eprintln!(
                 "MicCamWatch: stopping replaced resident engine (pid {}) before starting {}",
@@ -623,6 +623,8 @@ fn owned_control(command: &[u8], wait_for_exit: bool) -> Result<Option<String>> 
         }
         return Err(error);
     }
+    #[cfg(not(target_os = "macos"))]
+    peer.verify_image(&executable)?;
     control_deadline(reader.get_ref(), command == b"stop\n")?;
     reader
         .get_mut()
