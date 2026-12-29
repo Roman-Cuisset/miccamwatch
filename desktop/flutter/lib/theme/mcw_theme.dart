@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import 'design_tokens.dart';
 
@@ -757,4 +759,75 @@ ThemeData buildMcwTheme(bool dark) {
       }),
     ),
   );
+}
+
+/// Desktop clamping scroll physics tuned for macOS trackpad and mouse input.
+///
+/// Strictly clamps scroll offsets within `[minScrollExtent, maxScrollExtent]`
+/// (eliminating Flutter 3.47.8's `_RenderSingleChildViewport.performLayout()`
+/// snap-back oscillation at boundaries, `BouncingScrollSimulation`'s unclamped
+/// negative top-edge velocity transfer, the 3.5px drag-start deadzone, and
+/// exponential carried momentum) while preserving crisp desktop inertial
+/// deceleration inside content bounds.
+class McwMacOsScrollPhysics extends ClampingScrollPhysics {
+  const McwMacOsScrollPhysics({super.parent});
+
+  @override
+  McwMacOsScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return McwMacOsScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    final Tolerance tolerance = toleranceFor(position);
+    if (position.outOfRange) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    if (velocity.abs() < tolerance.velocity) {
+      return null;
+    }
+    if (velocity > 0.0 && position.pixels >= position.maxScrollExtent) {
+      return null;
+    }
+    if (velocity < 0.0 && position.pixels <= position.minScrollExtent) {
+      return null;
+    }
+    return FrictionSimulation(
+      0.135,
+      position.pixels,
+      velocity,
+      tolerance: tolerance,
+      constantDeceleration: 1400.0,
+    );
+  }
+}
+
+/// Centralized desktop scroll behavior for MicCamWatch.
+///
+/// On macOS, replaces Flutter's default fast-bouncing scroll physics and
+/// 3-sample velocity tracker with clamped desktop inertia and least-squares
+/// velocity estimation for jitter-free scrolling at top and bottom limits.
+/// Windows and Linux inherit [MaterialScrollBehavior] unchanged.
+class McwScrollBehavior extends MaterialScrollBehavior {
+  const McwScrollBehavior();
+
+  static const ScrollPhysics _macOsDesktopPhysics = McwMacOsScrollPhysics(
+    parent: RangeMaintainingScrollPhysics(),
+  );
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    if (getPlatform(context) == TargetPlatform.macOS) {
+      return _macOsDesktopPhysics;
+    }
+    return super.getScrollPhysics(context);
+  }
+
+  @override
+  GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) {
+    if (getPlatform(context) == TargetPlatform.macOS) {
+      return (PointerEvent event) => VelocityTracker.withKind(event.kind);
+    }
+    return super.velocityTrackerBuilder(context);
+  }
 }

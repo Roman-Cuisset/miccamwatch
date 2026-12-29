@@ -38,14 +38,16 @@ class McwSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = McwColors.of(context);
     final body = Padding(padding: padding, child: child);
-    return Material(
-      color: color ?? c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: borderColor ?? c.border),
+    return RepaintBoundary(
+      child: Material(
+        color: color ?? c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: BorderSide(color: borderColor ?? c.border),
+        ),
+        clipBehavior: clipBehavior,
+        child: expandWidth ? SizedBox(width: double.infinity, child: body) : body,
       ),
-      clipBehavior: clipBehavior,
-      child: expandWidth ? SizedBox(width: double.infinity, child: body) : body,
     );
   }
 }
@@ -382,14 +384,22 @@ class McwSwitchRow extends StatefulWidget {
 
 class _McwSwitchRowState extends State<McwSwitchRow> {
   static final Expando<ThemeData> _transparentSwitchThemes = Expando<ThemeData>('mcwSwitchTheme');
-  bool _focused = false;
-  bool _hovered = false;
+  final ValueNotifier<bool> _focused = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _hovered = ValueNotifier<bool>(false);
+  late final Listenable _visualState = Listenable.merge([_focused, _hovered]);
   bool _animateToggle = false;
 
   @override
   void didUpdateWidget(covariant McwSwitchRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     _animateToggle = oldWidget.value != widget.value;
+  }
+
+  @override
+  void dispose() {
+    _focused.dispose();
+    _hovered.dispose();
+    super.dispose();
   }
 
   static ThemeData _switchThemeFor(ThemeData baseTheme) {
@@ -417,29 +427,20 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
     final enabled = widget.onChanged != null;
     final selected = widget.value;
     final animDuration = _animateToggle ? McwDuration.fast : McwDuration.none;
-    final trackColor = !enabled
-        ? c.surfaceSubtle
-        : selected
-            ? (_hovered ? c.accentHover : c.accent)
-            : (_hovered ? c.navHover : Colors.transparent);
-    final borderColor = !enabled
-        ? c.borderSubtle
-        : selected
-            ? (_hovered ? c.accentHover : c.accent)
-            : (_hovered ? c.textSecondary : c.textMuted);
-    final knobColor = !enabled
-        ? c.disabledText
-        : selected
-            ? c.accentForeground
-            : c.textPrimary;
     final knobSize = selected ? 14.0 : 12.0;
 
     return Focus(
       canRequestFocus: false,
-      onFocusChange: (focused) => setState(() => _focused = focused),
+      onFocusChange: (focused) {
+        if (_focused.value != focused) _focused.value = focused;
+      },
       child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
+        onEnter: (_) {
+          if (!_hovered.value) _hovered.value = true;
+        },
+        onExit: (_) {
+          if (_hovered.value) _hovered.value = false;
+        },
         child: Stack(
           alignment: Alignment.centerRight,
           children: [
@@ -457,39 +458,61 @@ class _McwSwitchRowState extends State<McwSwitchRow> {
             ),
             IgnorePointer(
               child: RepaintBoundary(
-                child: Container(
-                  margin: const EdgeInsets.only(right: 4),
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: _focused ? c.accent : Colors.transparent,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: AnimatedContainer(
-                    duration: animDuration,
-                    curve: Curves.easeOut,
-                    width: 40,
-                    height: 20,
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    alignment: selected ? Alignment.centerRight : Alignment.centerLeft,
-                    decoration: BoxDecoration(
-                      color: trackColor,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: borderColor, width: 1.25),
-                    ),
-                    child: AnimatedContainer(
-                      duration: animDuration,
-                      curve: Curves.easeOut,
-                      width: knobSize,
-                      height: knobSize,
+                child: ListenableBuilder(
+                  listenable: _visualState,
+                  builder: (context, _) {
+                    final hovered = _hovered.value;
+                    final focused = _focused.value;
+                    final trackColor = !enabled
+                        ? c.surfaceSubtle
+                        : selected
+                            ? (hovered ? c.accentHover : c.accent)
+                            : (hovered ? c.navHover : Colors.transparent);
+                    final borderColor = !enabled
+                        ? c.borderSubtle
+                        : selected
+                            ? (hovered ? c.accentHover : c.accent)
+                            : (hovered ? c.textSecondary : c.textMuted);
+                    final knobColor = !enabled
+                        ? c.disabledText
+                        : selected
+                            ? c.accentForeground
+                            : c.textPrimary;
+                    return Container(
+                      margin: const EdgeInsets.only(right: 4),
+                      padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
-                        color: knobColor,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: focused ? c.accent : Colors.transparent,
+                          width: 1.5,
+                        ),
                       ),
-                    ),
-                  ),
+                      child: AnimatedContainer(
+                        duration: animDuration,
+                        curve: Curves.easeOut,
+                        width: 40,
+                        height: 20,
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        alignment: selected ? Alignment.centerRight : Alignment.centerLeft,
+                        decoration: BoxDecoration(
+                          color: trackColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: borderColor, width: 1.25),
+                        ),
+                        child: AnimatedContainer(
+                          duration: animDuration,
+                          curve: Curves.easeOut,
+                          width: knobSize,
+                          height: knobSize,
+                          decoration: BoxDecoration(
+                            color: knobColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

@@ -61,11 +61,13 @@ class _FrameSample {
     required this.buildUs,
     required this.rasterUs,
     required this.totalUs,
+    required this.duringScroll,
   });
 
   final int buildUs;
   final int rasterUs;
   final int totalUs;
+  final bool duringScroll;
 }
 
 class _SnapshotSample {
@@ -92,6 +94,7 @@ class PerfDiagnostics extends ChangeNotifier {
   static const int maxFrames = 200;
   static const int maxThemeTraces = 30;
   static const int maxSnapshots = 120;
+  static const int maxScrollDurations = 60;
   static const Duration maxSessionDuration = Duration(seconds: 60);
 
   final Stopwatch _clock = Stopwatch()..start();
@@ -107,20 +110,65 @@ class PerfDiagnostics extends ChangeNotifier {
   final List<_FrameSample> _frames = [];
   final List<ThemeSwitchTrace> _themeTraces = [];
   final List<_SnapshotSample> _snapshots = [];
+  final List<int> _scrollGestureDurationsUs = [];
+  final List<int> _scrollInertialDurationsUs = [];
   ThemeSwitchTrace? _activeThemeTrace;
+
+  bool _scrollActive = false;
+  bool _scrollInDrag = false;
+  int? _scrollGestureStartUs;
+  int? _scrollInertiaStartUs;
+  double? _lastScrollPixels;
+  int _lastNearBoundarySign = 0;
+  bool _wasAtTopBoundary = false;
+  bool _wasAtBottomBoundary = false;
+  int _scrollStarts = 0;
+  int _scrollEnds = 0;
+  int _scrollDragStarts = 0;
+  int _scrollInertialPhases = 0;
+  int _scrollTopBoundaryHits = 0;
+  int _scrollBottomBoundaryHits = 0;
+  int _scrollOverscrollEvents = 0;
+  int _scrollOutOfRangeUpdates = 0;
+  double _scrollMaxOverscrollPx = 0.0;
+  int _scrollBoundaryReversals = 0;
+  int _scrollPositionCorrections = 0;
+  int _scrollMetricsChanges = 0;
+  int _snapshotsDuringScroll = 0;
+  int _deferredScrollRebuilds = 0;
+  double? _scrollMinRelPos;
+  double? _scrollMaxRelPos;
+  double? _scrollLastRelPos;
 
   String _engineVersion = 'unknown';
   String _platform = Platform.operatingSystem;
   String _engineMode = 'unknown';
+  String _scrollPhysics = Platform.isMacOS
+      ? 'McwMacOsScrollPhysics(clamping)'
+      : 'MaterialScrollBehavior(default)';
 
   bool get active => _active;
   bool get hasData =>
-      _frames.isNotEmpty || _themeTraces.isNotEmpty || _snapshots.isNotEmpty;
+      _frames.isNotEmpty ||
+      _themeTraces.isNotEmpty ||
+      _snapshots.isNotEmpty ||
+      _scrollStarts > 0 ||
+      _scrollOverscrollEvents > 0 ||
+      _scrollPositionCorrections > 0;
   int get frameCount => _frames.length;
+  int get scrollFrameCount => _frames.where((f) => f.duringScroll).length;
   int get themeTraceCount => _themeTraces.length;
   int get snapshotCount => _snapshots.length;
   int get slowFrame16Count => _frames.where((f) => f.totalUs > 16667).length;
   int get slowFrame33Count => _frames.where((f) => f.totalUs > 33333).length;
+  int get slowScrollFrame16Count =>
+      _frames.where((f) => f.duringScroll && f.totalUs > 16667).length;
+  int get slowScrollFrame33Count =>
+      _frames.where((f) => f.duringScroll && f.totalUs > 33333).length;
+  int get scrollStartCount => _scrollStarts;
+  int get scrollBoundaryReversalCount => _scrollBoundaryReversals;
+  int get scrollPositionCorrectionCount => _scrollPositionCorrections;
+  double get scrollMaxOverscrollPx => _scrollMaxOverscrollPx;
 
   void maybeAutoStart() {
     if (_envAutoStart && !_active) {
@@ -133,6 +181,7 @@ class PerfDiagnostics extends ChangeNotifier {
     String? engineVersion,
     String? platform,
     String? engineMode,
+    String? scrollPhysics,
   }) {
     if (engineVersion != null && engineVersion.isNotEmpty) {
       _engineVersion = engineVersion;
@@ -143,6 +192,39 @@ class PerfDiagnostics extends ChangeNotifier {
     if (engineMode != null && engineMode.isNotEmpty) {
       _engineMode = engineMode;
     }
+    if (scrollPhysics != null && scrollPhysics.isNotEmpty) {
+      _scrollPhysics = scrollPhysics;
+    }
+  }
+
+  void _resetScrollCounters() {
+    _scrollActive = false;
+    _scrollInDrag = false;
+    _scrollGestureStartUs = null;
+    _scrollInertiaStartUs = null;
+    _lastScrollPixels = null;
+    _lastNearBoundarySign = 0;
+    _wasAtTopBoundary = false;
+    _wasAtBottomBoundary = false;
+    _scrollStarts = 0;
+    _scrollEnds = 0;
+    _scrollDragStarts = 0;
+    _scrollInertialPhases = 0;
+    _scrollTopBoundaryHits = 0;
+    _scrollBottomBoundaryHits = 0;
+    _scrollOverscrollEvents = 0;
+    _scrollOutOfRangeUpdates = 0;
+    _scrollMaxOverscrollPx = 0.0;
+    _scrollBoundaryReversals = 0;
+    _scrollPositionCorrections = 0;
+    _scrollMetricsChanges = 0;
+    _snapshotsDuringScroll = 0;
+    _deferredScrollRebuilds = 0;
+    _scrollMinRelPos = null;
+    _scrollMaxRelPos = null;
+    _scrollLastRelPos = null;
+    _scrollGestureDurationsUs.clear();
+    _scrollInertialDurationsUs.clear();
   }
 
   void start({bool autoStop = true}) {
@@ -155,6 +237,7 @@ class PerfDiagnostics extends ChangeNotifier {
     _snapshots.clear();
     _activeThemeTrace = null;
     _droppedFrames = 0;
+    _resetScrollCounters();
     if (!_timingsRegistered) {
       SchedulerBinding.instance.addTimingsCallback(_onFrameTimings);
       _timingsRegistered = true;
@@ -185,6 +268,7 @@ class PerfDiagnostics extends ChangeNotifier {
     _snapshots.clear();
     _activeThemeTrace = null;
     _droppedFrames = 0;
+    _resetScrollCounters();
     notifyListeners();
   }
 
@@ -195,6 +279,7 @@ class PerfDiagnostics extends ChangeNotifier {
         buildUs: timing.buildDuration.inMicroseconds,
         rasterUs: timing.rasterDuration.inMicroseconds,
         totalUs: timing.totalSpan.inMicroseconds,
+        duringScroll: _scrollActive,
       );
       if (_frames.length >= maxFrames) {
         _frames.removeAt(0);
@@ -206,6 +291,9 @@ class PerfDiagnostics extends ChangeNotifier {
 
   void recordSnapshotDecode({required int bytes, required int decodeUs}) {
     if (!_active) return;
+    if (_scrollActive) {
+      _snapshotsDuringScroll++;
+    }
     if (_snapshots.length >= maxSnapshots) {
       _snapshots.removeAt(0);
     }
@@ -214,6 +302,143 @@ class PerfDiagnostics extends ChangeNotifier {
       bytes: bytes,
       decodeUs: decodeUs,
     ));
+  }
+
+  void recordDeferredScrollRebuild() {
+    if (!_active) return;
+    _deferredScrollRebuilds++;
+  }
+
+  void _recordDuration(List<int> bucket, int durationUs) {
+    if (durationUs < 0) return;
+    if (bucket.length >= maxScrollDurations) {
+      bucket.removeAt(0);
+    }
+    bucket.add(durationUs);
+  }
+
+  void _updateRelativePosition(ScrollMetrics metrics) {
+    final min = metrics.minScrollExtent;
+    final max = metrics.maxScrollExtent;
+    if (!min.isFinite || !max.isFinite || max <= min) return;
+    final rel = ((metrics.pixels - min) / (max - min)).clamp(0.0, 1.0);
+    _scrollLastRelPos = rel;
+    if (_scrollMinRelPos == null || rel < _scrollMinRelPos!) _scrollMinRelPos = rel;
+    if (_scrollMaxRelPos == null || rel > _scrollMaxRelPos!) _scrollMaxRelPos = rel;
+  }
+
+  /// Records bounded, non-PII numeric scroll metrics while diagnostics are active.
+  void recordScrollNotification(ScrollNotification notification) {
+    if (!_active) return;
+    final metrics = notification.metrics;
+    if (metrics.axis != Axis.vertical) return;
+    final pixels = metrics.pixels;
+    final min = metrics.minScrollExtent;
+    final max = metrics.maxScrollExtent;
+    _updateRelativePosition(metrics);
+
+    if (notification is ScrollStartNotification) {
+      _scrollActive = true;
+      _scrollStarts++;
+      _scrollGestureStartUs = _clock.elapsedMicroseconds;
+      _scrollInertiaStartUs = null;
+      _lastScrollPixels = pixels;
+      _lastNearBoundarySign = 0;
+      _wasAtTopBoundary = pixels <= min + 0.5;
+      _wasAtBottomBoundary = pixels >= max - 0.5;
+      if (notification.dragDetails != null) {
+        _scrollDragStarts++;
+        _scrollInDrag = true;
+      } else {
+        _scrollInDrag = false;
+      }
+      return;
+    }
+
+    if (notification is ScrollUpdateNotification) {
+      _scrollActive = true;
+      if (_scrollInDrag && notification.dragDetails == null) {
+        _scrollInDrag = false;
+        _scrollInertiaStartUs = _clock.elapsedMicroseconds;
+        _scrollInertialPhases++;
+      }
+      if (metrics.outOfRange) {
+        _scrollOutOfRangeUpdates++;
+        final over = pixels < min ? (min - pixels) : (pixels - max);
+        if (over > _scrollMaxOverscrollPx) _scrollMaxOverscrollPx = over;
+      }
+      final atTop = pixels <= min + 0.5;
+      final atBottom = pixels >= max - 0.5;
+      if (atTop && !_wasAtTopBoundary) _scrollTopBoundaryHits++;
+      if (atBottom && !_wasAtBottomBoundary) _scrollBottomBoundaryHits++;
+      _wasAtTopBoundary = atTop;
+      _wasAtBottomBoundary = atBottom;
+
+      final prev = _lastScrollPixels;
+      if (prev != null) {
+        final actualDelta = pixels - prev;
+        final reportedDelta = notification.scrollDelta;
+        if (reportedDelta != null && (actualDelta - reportedDelta).abs() > 1.0) {
+          _scrollPositionCorrections++;
+        }
+        final nearBoundary =
+            metrics.outOfRange || pixels <= min + 8.0 || pixels >= max - 8.0;
+        if (nearBoundary && actualDelta.abs() > 0.5) {
+          final sign = actualDelta > 0 ? 1 : -1;
+          if (_lastNearBoundarySign != 0 && _lastNearBoundarySign != sign) {
+            _scrollBoundaryReversals++;
+          }
+          _lastNearBoundarySign = sign;
+        } else if (!nearBoundary) {
+          _lastNearBoundarySign = 0;
+        }
+      }
+      _lastScrollPixels = pixels;
+      return;
+    }
+
+    if (notification is OverscrollNotification) {
+      _scrollOverscrollEvents++;
+      final mag = notification.overscroll.abs();
+      if (mag > _scrollMaxOverscrollPx) _scrollMaxOverscrollPx = mag;
+      if (notification.overscroll < 0) {
+        _scrollTopBoundaryHits++;
+      } else {
+        _scrollBottomBoundaryHits++;
+      }
+      return;
+    }
+
+    if (notification is ScrollEndNotification) {
+      final nowUs = _clock.elapsedMicroseconds;
+      _scrollActive = false;
+      _scrollInDrag = false;
+      _scrollEnds++;
+      _lastNearBoundarySign = 0;
+      if (_scrollGestureStartUs != null) {
+        _recordDuration(_scrollGestureDurationsUs, nowUs - _scrollGestureStartUs!);
+        _scrollGestureStartUs = null;
+      }
+      if (_scrollInertiaStartUs != null) {
+        _recordDuration(_scrollInertialDurationsUs, nowUs - _scrollInertiaStartUs!);
+        _scrollInertiaStartUs = null;
+      }
+      notifyListeners();
+    }
+  }
+
+  /// Records viewport extent/position corrections occurring while scrolling.
+  void recordScrollMetricsNotification(ScrollMetricsNotification notification) {
+    if (!_active) return;
+    final metrics = notification.metrics;
+    if (metrics.axis != Axis.vertical) return;
+    if (!_scrollActive) return;
+    _scrollMetricsChanges++;
+    final prev = _lastScrollPixels;
+    if (prev != null && (metrics.pixels - prev).abs() > 1.0) {
+      _scrollPositionCorrections++;
+      _lastScrollPixels = metrics.pixels;
+    }
   }
 
   ThemeSwitchTrace? beginThemeSwitch({
@@ -314,11 +539,15 @@ class PerfDiagnostics extends ChangeNotifier {
     };
   }
 
+  static double? _round3(double? value) =>
+      value == null ? null : double.parse(value.toStringAsFixed(3));
+
   Map<String, Object?> toJson() {
     final intervals = <int>[];
     for (var i = 1; i < _snapshots.length; i++) {
       intervals.add(_snapshots[i].atUs - _snapshots[i - 1].atUs);
     }
+    final scrollFrames = _frames.where((f) => f.duringScroll).toList(growable: false);
     final buildMode = kReleaseMode
         ? 'release'
         : kProfileMode
@@ -338,6 +567,7 @@ class PerfDiagnostics extends ChangeNotifier {
         'engine_mode': _engineMode,
         'flutter_build_mode': buildMode,
         'renderer': Platform.isMacOS ? 'skia (FLTEnableImpeller=false)' : 'default',
+        'scroll_physics': _scrollPhysics,
       },
       'memory_mib': {
         'current_rss': double.parse((ProcessInfo.currentRss / (1024 * 1024)).toStringAsFixed(1)),
@@ -351,6 +581,39 @@ class PerfDiagnostics extends ChangeNotifier {
         'build': _percentilesMs(_frames.map((f) => f.buildUs).toList(growable: false)),
         'raster': _percentilesMs(_frames.map((f) => f.rasterUs).toList(growable: false)),
         'total': _percentilesMs(_frames.map((f) => f.totalUs).toList(growable: false)),
+        'during_scroll': {
+          'samples': scrollFrames.length,
+          'over_16_7ms': slowScrollFrame16Count,
+          'over_33_3ms': slowScrollFrame33Count,
+          'build': _percentilesMs(scrollFrames.map((f) => f.buildUs).toList(growable: false)),
+          'raster': _percentilesMs(scrollFrames.map((f) => f.rasterUs).toList(growable: false)),
+          'total': _percentilesMs(scrollFrames.map((f) => f.totalUs).toList(growable: false)),
+        },
+      },
+      'scroll': {
+        'starts': _scrollStarts,
+        'ends': _scrollEnds,
+        'drag_starts': _scrollDragStarts,
+        'inertial_phases': _scrollInertialPhases,
+        'gesture_duration': _percentilesMs(_scrollGestureDurationsUs),
+        'inertial_duration': _percentilesMs(_scrollInertialDurationsUs),
+        'viewport_relative_position': {
+          'min': _round3(_scrollMinRelPos),
+          'max': _round3(_scrollMaxRelPos),
+          'last': _round3(_scrollLastRelPos),
+        },
+        'boundaries': {
+          'top_hits': _scrollTopBoundaryHits,
+          'bottom_hits': _scrollBottomBoundaryHits,
+          'overscroll_events': _scrollOverscrollEvents,
+          'out_of_range_updates': _scrollOutOfRangeUpdates,
+          'max_overscroll_px': double.parse(_scrollMaxOverscrollPx.toStringAsFixed(2)),
+          'direction_reversals': _scrollBoundaryReversals,
+        },
+        'position_corrections': _scrollPositionCorrections,
+        'metrics_changes_during_scroll': _scrollMetricsChanges,
+        'snapshots_during_scroll': _snapshotsDuringScroll,
+        'deferred_snapshot_rebuilds': _deferredScrollRebuilds,
       },
       'snapshots': {
         'samples': _snapshots.length,
@@ -369,13 +632,17 @@ class PerfDiagnostics extends ChangeNotifier {
     final build = data['build'] as Map<String, Object?>;
     final frames = data['frames'] as Map<String, Object?>;
     final total = frames['total'] as Map<String, Object?>;
+    final scrollFrames = frames['during_scroll'] as Map<String, Object?>;
+    final scroll = data['scroll'] as Map<String, Object?>;
+    final boundaries = scroll['boundaries'] as Map<String, Object?>;
     final mem = data['memory_mib'] as Map<String, Object?>;
     final header = [
       'MicCamWatch Performance Diagnostic (local-only, no audio/video/PII)',
-      'Version: ${build['engine_version']} · Commit: ${build['git_commit']} · Mode: ${build['flutter_build_mode']} · Renderer: ${build['renderer']}',
+      'Version: ${build['engine_version']} · Commit: ${build['git_commit']} · Mode: ${build['flutter_build_mode']} · Renderer: ${build['renderer']} · Scroll: ${build['scroll_physics']}',
       'OS: ${build['platform']} (${build['os_version']})',
       'Memory RSS: ${mem['current_rss']} MiB (max ${mem['max_rss']} MiB)',
       'Frames: ${frames['samples']} sampled, >16.7ms=${frames['over_16_7ms']}, >33.3ms=${frames['over_33_3ms']}, total p50=${total['p50_ms']}ms p95=${total['p95_ms']}ms max=${total['max_ms']}ms',
+      'Scroll: starts=${scroll['starts']} ends=${scroll['ends']} scroll_frames=${scrollFrames['samples']} (>16.7ms=${scrollFrames['over_16_7ms']} >33.3ms=${scrollFrames['over_33_3ms']}) max_overscroll_px=${boundaries['max_overscroll_px']} boundary_reversals=${boundaries['direction_reversals']} corrections=${scroll['position_corrections']} snapshots_during_scroll=${scroll['snapshots_during_scroll']}',
       'Theme switches recorded: ${_themeTraces.length}',
       '--- JSON ---',
       const JsonEncoder.withIndent('  ').convert(data),
@@ -511,7 +778,7 @@ class _PerformanceDiagnosticsPanelState extends State<PerformanceDiagnosticsPane
               if (perf.hasData) ...[
                 const SizedBox(height: McwSpace.md),
                 Text(
-                  'Frames: ${perf.frameCount} (>16.7ms: ${perf.slowFrame16Count}, >33.3ms: ${perf.slowFrame33Count}) · Theme switches: ${perf.themeTraceCount} · Snapshots: ${perf.snapshotCount}',
+                  'Frames: ${perf.frameCount} (>16.7ms: ${perf.slowFrame16Count}, >33.3ms: ${perf.slowFrame33Count}) · Scroll: ${perf.scrollStartCount} (frames: ${perf.scrollFrameCount}, reversals: ${perf.scrollBoundaryReversalCount}, corr: ${perf.scrollPositionCorrectionCount}) · Theme: ${perf.themeTraceCount} · Snapshots: ${perf.snapshotCount}',
                   style: c.numeric.copyWith(fontSize: 12, color: c.textSecondary),
                 ),
               ],

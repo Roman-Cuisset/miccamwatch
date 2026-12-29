@@ -163,6 +163,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   ThemeSwitchTrace? _queuedThemeTrace;
   bool? _lastPlatformDark;
   Object? _lastNonLiveSignature;
+  bool _activeScrollViewport = false;
+  bool _deferredSnapshotRebuild = false;
+  Timer? _deferredRebuildTimer;
   bool _sidebarCollapsed = false;
   bool _windowMaximized = false;
   _SettingsTab _settingsTab = _SettingsTab.all;
@@ -398,6 +401,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       session.transportLive,
       operational: snapshot?.engine['mode'] == 'operational',
     );
+    final previousThemeMode = themeMode;
+    final previousAdvanced = advanced;
+    final previousPage = page;
     final values = preferenceCommands.view?.values;
     final appearance = values?.desktopAppearance;
     if (values != null && appearance == null) advanced = true;
@@ -472,12 +478,67 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     } else {
       _lastNonLiveSignature = null;
     }
+    // Avoid interrupting an active scroll drag/inertia frame with a full root
+    // rebuild on live pages; flush immediately on ScrollEnd or after <=250ms.
+    final urgentRootChange = !ready ||
+        themeMode != previousThemeMode ||
+        advanced != previousAdvanced ||
+        page != previousPage ||
+        session.error != null ||
+        !session.transportLive ||
+        preferenceCommands.pending;
+    if (_activeScrollViewport && !urgentRootChange) {
+      _deferredSnapshotRebuild = true;
+      PerfDiagnostics.instance.recordDeferredScrollRebuild();
+      _deferredRebuildTimer ??= Timer(
+        const Duration(milliseconds: 250),
+        _flushDeferredSnapshotRebuild,
+      );
+      return;
+    }
+    _deferredRebuildTimer?.cancel();
+    _deferredRebuildTimer = null;
+    _deferredSnapshotRebuild = false;
     setState(() {});
+  }
+
+  void _flushDeferredSnapshotRebuild() {
+    _deferredRebuildTimer?.cancel();
+    _deferredRebuildTimer = null;
+    if (!mounted || closing || !_deferredSnapshotRebuild) return;
+    _deferredSnapshotRebuild = false;
+    setState(() {});
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (PerfDiagnostics.instance.active) {
+      PerfDiagnostics.instance.recordScrollNotification(notification);
+    }
+    if (notification.metrics.axis == Axis.vertical) {
+      if (notification is ScrollStartNotification) {
+        _activeScrollViewport = true;
+      } else if (notification is ScrollEndNotification) {
+        _activeScrollViewport = false;
+        if (_deferredSnapshotRebuild) {
+          _flushDeferredSnapshotRebuild();
+        }
+      }
+    }
+    return false;
+  }
+
+  bool _onScrollMetricsNotification(ScrollMetricsNotification notification) {
+    if (PerfDiagnostics.instance.active) {
+      PerfDiagnostics.instance.recordScrollMetricsNotification(notification);
+    }
+    return false;
   }
 
   Future<void> _close() async {
     if (closing) return;
     closing = true;
+    _deferredRebuildTimer?.cancel();
+    _deferredRebuildTimer = null;
     clock.cancel();
     await input.close();
     await _output;
@@ -491,6 +552,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       window.setMethodCallHandler(null);
     }
     qualification?.dispose();
+    _deferredRebuildTimer?.cancel();
+    _deferredRebuildTimer = null;
     clock.cancel();
     input.close();
     session.removeListener(_changed);
@@ -551,6 +614,10 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
   void _selectPage(AppPage destination) {
     if (page == destination) return;
     _lastNonLiveSignature = null;
+    _activeScrollViewport = false;
+    _deferredRebuildTimer?.cancel();
+    _deferredRebuildTimer = null;
+    _deferredSnapshotRebuild = false;
     setState(() {
       page = destination;
       pendingPage = destination;
@@ -672,6 +739,9 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
       });
     }
     _lastNonLiveSignature = null;
+    _deferredRebuildTimer?.cancel();
+    _deferredRebuildTimer = null;
+    _deferredSnapshotRebuild = false;
     setState(() {});
   }
 
@@ -746,6 +816,7 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     return MaterialApp(
       title: 'MicCamWatch',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const McwScrollBehavior(),
       themeAnimationDuration: McwDuration.none,
       theme: dark ? _darkTheme : _lightTheme,
       locale: Locale(locale),
@@ -807,131 +878,135 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                       final pagePadding = EdgeInsets.all(
                         narrow ? McwSpace.pagePaddingCompact : McwSpace.pagePadding,
                       );
-                      final headerSection = Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _PageHeader(
-                            title: titles[page]!,
-                            subtitle: subtitles[page],
-                            trailing: !showIntegratedTitleBar ? themeButton : null,
-                            statusBadge: (session.isLive && sequence != 0)
-                                ? (advanced &&
-                                        (page == AppPage.overview ||
-                                            page == AppPage.diagnostics)
-                                    ? McwStatusBadge(
-                                        label: l[session.state.name],
-                                        tone: McwStatusTone.protected,
-                                        icon: Icons.circle,
-                                        compact: true,
-                                      )
-                                    : null)
-                                : (advanced || page == AppPage.overview
-                                    ? McwStatusBadge(
-                                        label: l[sequence == 0
-                                            ? 'connecting'
-                                            : session.state.name],
-                                        tone: McwStatusTone.warning,
-                                        icon: Icons.warning_amber_outlined,
-                                        compact: true,
-                                      )
-                                    : null),
-                            welcomeAction: welcome && page == AppPage.overview
-                                ? OutlinedButton.icon(
-                                    style: mcwSecondaryButtonStyle(context),
-                                    onPressed: () => _welcome(context, l),
-                                    icon: const Icon(Icons.help_outline,
-                                        size: McwSize.iconMd),
-                                    label: Text(l['firstRun']),
-                                  )
-                                : null,
-                          ),
-                          if (advanced &&
-                              (session.error != null ||
-                                  (snapshot != null && page == AppPage.diagnostics))) ...[
-                            const SizedBox(height: McwSpace.md),
-                            _EngineStrip(
-                              colors: c,
-                              modeLabel: l[engineModeKey],
-                              detail: snapshot == null
-                                  ? null
-                                  : '${l['reportVersion']} ${snapshot.engine['version']} · ${snapshot.engine['platform']} · ${l[snapshot.engine['state'] as String]}',
-                              engineDetail: snapshot?.engine['detail'] as String?,
-                              error: session.error,
+                      final headerSection = RepaintBoundary(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _PageHeader(
+                              title: titles[page]!,
+                              subtitle: subtitles[page],
+                              trailing: !showIntegratedTitleBar ? themeButton : null,
+                              statusBadge: (session.isLive && sequence != 0)
+                                  ? (advanced &&
+                                          (page == AppPage.overview ||
+                                              page == AppPage.diagnostics)
+                                      ? McwStatusBadge(
+                                          label: l[session.state.name],
+                                          tone: McwStatusTone.protected,
+                                          icon: Icons.circle,
+                                          compact: true,
+                                        )
+                                      : null)
+                                  : (advanced || page == AppPage.overview
+                                      ? McwStatusBadge(
+                                          label: l[sequence == 0
+                                              ? 'connecting'
+                                              : session.state.name],
+                                          tone: McwStatusTone.warning,
+                                          icon: Icons.warning_amber_outlined,
+                                          compact: true,
+                                        )
+                                      : null),
+                              welcomeAction: welcome && page == AppPage.overview
+                                  ? OutlinedButton.icon(
+                                      style: mcwSecondaryButtonStyle(context),
+                                      onPressed: () => _welcome(context, l),
+                                      icon: const Icon(Icons.help_outline,
+                                          size: McwSize.iconMd),
+                                      label: Text(l['firstRun']),
+                                    )
+                                  : null,
                             ),
+                            if (advanced &&
+                                (session.error != null ||
+                                    (snapshot != null && page == AppPage.diagnostics))) ...[
+                              const SizedBox(height: McwSpace.md),
+                              _EngineStrip(
+                                colors: c,
+                                modeLabel: l[engineModeKey],
+                                detail: snapshot == null
+                                    ? null
+                                    : '${l['reportVersion']} ${snapshot.engine['version']} · ${snapshot.engine['platform']} · ${l[snapshot.engine['state'] as String]}',
+                                engineDetail: snapshot?.engine['detail'] as String?,
+                                error: session.error,
+                              ),
+                            ],
+                            if (!advanced && (!session.isLive || sequence == 0)) ...[
+                              const SizedBox(height: McwSpace.md),
+                              McwNoticeBanner(
+                                text: l[sequence == null || sequence == 0
+                                    ? 'waitingForMonitoring'
+                                    : session.state.name],
+                                tone: McwStatusTone.warning,
+                              ),
+                            ],
+                            if (advanced &&
+                                page == AppPage.overview &&
+                                session.error == null &&
+                                snapshot?.engine['detail'] is String &&
+                                (snapshot!.engine['detail'] as String).isNotEmpty) ...[
+                              const SizedBox(height: McwSpace.sm),
+                              McwNoticeBanner(
+                                text: snapshot.engine['detail'] as String,
+                                tone: McwStatusTone.warning,
+                              ),
+                            ],
+                            const SizedBox(height: McwSpace.sectionGap),
                           ],
-                          if (!advanced && (!session.isLive || sequence == 0)) ...[
-                            const SizedBox(height: McwSpace.md),
-                            McwNoticeBanner(
-                              text: l[sequence == null || sequence == 0
-                                  ? 'waitingForMonitoring'
-                                  : session.state.name],
-                              tone: McwStatusTone.warning,
-                            ),
-                          ],
-                          if (advanced &&
-                              page == AppPage.overview &&
-                              session.error == null &&
-                              snapshot?.engine['detail'] is String &&
-                              (snapshot!.engine['detail'] as String).isNotEmpty) ...[
-                            const SizedBox(height: McwSpace.sm),
-                            McwNoticeBanner(
-                              text: snapshot.engine['detail'] as String,
-                              tone: McwStatusTone.warning,
-                            ),
-                          ],
-                          const SizedBox(height: McwSpace.sectionGap),
-                        ],
+                        ),
                       );
                       final advancedFooter = advanced
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: McwSpace.sectionGap),
-                                Divider(color: c.borderSubtle, height: 1),
-                                const SizedBox(height: McwSpace.sm),
-                                Text(l['limits'], style: c.muted),
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: McwSpace.lg,
-                                  runSpacing: 4,
-                                  children: [
-                                    RepaintBoundary(
-                                      child: _LocalClockText(
-                                        label: l['clock'],
-                                        style: c.numeric
-                                            .copyWith(fontSize: 11.5, color: c.textMuted),
+                          ? RepaintBoundary(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: McwSpace.sectionGap),
+                                  Divider(color: c.borderSubtle, height: 1),
+                                  const SizedBox(height: McwSpace.sm),
+                                  Text(l['limits'], style: c.muted),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: McwSpace.lg,
+                                    runSpacing: 4,
+                                    children: [
+                                      RepaintBoundary(
+                                        child: _LocalClockText(
+                                          label: l['clock'],
+                                          style: c.numeric
+                                              .copyWith(fontSize: 11.5, color: c.textMuted),
+                                        ),
                                       ),
-                                    ),
-                                    RepaintBoundary(
-                                      child: ListenableBuilder(
-                                        listenable: session,
-                                        builder: (context, _) {
-                                          final live = session.snapshot;
-                                          final style = c.numeric.copyWith(
-                                            fontSize: 11.5,
-                                            color: c.textMuted,
-                                          );
-                                          return Wrap(
-                                            spacing: McwSpace.lg,
-                                            runSpacing: 4,
-                                            children: [
-                                              Text(
-                                                '${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}',
-                                                style: style,
-                                              ),
-                                              if (live != null)
+                                      RepaintBoundary(
+                                        child: ListenableBuilder(
+                                          listenable: session,
+                                          builder: (context, _) {
+                                            final live = session.snapshot;
+                                            final style = c.numeric.copyWith(
+                                              fontSize: 11.5,
+                                              color: c.textMuted,
+                                            );
+                                            return Wrap(
+                                              spacing: McwSpace.lg,
+                                              runSpacing: 4,
+                                              children: [
                                                 Text(
-                                                  '${l['observedAt']}: ${live.data['observed_at']} · #${live.sequence}',
+                                                  '${l['lastUpdate']}: ${session.receivedAt == null ? '—' : _time(session.receivedAt!)}',
                                                   style: style,
                                                 ),
-                                            ],
-                                          );
-                                        },
+                                                if (live != null)
+                                                  Text(
+                                                    '${l['observedAt']}: ${live.data['observed_at']} · #${live.sequence}',
+                                                    style: style,
+                                                  ),
+                                              ],
+                                            );
+                                          },
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             )
                           : null;
                       return Row(
@@ -970,79 +1045,85 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                           ),
                           Expanded(
                             child: RepaintBoundary(
-                              child: page == AppPage.history
-                                  ? HistoryPanel(
-                                      key: const ValueKey(AppPage.history),
-                                      client: consultation,
-                                      locale: locale,
-                                      advanced: advanced,
-                                      useViewport: true,
-                                      viewportPadding: pagePadding,
-                                      maxContentWidth: McwSize.maxContentWidth,
-                                      viewportHeader: headerSection,
-                                      viewportFooter: advancedFooter,
-                                    )
-                                  : SingleChildScrollView(
-                                      key: ValueKey(page),
-                                      padding: pagePadding,
-                                      child: Center(
-                                        child: ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                              maxWidth: McwSize.maxContentWidth),
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              headerSection,
-                                              if (page == AppPage.overview)
-                                                ..._overview(c, l, snapshot),
-                                              if (page == AppPage.controls) ...[
-                                                if (advanced && snapshot != null) ...[
-                                                  ObservationSessionPanel(
-                                                    client: consultation,
-                                                    locale: locale,
-                                                    status: snapshot.observationSession,
-                                                  ),
-                                                  const SizedBox(height: McwSpace.cardGap),
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: _onScrollNotification,
+                                child: NotificationListener<ScrollMetricsNotification>(
+                                  onNotification: _onScrollMetricsNotification,
+                                  child: page == AppPage.history
+                                      ? HistoryPanel(
+                                          key: const ValueKey(AppPage.history),
+                                          client: consultation,
+                                          locale: locale,
+                                          advanced: advanced,
+                                          useViewport: true,
+                                          viewportPadding: pagePadding,
+                                          maxContentWidth: McwSize.maxContentWidth,
+                                          viewportHeader: headerSection,
+                                          viewportFooter: advancedFooter,
+                                        )
+                                      : SingleChildScrollView(
+                                          key: ValueKey(page),
+                                          padding: pagePadding,
+                                          child: Center(
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                  maxWidth: McwSize.maxContentWidth),
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  headerSection,
+                                                  if (page == AppPage.overview)
+                                                    ..._overview(c, l, snapshot),
+                                                  if (page == AppPage.controls) ...[
+                                                    if (advanced && snapshot != null) ...[
+                                                      ObservationSessionPanel(
+                                                        client: consultation,
+                                                        locale: locale,
+                                                        status: snapshot.observationSession,
+                                                      ),
+                                                      const SizedBox(height: McwSpace.cardGap),
+                                                    ],
+                                                    if (advanced) ...[
+                                                      PerAppRulesPanel(
+                                                        client: consultation,
+                                                        locale: locale,
+                                                        advanced: true,
+                                                      ),
+                                                      const SizedBox(height: McwSpace.cardGap),
+                                                    ],
+                                                    NativeToolsPanel(
+                                                      client: consultation,
+                                                      locale: locale,
+                                                      accesses: advanced
+                                                          ? snapshot?.accesses ?? const []
+                                                          : const [],
+                                                    ),
+                                                  ],
+                                                  if (page == AppPage.settings)
+                                                    ..._settings(context, c, l, locale, snapshot,
+                                                        canChangeAppearance),
+                                                  if (page == AppPage.diagnostics) ...[
+                                                    DetailedDiagnosticsPanel(
+                                                        client: consultation, locale: locale),
+                                                    const SizedBox(height: McwSpace.cardGap),
+                                                    NetworkCorrelationPanel(
+                                                        client: consultation, locale: locale),
+                                                    const SizedBox(height: McwSpace.cardGap),
+                                                    PerformanceDiagnosticsPanel(locale: locale),
+                                                    const SizedBox(height: McwSpace.sectionGap),
+                                                    McwSectionHeader(title: l['reportLive']),
+                                                    ..._diagnostics(c, l, snapshot),
+                                                  ],
+                                                  if (page == AppPage.about)
+                                                    ..._about(context, c, l, snapshot),
+                                                  if (advancedFooter != null) advancedFooter,
                                                 ],
-                                                if (advanced) ...[
-                                                  PerAppRulesPanel(
-                                                    client: consultation,
-                                                    locale: locale,
-                                                    advanced: true,
-                                                  ),
-                                                  const SizedBox(height: McwSpace.cardGap),
-                                                ],
-                                                NativeToolsPanel(
-                                                  client: consultation,
-                                                  locale: locale,
-                                                  accesses: advanced
-                                                      ? snapshot?.accesses ?? const []
-                                                      : const [],
-                                                ),
-                                              ],
-                                              if (page == AppPage.settings)
-                                                ..._settings(context, c, l, locale, snapshot,
-                                                    canChangeAppearance),
-                                              if (page == AppPage.diagnostics) ...[
-                                                DetailedDiagnosticsPanel(
-                                                    client: consultation, locale: locale),
-                                                const SizedBox(height: McwSpace.cardGap),
-                                                NetworkCorrelationPanel(
-                                                    client: consultation, locale: locale),
-                                                const SizedBox(height: McwSpace.cardGap),
-                                                PerformanceDiagnosticsPanel(locale: locale),
-                                                const SizedBox(height: McwSpace.sectionGap),
-                                                McwSectionHeader(title: l['reportLive']),
-                                                ..._diagnostics(c, l, snapshot),
-                                              ],
-                                              if (page == AppPage.about)
-                                                ..._about(context, c, l, snapshot),
-                                              if (advancedFooter != null) advancedFooter,
-                                            ],
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
+                                ),
+                              ),
                             ),
                           ),
                         ],

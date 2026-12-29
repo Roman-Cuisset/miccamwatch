@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'consultation.dart';
 import 'consultation_model.dart';
@@ -335,6 +336,7 @@ class _HistoryPanelState extends State<HistoryPanel> {
           final hasRows = client.historyLoaded && entries.isNotEmpty;
           return CustomScrollView(
             key: const ValueKey('history.viewport'),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(480),
             slivers: [
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, 0),
@@ -397,15 +399,13 @@ class _HistoryPanelState extends State<HistoryPanel> {
                     itemBuilder: (context, i) {
                       final entry = entries[i];
                       final isLast = i == entries.length - 1;
-                      final row = RepaintBoundary(
-                        child: _HistoryRecord(
-                          key: ValueKey('history.entry.$i'),
-                          entry: entry,
-                          formattedTime: _formatEntryTime(context, entry.observedAt),
-                          labels: l,
-                          advanced: advanced,
-                          tableMode: tableMode,
-                        ),
+                      final row = _HistoryRecord(
+                        key: ValueKey('history.entry.$i'),
+                        entry: entry,
+                        formattedTime: _formatEntryTime(context, entry.observedAt),
+                        labels: l,
+                        advanced: advanced,
+                        tableMode: tableMode,
                       );
                       return DecoratedBox(
                         decoration: BoxDecoration(

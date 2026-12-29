@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "miccamwatch"
-version = "0.25.0-rc-macos.1"
+version = "0.25.0-rc-macos.2"
 dependencies = [
  "anyhow",
  "chrono",
