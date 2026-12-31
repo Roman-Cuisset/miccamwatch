@@ -33,15 +33,32 @@ impl SoundEvent {
     }
 }
 
-/// Plays a subtle cooldown-guarded chime if enabled in preferences.
-pub fn play_if_enabled(event: SoundEvent, settings: &Settings) {
+/// Plays a subtle cooldown-guarded chime if enabled in preferences and not
+/// muted for the identified application. Critical protection events bypass
+/// per-app overrides.
+pub fn play_for_app_if_enabled(event: SoundEvent, settings: &Settings, app_id: Option<&str>) {
     if !event.enabled_in(settings) {
         return;
+    }
+    let is_activity = matches!(
+        event,
+        SoundEvent::MicStart | SoundEvent::CamStart | SoundEvent::CaptureStop
+    );
+    if is_activity {
+        let is_start = matches!(event, SoundEvent::MicStart | SoundEvent::CamStart);
+        if !crate::m2_store::load_cached().should_play_sound(app_id, is_start, true) {
+            return;
+        }
     }
     if !cooldown_due(event) {
         return;
     }
     play_now(event);
+}
+
+/// Plays a subtle cooldown-guarded chime if enabled in preferences.
+pub fn play_if_enabled(event: SoundEvent, settings: &Settings) {
+    play_for_app_if_enabled(event, settings, None);
 }
 
 fn cooldown_due(event: SoundEvent) -> bool {

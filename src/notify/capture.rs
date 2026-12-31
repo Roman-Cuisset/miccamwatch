@@ -231,6 +231,25 @@ impl CaptureAlerts {
                         .fetch_add(1, Ordering::Relaxed);
                     return;
                 }
+                let m2_prefs = if test {
+                    None
+                } else {
+                    Some(crate::m2_store::load_cached())
+                };
+                let app_id = crate::m2_store::stable_app_id_from_access(
+                    &access.application,
+                    access.executable.as_deref(),
+                );
+                if let Some(prefs) = &m2_prefs
+                    && !prefs.should_notify(app_id.as_deref(), access.resource, true)
+                {
+                    worker.health.suppressed.fetch_add(1, Ordering::Relaxed);
+                    worker
+                        .health
+                        .suppressed_disabled
+                        .fetch_add(1, Ordering::Relaxed);
+                    return;
+                }
                 let (mut title, mut detail) =
                     super::content::access_content(access, Action::Start, lang);
                 if test {
@@ -238,12 +257,17 @@ impl CaptureAlerts {
                     detail = format!("TEST fixture only; no hardware capture. {detail}");
                 }
                 if !test && let Ok(settings) = crate::settings::Settings::load() {
-                    let event = if access.resource == Resource::Microphone {
-                        crate::sound_alerts::SoundEvent::MicStart
-                    } else {
-                        crate::sound_alerts::SoundEvent::CamStart
-                    };
-                    crate::sound_alerts::play_if_enabled(event, &settings);
+                    let sound_allowed = m2_prefs
+                        .as_ref()
+                        .is_none_or(|p| p.should_play_sound(app_id.as_deref(), true, true));
+                    if sound_allowed {
+                        let event = if access.resource == Resource::Microphone {
+                            crate::sound_alerts::SoundEvent::MicStart
+                        } else {
+                            crate::sound_alerts::SoundEvent::CamStart
+                        };
+                        crate::sound_alerts::play_if_enabled(event, &settings);
+                    }
                 }
                 worker.submit(&title, &detail);
             });

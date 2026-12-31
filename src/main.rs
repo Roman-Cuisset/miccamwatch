@@ -872,63 +872,191 @@ fn run() -> Result<u8> {
         }
         Command::PrivacyLock { command } => {
             use miccamwatch::frontends::cli::PrivacyLockCommand;
-            let PrivacyLockCommand::Status(output) = command;
-            let monitor = PlatformMonitor::new(policy.clone())?;
-            let mic_state = monitor.microphone_mute_state();
-            let rules_caps = miccamwatch::rules::capabilities();
-            #[cfg(windows)]
-            let camera_blocked = miccamwatch::privacy::camera_observation()
-                .ok()
-                .map(|s| s.desired_blocked && s.helper_active);
-            #[cfg(not(windows))]
-            let camera_blocked: Option<bool> = None;
-            let summary = serde_json::json!({
-                "microphone_mute_state": format!("{mic_state:?}").to_ascii_lowercase(),
-                "microphone_scope": "software_mute_not_access_denial",
-                "camera_blocked_by_mcw": camera_blocked,
-                "os_global_microphone_consent": rules_caps.microphone_global_state,
-                "os_global_camera_consent": rules_caps.camera_global_state,
-                "session_lock_policy": {
-                    "mute_on_lock": settings.mute_on_lock,
-                    "block_camera_on_lock": settings.block_camera_on_lock,
-                    "restore_on_unlock": settings.restore_on_unlock,
-                },
-                "note": "Software microphone mute is NOT an access denial. Coordinated lock status never claims a total hardware block unless confirmed per resource."
-            });
-            if output.json {
-                println!("{}", serde_json::to_string_pretty(&summary)?);
-            } else {
-                println!("Microphone SDK mute: {mic_state:?} (not an access denial)");
-                println!(
-                    "Camera MCW block: {}",
-                    match camera_blocked {
-                        Some(true) => "active",
-                        Some(false) => "inactive",
-                        None => "unknown/unavailable",
+            match command {
+                PrivacyLockCommand::Status(output) => {
+                    let rules_caps = miccamwatch::rules::capabilities();
+                    let report = miccamwatch::privacy_lock::status(&policy, &settings)?;
+                    let summary = serde_json::json!({
+                        "manual_lock": report,
+                        "microphone_mute_state": report.microphone_mute_state,
+                        "microphone_scope": report.microphone_scope,
+                        "camera_blocked_by_mcw": report.camera_protected.then_some(true).or(report.camera_service_active),
+                        "camera_needs_reactivation": report.camera_needs_reactivation,
+                        "os_global_microphone_consent": rules_caps.microphone_global_state,
+                        "os_global_camera_consent": rules_caps.camera_global_state,
+                        "session_lock_policy": report.session_lock_policy,
+                        "note": "Software microphone mute is NOT an access denial. Coordinated lock status never claims a total hardware block unless confirmed per resource."
+                    });
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&summary)?);
+                    } else {
+                        println!(
+                            "Manual coordinated lock: {} (active={}, gen={})",
+                            report.effective.as_str(),
+                            report.active,
+                            report.generation
+                        );
+                        println!(
+                            "Microphone SDK mute: {} (not an access denial)",
+                            report.microphone_mute_state
+                        );
+                        println!(
+                            "Camera MCW block: {} (needs_reactivation={})",
+                            report.camera_state, report.camera_needs_reactivation
+                        );
+                        println!(
+                            "OS global mic consent: {}",
+                            rules_caps
+                                .microphone_global_state
+                                .as_deref()
+                                .unwrap_or("unknown")
+                        );
+                        println!(
+                            "OS global camera consent: {}",
+                            rules_caps
+                                .camera_global_state
+                                .as_deref()
+                                .unwrap_or("unknown")
+                        );
+                        println!(
+                            "Session lock policy: mic={} cam={} restore={}",
+                            settings.mute_on_lock,
+                            settings.block_camera_on_lock,
+                            settings.restore_on_unlock
+                        );
                     }
-                );
-                println!(
-                    "OS global mic consent: {}",
-                    rules_caps
-                        .microphone_global_state
-                        .as_deref()
-                        .unwrap_or("unknown")
-                );
-                println!(
-                    "OS global camera consent: {}",
-                    rules_caps
-                        .camera_global_state
-                        .as_deref()
-                        .unwrap_or("unknown")
-                );
-                println!(
-                    "Session lock policy: mic={} cam={} restore={}",
-                    settings.mute_on_lock,
-                    settings.block_camera_on_lock,
-                    settings.restore_on_unlock
-                );
+                    Ok(0)
+                }
+                PrivacyLockCommand::Enable(output) => {
+                    let report = miccamwatch::privacy_lock::execute(
+                        &policy, &settings, true, None, "cli", None,
+                    )?;
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&report)?);
+                    } else {
+                        println!(
+                            "Manual coordinated lock: {} (mic={}, cam={})",
+                            report.effective.as_str(),
+                            report.microphone_mute_state,
+                            report.camera_state
+                        );
+                        for note in &report.notes {
+                            println!("  - {note}");
+                        }
+                    }
+                    Ok(
+                        if matches!(
+                            report.effective,
+                            miccamwatch::privacy_lock::ManualLockState::Failed
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    )
+                }
+                PrivacyLockCommand::Disable(output) => {
+                    let report = miccamwatch::privacy_lock::execute(
+                        &policy, &settings, false, None, "cli", None,
+                    )?;
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&report)?);
+                    } else {
+                        println!(
+                            "Manual coordinated lock disabled: {} (restored_mic={}, restored_cam={})",
+                            report.effective.as_str(),
+                            report.restored_microphone,
+                            report.restored_camera
+                        );
+                        for note in &report.notes {
+                            println!("  - {note}");
+                        }
+                    }
+                    Ok(0)
+                }
             }
-            Ok(0)
+        }
+        Command::Favorites { command } => {
+            use miccamwatch::frontends::cli::FavoritesCommand;
+            match command {
+                FavoritesCommand::List(output) => {
+                    let prefs = miccamwatch::m2_store::load()?;
+                    let overview = miccamwatch::rules::overview_default().ok();
+                    let entries = miccamwatch::m2_store::enrich_favorites(
+                        &prefs.favorites,
+                        overview.as_ref().map_or(&[], |o| o.apps.as_slice()),
+                        overview.as_ref().map_or(&[], |o| o.rules.as_slice()),
+                    );
+                    if output.json {
+                        println!("{}", serde_json::to_string_pretty(&entries)?);
+                    } else if entries.is_empty() {
+                        println!("No favorite applications configured.");
+                    } else {
+                        for entry in &entries {
+                            println!(
+                                "{} [{}] — {:?} (controllable={})",
+                                entry.app.display_name,
+                                entry.app.id,
+                                entry.availability,
+                                entry.controllable
+                            );
+                        }
+                    }
+                    Ok(0)
+                }
+                FavoritesCommand::Add {
+                    id,
+                    name,
+                    kind,
+                    output,
+                } => {
+                    let parsed_kind: miccamwatch::rules::AppIdentityKind =
+                        serde_json::from_value(serde_json::Value::String(kind))?;
+                    let identity = miccamwatch::rules::AppIdentity {
+                        kind: parsed_kind,
+                        id,
+                        display_name: name,
+                    };
+                    let mut added = false;
+                    miccamwatch::m2_store::update_checked(|p| {
+                        added = p.add_favorite(identity)?;
+                        Ok(())
+                    })?;
+                    if output.json {
+                        println!("{}", serde_json::json!({ "added": added }));
+                    } else {
+                        println!(
+                            "{}",
+                            if added {
+                                "Favorite added."
+                            } else {
+                                "Already a favorite."
+                            }
+                        );
+                    }
+                    Ok(0)
+                }
+                FavoritesCommand::Remove { id, output } => {
+                    let mut removed = false;
+                    miccamwatch::m2_store::update_checked(|p| {
+                        removed = p.remove_favorite(&id);
+                        Ok(())
+                    })?;
+                    if output.json {
+                        println!("{}", serde_json::json!({ "removed": removed }));
+                    } else {
+                        println!(
+                            "{}",
+                            if removed {
+                                "Favorite removed."
+                            } else {
+                                "Favorite not found."
+                            }
+                        );
+                    }
+                    Ok(0)
+                }
+            }
         }
         Command::Config { command } => {
             match command {

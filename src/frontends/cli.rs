@@ -175,12 +175,49 @@ pub enum Command {
         #[command(subcommand)]
         command: PrivacyLockCommand,
     },
+    /// Manage favorite applications (stable IDs; never changes OS permissions)
+    Favorites {
+        #[command(subcommand)]
+        command: FavoritesCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FavoritesCommand {
+    /// List favorite applications and their current availability
+    List(OutputOptions),
+    /// Add an application to favorites by stable ID
+    Add {
+        /// Stable application identifier (PFN, bundle ID, portal ID, or canonical path)
+        #[arg(long)]
+        id: String,
+        /// Friendly display name
+        #[arg(long)]
+        name: String,
+        /// Identity kind (windows_package_family, windows_non_packaged_exe, linux_portal_app_id, linux_executable, macos_bundle_id)
+        #[arg(long)]
+        kind: String,
+        #[command(flatten)]
+        output: OutputOptions,
+    },
+    /// Remove an application from favorites
+    Remove {
+        /// Stable application identifier
+        #[arg(long)]
+        id: String,
+        #[command(flatten)]
+        output: OutputOptions,
+    },
 }
 
 #[derive(Debug, Subcommand)]
 pub enum PrivacyLockCommand {
     /// Inspect independent microphone mute, camera block, and global OS deny states
     Status(OutputOptions),
+    /// Enable manual coordinated privacy lock across supported resources
+    Enable(OutputOptions),
+    /// Disable manual coordinated privacy lock and restore only MCW-owned changes
+    Disable(OutputOptions),
 }
 
 #[derive(Debug, Subcommand)]

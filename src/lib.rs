@@ -9,6 +9,7 @@ pub mod config;
 pub mod frontends;
 pub mod history;
 pub mod i18n;
+pub mod m2_store;
 pub mod model;
 pub mod network_correlation;
 #[cfg(windows)]
@@ -27,6 +28,7 @@ pub mod privacy;
 #[cfg(target_os = "linux")]
 #[path = "privacy/linux.rs"]
 pub mod privacy;
+pub mod privacy_lock;
 #[cfg(feature = "flutter-desktop")]
 pub(crate) mod release_updates;
 pub mod rules;

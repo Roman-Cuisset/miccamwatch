@@ -524,6 +524,35 @@ for test in cases {
         }
         require(icon.isTemplate && icon.size.width > 0 && icon.size.height > 0,
                 "native menu item icon invalid: \(row.title)")
+        // Verify rendered template pixels are genuinely non-empty in BOTH
+        // Light (Aqua) and Dark (DarkAqua) appearances, not just non-nil NSImage.
+        for appearanceName in [NSAppearance.Name.aqua, NSAppearance.Name.darkAqua] {
+            let appearance = NSAppearance(named: appearanceName)!
+            var nonTransparent = 0
+            appearance.performAsCurrentDrawingAppearance {
+                let w = max(1, Int(ceil(icon.size.width * 2)))
+                let h = max(1, Int(ceil(icon.size.height * 2)))
+                if let rep = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                    isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+                ) {
+                    rep.size = icon.size
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                    icon.draw(in: NSRect(origin: .zero, size: icon.size))
+                    NSGraphicsContext.restoreGraphicsState()
+                    for y in 0..<h {
+                        for x in 0..<w {
+                            if (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.05 {
+                                nonTransparent += 1
+                            }
+                        }
+                    }
+                }
+            }
+            require(nonTransparent > 4, "native menu icon rendered empty in \(appearanceName.rawValue): \(row.title)")
+        }
     }
     for entry in entries {
         require(content.diagnostic.contains(entry.detail ?? entry.label), "moving a row lost its full diagnostic")

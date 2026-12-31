@@ -1,6 +1,6 @@
 [package]
 name = "miccamwatch"
-version = "0.25.0-rc-macos.2"
+version = "0.25.0-rc-m2.1"
 edition = "2024"
 rust-version = "1.89"
 description = "Monitor microphone and camera access from the command line"

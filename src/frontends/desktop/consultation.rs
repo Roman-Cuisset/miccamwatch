@@ -334,7 +334,7 @@ struct Query {
     context: super::tools::Context,
 }
 enum Work {
-    Query(Query),
+    Query(Box<Query>),
     Reset,
 }
 /// Bounded lane remains process-owned when a UI closes. Read-only browser handles
@@ -449,13 +449,13 @@ impl Worker {
         worker.flush_reset()?;
         worker
             .requests
-            .try_send(Work::Query(Query {
+            .try_send(Work::Query(Box::new(Query {
                 ticket,
                 session: request.session,
                 operation: request.operation,
                 autostart_writable,
                 context,
-            }))
+            })))
             .context("Native consultation queue unavailable")?;
         worker.pending = Some(ticket);
         Ok(())

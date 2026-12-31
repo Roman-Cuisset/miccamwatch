@@ -107,6 +107,40 @@ pub enum Request {
         sound_protection: Option<bool>,
         network_correlation_enabled: Option<bool>,
     },
+    FavoritesList {},
+    FavoritesAdd {
+        app_id: String,
+        display_name: String,
+        kind: String,
+    },
+    FavoritesRemove {
+        app_id: String,
+    },
+    AppAlertsList {},
+    AppAlertsSet {
+        app_id: String,
+        display_name: String,
+        mic_notifications: Option<bool>,
+        cam_notifications: Option<bool>,
+        sound_start: Option<bool>,
+        sound_stop: Option<bool>,
+    },
+    AppAlertsReset {
+        app_id: String,
+    },
+    ShortcutsGet {},
+    ShortcutsSet {
+        open_app: Option<String>,
+        manual_lock: Option<String>,
+        quick_controls: Option<String>,
+    },
+    PrivacyLockStatus {},
+    PrivacyLockEnable {
+        expected_generation: Option<u64>,
+    },
+    PrivacyLockDisable {
+        expected_generation: Option<u64>,
+    },
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -218,6 +252,59 @@ impl Request {
                     );
                 }
             }
+            Self::FavoritesAdd {
+                app_id,
+                display_name,
+                kind,
+            } => {
+                crate::m2_store::validate_stable_app_id(app_id)?;
+                ensure!(
+                    !display_name.trim().is_empty()
+                        && display_name.len() <= 256
+                        && !display_name.chars().any(char::is_control),
+                    "Invalid application display name"
+                );
+                let _: crate::rules::AppIdentityKind =
+                    serde_json::from_value(serde_json::Value::String(kind.clone()))
+                        .context("Invalid application identity kind")?;
+            }
+            Self::FavoritesRemove { app_id } | Self::AppAlertsReset { app_id } => {
+                crate::m2_store::validate_stable_app_id(app_id)?;
+            }
+            Self::AppAlertsSet {
+                app_id,
+                display_name,
+                ..
+            } => {
+                crate::m2_store::validate_stable_app_id(app_id)?;
+                ensure!(
+                    !display_name.trim().is_empty()
+                        && display_name.len() <= 256
+                        && !display_name.chars().any(char::is_control),
+                    "Invalid application display name"
+                );
+            }
+            Self::ShortcutsSet {
+                open_app,
+                manual_lock,
+                quick_controls,
+            } => {
+                let cfg = crate::m2_store::ShortcutConfig {
+                    open_app: open_app.clone(),
+                    manual_lock: manual_lock.clone(),
+                    quick_controls: quick_controls.clone(),
+                };
+                let (_, conflicts) = cfg.validate_and_normalize()?;
+                ensure!(
+                    conflicts.is_empty(),
+                    "Shortcut conflict between {}",
+                    conflicts
+                        .iter()
+                        .map(|(a, b)| format!("{a} and {b}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+            }
             _ => {}
         }
         Ok(())
@@ -228,7 +315,13 @@ impl Request {
         matches!(
             self,
             Self::Prepare { control } if !matches!(control, Control::QuitEngine)
-        ) || matches!(self, Self::RulesBlock { .. } | Self::RulesRemove { .. })
+        ) || matches!(
+            self,
+            Self::RulesBlock { .. }
+                | Self::RulesRemove { .. }
+                | Self::PrivacyLockEnable { .. }
+                | Self::PrivacyLockDisable { .. }
+        )
     }
     pub fn needs_data_write(&self) -> bool {
         matches!(
@@ -237,6 +330,13 @@ impl Request {
                 | Self::RulesBlock { .. }
                 | Self::RulesRemove { .. }
                 | Self::SettingsM3Set { .. }
+                | Self::FavoritesAdd { .. }
+                | Self::FavoritesRemove { .. }
+                | Self::AppAlertsSet { .. }
+                | Self::AppAlertsReset { .. }
+                | Self::ShortcutsSet { .. }
+                | Self::PrivacyLockEnable { .. }
+                | Self::PrivacyLockDisable { .. }
         )
     }
 }
@@ -612,6 +712,184 @@ impl Session {
                         "network_correlation_enabled": updated.network_correlation_enabled,
                     }
                 })))
+            }
+            Request::FavoritesList {} => {
+                let prefs = crate::m2_store::load().unwrap_or_default();
+                let overview = crate::rules::overview_default().ok();
+                let entries = crate::m2_store::enrich_favorites(
+                    &prefs.favorites,
+                    overview.as_ref().map_or(&[], |o| o.apps.as_slice()),
+                    overview.as_ref().map_or(&[], |o| o.rules.as_slice()),
+                );
+                Ok(Report::data(serde_json::json!({ "favorites": entries })))
+            }
+            Request::FavoritesAdd {
+                app_id,
+                display_name,
+                kind,
+            } => {
+                ensure!(
+                    context.data_writable,
+                    "Settings are read-only in this session"
+                );
+                let parsed_kind: crate::rules::AppIdentityKind =
+                    serde_json::from_value(serde_json::Value::String(kind))?;
+                let identity = crate::rules::AppIdentity {
+                    kind: parsed_kind,
+                    id: app_id.trim().to_owned(),
+                    display_name: display_name.trim().to_owned(),
+                };
+                let prefs = crate::m2_store::update_checked(|p| {
+                    p.add_favorite(identity)?;
+                    Ok(())
+                })?;
+                let overview = crate::rules::overview_default().ok();
+                let entries = crate::m2_store::enrich_favorites(
+                    &prefs.favorites,
+                    overview.as_ref().map_or(&[], |o| o.apps.as_slice()),
+                    overview.as_ref().map_or(&[], |o| o.rules.as_slice()),
+                );
+                Ok(Report::data(serde_json::json!({ "favorites": entries })))
+            }
+            Request::FavoritesRemove { app_id } => {
+                ensure!(
+                    context.data_writable,
+                    "Settings are read-only in this session"
+                );
+                let prefs = crate::m2_store::update_checked(|p| {
+                    p.remove_favorite(&app_id);
+                    Ok(())
+                })?;
+                let overview = crate::rules::overview_default().ok();
+                let entries = crate::m2_store::enrich_favorites(
+                    &prefs.favorites,
+                    overview.as_ref().map_or(&[], |o| o.apps.as_slice()),
+                    overview.as_ref().map_or(&[], |o| o.rules.as_slice()),
+                );
+                Ok(Report::data(serde_json::json!({ "favorites": entries })))
+            }
+            Request::AppAlertsList {} => {
+                let prefs = crate::m2_store::load().unwrap_or_default();
+                Ok(Report::data(
+                    serde_json::json!({ "app_alerts": prefs.app_alerts }),
+                ))
+            }
+            Request::AppAlertsSet {
+                app_id,
+                display_name,
+                mic_notifications,
+                cam_notifications,
+                sound_start,
+                sound_stop,
+            } => {
+                ensure!(
+                    context.data_writable,
+                    "Settings are read-only in this session"
+                );
+                let pref = crate::m2_store::AppAlertPref {
+                    app_id: app_id.trim().to_owned(),
+                    display_name: display_name.trim().to_owned(),
+                    mic_notifications,
+                    cam_notifications,
+                    sound_start,
+                    sound_stop,
+                };
+                let prefs = crate::m2_store::update_checked(|p| p.set_app_alert(pref))?;
+                Ok(Report::data(
+                    serde_json::json!({ "app_alerts": prefs.app_alerts }),
+                ))
+            }
+            Request::AppAlertsReset { app_id } => {
+                ensure!(
+                    context.data_writable,
+                    "Settings are read-only in this session"
+                );
+                let prefs = crate::m2_store::update_checked(|p| {
+                    p.reset_app_alert(&app_id);
+                    Ok(())
+                })?;
+                Ok(Report::data(
+                    serde_json::json!({ "app_alerts": prefs.app_alerts }),
+                ))
+            }
+            Request::ShortcutsGet {} => {
+                let prefs = crate::m2_store::load().unwrap_or_default();
+                Ok(Report::data(serde_json::json!({
+                    "shortcuts": prefs.shortcuts,
+                    "capability": crate::m2_store::shortcut_capability(),
+                })))
+            }
+            Request::ShortcutsSet {
+                open_app,
+                manual_lock,
+                quick_controls,
+            } => {
+                ensure!(
+                    context.data_writable,
+                    "Settings are read-only in this session"
+                );
+                let raw = crate::m2_store::ShortcutConfig {
+                    open_app,
+                    manual_lock,
+                    quick_controls,
+                };
+                let (normalized, conflicts) = raw.validate_and_normalize()?;
+                ensure!(
+                    conflicts.is_empty(),
+                    "Shortcut conflict detected; please choose unique combinations"
+                );
+                let prefs = crate::m2_store::update_checked(|p| {
+                    p.shortcuts = normalized;
+                    Ok(())
+                })?;
+                Ok(Report::data(serde_json::json!({
+                    "shortcuts": prefs.shortcuts,
+                    "capability": crate::m2_store::shortcut_capability(),
+                })))
+            }
+            Request::PrivacyLockStatus {} => {
+                let settings = Settings::load().unwrap_or_default();
+                let policy = context.policy().unwrap_or_default();
+                let report = crate::privacy_lock::status(&policy, &settings)?;
+                Ok(Report::data(serde_json::json!({ "privacy_lock": report })))
+            }
+            Request::PrivacyLockEnable {
+                expected_generation,
+            } => {
+                ensure!(
+                    context.operational && context.data_writable,
+                    "Manual coordinated privacy lock requires operational mode"
+                );
+                let policy = context.policy().unwrap_or_default();
+                let settings = Settings::load().unwrap_or_default();
+                let report = execute_manual_privacy_lock(
+                    context,
+                    &policy,
+                    &settings,
+                    true,
+                    expected_generation,
+                    "gui",
+                )?;
+                Ok(Report::data(serde_json::json!({ "privacy_lock": report })))
+            }
+            Request::PrivacyLockDisable {
+                expected_generation,
+            } => {
+                ensure!(
+                    context.operational && context.data_writable,
+                    "Manual coordinated privacy lock requires operational mode"
+                );
+                let policy = context.policy().unwrap_or_default();
+                let settings = Settings::load().unwrap_or_default();
+                let report = execute_manual_privacy_lock(
+                    context,
+                    &policy,
+                    &settings,
+                    false,
+                    expected_generation,
+                    "gui",
+                )?;
+                Ok(Report::data(serde_json::json!({ "privacy_lock": report })))
             }
             Request::ExitStatus {} => Ok(Report::data(serde_json::json!({
                 "exit":context.exit_owner.as_ref().map(|owner| owner.status()).transpose()?,
@@ -1375,6 +1653,44 @@ fn apply(
         _ => bail!("This native control is not supported on this platform"),
     }
     Ok(serde_json::Value::Null)
+}
+
+/// Shared execution path for manual coordinated privacy lock (GUI IPC).
+pub fn execute_manual_privacy_lock(
+    context: &Context,
+    policy: &Policy,
+    settings: &Settings,
+    enable: bool,
+    expected_generation: Option<u64>,
+    origin: &str,
+) -> Result<crate::privacy_lock::ManualLockReport> {
+    #[cfg(windows)]
+    let cam_cb = context.camera_owner.as_ref().map(|owner| {
+        move |block: bool| {
+            let action = if block {
+                super::camera_owner::Action::Block
+            } else {
+                super::camera_owner::Action::Allow
+            };
+            owner
+                .prepare()
+                .and_then(|stamp| owner.execute(action, stamp))
+        }
+    });
+    #[cfg(windows)]
+    let cam_ref: Option<&dyn Fn(bool) -> Result<()>> =
+        cam_cb.as_ref().map(|f| f as &dyn Fn(bool) -> Result<()>);
+    #[cfg(not(windows))]
+    let cam_ref: Option<&dyn Fn(bool) -> Result<()>> = None;
+    let _ = context;
+    crate::privacy_lock::execute(
+        policy,
+        settings,
+        enable,
+        expected_generation,
+        origin,
+        cam_ref,
+    )
 }
 
 #[cfg(windows)]

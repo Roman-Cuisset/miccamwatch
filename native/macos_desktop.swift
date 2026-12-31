@@ -1046,6 +1046,60 @@ final class DesktopMenu: NSObject {
     private let textWidth: CGFloat
     let qualificationBridge: Bool
 
+    private static var loggedMenuIconDiag = false
+
+    private func forceMenuItemImageVisible(_ item: NSMenuItem) {
+        // On macOS 26+/27+ AppKit defaults NSMenuItem.preferredImageVisibility
+        // to .automatic, which can hide SF Symbols in status-bar pop-up menus.
+        // Set .visible (NSMenuItemImageVisibilityVisible == 2) dynamically so
+        // builds targeting the macOS 15 SDK remain fully compatible.
+        let selector = NSSelectorFromString("setPreferredImageVisibility:")
+        guard item.responds(to: selector), let method = item.method(for: selector) else {
+            return
+        }
+        typealias VisibilitySetter = @convention(c) (AnyObject, Selector, Int) -> Void
+        let setter = unsafeBitCast(method, to: VisibilitySetter.self)
+        setter(item, selector, 2)
+    }
+
+    private func rasterizedTemplateSymbol(_ image: NSImage, targetBox: CGFloat = 16) -> NSImage {
+        let src = image.size
+        guard src.width > 0, src.height > 0 else { return image }
+        let scale = min(targetBox / src.width, targetBox / src.height)
+        let drawW = max(1, (src.width * scale * 2).rounded() / 2)
+        let drawH = max(1, (src.height * scale * 2).rounded() / 2)
+        let drawRect = NSRect(
+            x: (targetBox - drawW) / 2,
+            y: (targetBox - drawH) / 2,
+            width: drawW,
+            height: drawH
+        )
+        let output = NSImage(size: NSSize(width: targetBox, height: targetBox), flipped: false) { rect in
+            image.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            NSColor.black.setFill()
+            rect.fill(using: .sourceIn)
+            return true
+        }
+        output.isTemplate = true
+        return output
+    }
+
+    private func logMenuIconEnvironmentOnce() {
+        guard !Self.loggedMenuIconDiag else { return }
+        Self.loggedMenuIconDiag = true
+        let probeItem = NSMenuItem()
+        let hasVisibilityAPI = probeItem.responds(to: NSSelectorFromString("setPreferredImageVisibility:"))
+        let actionImagesDefault = UserDefaults.standard.object(forKey: "NSMenuEnableActionImages")
+            .map { String(describing: $0) } ?? "unset"
+        let symbolProbe = NSImage(systemSymbolName: "checkmark.shield", accessibilityDescription: nil) != nil
+        desktopDiagnostic(
+            "menu icons env os=\(ProcessInfo.processInfo.operatingSystemVersionString) "
+            + "preferredImageVisibility=\(hasVisibilityAPI) "
+            + "NSMenuEnableActionImages=\(actionImagesDefault) "
+            + "sfSymbolAvailable=\(symbolProbe)"
+        )
+    }
+
     private func menuFallbackGlyph(_ kind: String) -> NSImage {
         let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { _ in
             NSColor.black.setStroke()
@@ -1088,8 +1142,15 @@ final class DesktopMenu: NSObject {
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
         for (index, name) in candidates.enumerated() {
             if let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) {
-                let image = base.withSymbolConfiguration(config) ?? base
-                image.isTemplate = true
+                let configured = base.withSymbolConfiguration(config)
+                let chosen = (configured != nil && configured!.size.width > 0 && configured!.size.height > 0)
+                    ? configured!
+                    : base
+                guard chosen.size.width > 0 && chosen.size.height > 0 else {
+                    desktopDiagnostic("menu symbol zero-size rejected: \(name)")
+                    continue
+                }
+                let image = rasterizedTemplateSymbol(chosen, targetBox: 16)
                 if index > 0 {
                     desktopDiagnostic("menu symbol fallback used: \(candidates[0]) -> \(name)")
                 }
@@ -1182,14 +1243,17 @@ final class DesktopMenu: NSObject {
         super.init()
         menu.font = NSFont.menuFont(ofSize: 0)
         menu.autoenablesItems = false
+        logMenuIconEnvironmentOnce()
         let open = NSMenuItem(title: boundedTitle(words.open), action: #selector(showConsultation(_:)), keyEquivalent: "")
         open.target = self
         open.image = menuSymbol(["macwindow", "rectangle.on.rectangle"])
+        forceMenuItemImageVisible(open)
         menu.addItem(open)
         let status = NSMenuItem(title: boundedTitle(summary.components(separatedBy: .newlines).first ?? summary), action: nil, keyEquivalent: "")
         status.isEnabled = false
         let (statusCandidates, statusFallback) = statusSymbol(frame.visual ?? "error")
         status.image = menuSymbol(statusCandidates, fallback: statusFallback)
+        forceMenuItemImageVisible(status)
         menu.addItem(status)
         menu.addItem(.separator())
         for entry in entries where !["header", "status", "camera_inspect", "autostart"].contains(entry.action) {
@@ -1198,11 +1262,13 @@ final class DesktopMenu: NSObject {
                 let about = NSMenuItem(title: boundedTitle(words.about), action: #selector(showAbout(_:)), keyEquivalent: "")
                 about.target = self
                 about.image = menuSymbol(["info.circle", "questionmark.circle"])
+                forceMenuItemImageVisible(about)
                 menu.addItem(about)
             }
             let row = makeRow(entry)
             if let symbols = actionSymbol(entry.action, protection: protection, preferences: preferences) {
                 row.image = menuSymbol(symbols)
+                forceMenuItemImageVisible(row)
             }
             menu.addItem(row)
         }

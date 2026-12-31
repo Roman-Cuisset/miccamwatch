@@ -106,6 +106,69 @@ class ToolsRequest {
   const ToolsRequest.settingsM3Get() : this._('settings_m3_get', const {});
   factory ToolsRequest.settingsM3Set(Map<String, bool> values) =>
       ToolsRequest._('settings_m3_set', Map.unmodifiable(values));
+  const ToolsRequest.favoritesList() : this._('favorites_list', const {});
+  factory ToolsRequest.favoritesAdd({
+    required String appId,
+    required String displayName,
+    required String kind,
+  }) =>
+      ToolsRequest._(
+        'favorites_add',
+        Map.unmodifiable({
+          'app_id': appId,
+          'display_name': displayName,
+          'kind': kind,
+        }),
+      );
+  factory ToolsRequest.favoritesRemove(String appId) =>
+      ToolsRequest._('favorites_remove', Map.unmodifiable({'app_id': appId}));
+  const ToolsRequest.appAlertsList() : this._('app_alerts_list', const {});
+  factory ToolsRequest.appAlertsSet({
+    required String appId,
+    required String displayName,
+    bool? micNotifications,
+    bool? camNotifications,
+    bool? soundStart,
+    bool? soundStop,
+  }) =>
+      ToolsRequest._(
+        'app_alerts_set',
+        Map.unmodifiable({
+          'app_id': appId,
+          'display_name': displayName,
+          'mic_notifications': micNotifications,
+          'cam_notifications': camNotifications,
+          'sound_start': soundStart,
+          'sound_stop': soundStop,
+        }),
+      );
+  factory ToolsRequest.appAlertsReset(String appId) =>
+      ToolsRequest._('app_alerts_reset', Map.unmodifiable({'app_id': appId}));
+  const ToolsRequest.shortcutsGet() : this._('shortcuts_get', const {});
+  factory ToolsRequest.shortcutsSet({
+    String? openApp,
+    String? manualLock,
+    String? quickControls,
+  }) =>
+      ToolsRequest._(
+        'shortcuts_set',
+        Map.unmodifiable({
+          'open_app': openApp,
+          'manual_lock': manualLock,
+          'quick_controls': quickControls,
+        }),
+      );
+  const ToolsRequest.privacyLockStatus() : this._('privacy_lock_status', const {});
+  factory ToolsRequest.privacyLockEnable({int? expectedGeneration}) =>
+      ToolsRequest._(
+        'privacy_lock_enable',
+        Map.unmodifiable({'expected_generation': expectedGeneration}),
+      );
+  factory ToolsRequest.privacyLockDisable({int? expectedGeneration}) =>
+      ToolsRequest._(
+        'privacy_lock_disable',
+        Map.unmodifiable({'expected_generation': expectedGeneration}),
+      );
   const ToolsRequest.clearHistory() : this._('clear_history', const {
     'confirmation': 'clear_only_recorded_history',
   });

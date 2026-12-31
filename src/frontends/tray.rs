@@ -137,6 +137,88 @@ unsafe extern "system" {
         flags: u32,
         dpi: u32,
     ) -> i32;
+    fn RegisterHotKey(hwnd: HWND, id: i32, fs_modifiers: u32, vk: u32) -> i32;
+    fn UnregisterHotKey(hwnd: HWND, id: i32) -> i32;
+}
+
+const WM_HOTKEY: u32 = 0x0312;
+const MOD_ALT: u32 = 0x0001;
+const MOD_CONTROL: u32 = 0x0002;
+const MOD_SHIFT: u32 = 0x0004;
+const MOD_WIN: u32 = 0x0008;
+const MOD_NOREPEAT: u32 = 0x4000;
+const HOTKEY_OPEN_APP: i32 = 0x4D43;
+const HOTKEY_MANUAL_LOCK: i32 = 0x4D44;
+const HOTKEY_QUICK_CONTROLS: i32 = 0x4D45;
+
+fn hotkey_vk(key: &str) -> Option<u32> {
+    if key.len() == 1 {
+        let b = key.as_bytes()[0];
+        if b.is_ascii_alphanumeric() {
+            return Some(u32::from(b));
+        }
+    }
+    if let Some(rest) = key.strip_prefix('F')
+        && let Ok(n) = rest.parse::<u32>()
+        && (1..=12).contains(&n)
+    {
+        return Some(0x6F + n);
+    }
+    None
+}
+
+fn register_opt_in_hotkeys(hwnd: HWND, notifications: &NotificationWorker) {
+    let prefs = crate::m2_store::load_cached();
+    let specs = [
+        (HOTKEY_OPEN_APP, prefs.shortcuts.open_app.as_deref()),
+        (HOTKEY_MANUAL_LOCK, prefs.shortcuts.manual_lock.as_deref()),
+        (
+            HOTKEY_QUICK_CONTROLS,
+            prefs.shortcuts.quick_controls.as_deref(),
+        ),
+    ];
+    for (id, combo) in specs {
+        let Some(raw) = combo.map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let Ok(parsed) = crate::m2_store::parse_shortcut(raw) else {
+            eprintln!("mcw: ignoring invalid configured shortcut '{raw}'");
+            continue;
+        };
+        let Some(vk) = hotkey_vk(&parsed.key) else {
+            continue;
+        };
+        let mut mods = MOD_NOREPEAT;
+        if parsed.ctrl {
+            mods |= MOD_CONTROL;
+        }
+        if parsed.alt {
+            mods |= MOD_ALT;
+        }
+        if parsed.shift {
+            mods |= MOD_SHIFT;
+        }
+        if parsed.super_key {
+            mods |= MOD_WIN;
+        }
+        let ok = unsafe { RegisterHotKey(hwnd, id, mods, vk) };
+        if ok == 0 {
+            let err = unsafe { GetLastError().0 };
+            let msg = format!(
+                "Shortcut '{raw}' unavailable or conflicts with another app (Win32 {err})."
+            );
+            eprintln!("mcw: {msg}");
+            let _ = notifications.submit("MicCamWatch", &msg);
+        }
+    }
+}
+
+fn unregister_opt_in_hotkeys(hwnd: HWND) {
+    for id in [HOTKEY_OPEN_APP, HOTKEY_MANUAL_LOCK, HOTKEY_QUICK_CONTROLS] {
+        unsafe {
+            let _ = UnregisterHotKey(hwnd, id);
+        }
+    }
 }
 
 /// `DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2`.
@@ -174,6 +256,7 @@ const CMD_PROFILE_MEETING: usize = 111;
 const CMD_PROFILE_DEVELOPMENT: usize = 112;
 const CMD_DETAILS: usize = 107;
 const CMD_RESUME_CAMERA: usize = 108;
+const CMD_MANUAL_PRIVACY_LOCK: usize = 115;
 #[cfg(feature = "flutter-desktop")]
 const CMD_NATIVE_DESKTOP: usize = 114;
 const WM_DESKTOP_SETTING: u32 = WM_APP + 5;
@@ -829,6 +912,7 @@ pub fn run_tray(
     if initial_window {
         open_desktop(hwnd);
     }
+    register_opt_in_hotkeys(hwnd, &state.notifications);
     println!("miccamwatch tray running. Click the icon near the clock to open the menu.");
     let mut message = MSG::default();
     let loop_result = loop {
@@ -947,6 +1031,7 @@ unsafe extern "system" fn tray_wnd_proc(
                 CMD_TOGGLE_MUTE => toggle_mute(hwnd),
                 CMD_TOGGLE_CAMERA => queue_manual_camera(hwnd, CameraRequest::Manual),
                 CMD_RESUME_CAMERA => queue_manual_camera(hwnd, CameraRequest::Resume),
+                CMD_MANUAL_PRIVACY_LOCK => toggle_manual_privacy_lock(hwnd),
                 CMD_TOGGLE_NOTIFICATIONS => toggle_notifications(hwnd),
                 CMD_TOGGLE_AUTOSTART => toggle_autostart(hwnd),
                 CMD_PROFILE_BALANCED => select_profile(hwnd, PrivacyProfile::Balanced),
@@ -979,12 +1064,33 @@ unsafe extern "system" fn tray_wnd_proc(
             refresh_desktop(hwnd);
             LRESULT(0)
         }
+        WM_HOTKEY => {
+            #[cfg(feature = "flutter-desktop")]
+            if state(hwnd).is_some_and(|s| s.desktop_exit_owner.requested()) {
+                return LRESULT(0);
+            }
+            match wparam.0 as i32 {
+                HOTKEY_OPEN_APP => {
+                    open_desktop(hwnd);
+                }
+                HOTKEY_MANUAL_LOCK => {
+                    toggle_manual_privacy_lock(hwnd);
+                }
+                HOTKEY_QUICK_CONTROLS => {
+                    open_desktop(hwnd);
+                }
+                _ => {}
+            }
+            refresh_desktop(hwnd);
+            LRESULT(0)
+        }
         WM_DESKTOP_SETTING => {
             apply_desktop_setting(hwnd, wparam.0, lparam.0 != 0);
             refresh_desktop(hwnd);
             LRESULT(0)
         }
         WM_DESTROY => {
+            unregister_opt_in_hotkeys(hwnd);
             if let Some(state) = state(hwnd) {
                 state.hwnd_cell.store(0, Ordering::Relaxed);
                 if let Some(desktop) = state.desktop.take() {
@@ -1464,6 +1570,42 @@ struct TrayStatus<'a> {
     notifications: &'a NotificationHealth,
 }
 
+fn status_error_prefix(lang: Language) -> &'static str {
+    match lang {
+        Language::En => "Status error — ",
+        Language::Fr => "Erreur d’état — ",
+        Language::De => "Statusfehler — ",
+        Language::Es => "Error de estado — ",
+        Language::Ja => "状態エラー — ",
+        Language::Zh => "状态错误 — ",
+        Language::Ru => "Ошибка состояния — ",
+    }
+}
+
+fn partial_status_prefix(lang: Language) -> &'static str {
+    match lang {
+        Language::En => "Partial — ",
+        Language::Fr => "Partiel — ",
+        Language::De => "Teilweise — ",
+        Language::Es => "Parcial — ",
+        Language::Ja => "一部のみ — ",
+        Language::Zh => "部分 — ",
+        Language::Ru => "Частично — ",
+    }
+}
+
+fn camera_reactivation_prefix(lang: Language) -> &'static str {
+    match lang {
+        Language::En => "Camera protection to reactivate — ",
+        Language::Fr => "Protection caméra à réactiver — ",
+        Language::De => "Kameraschutz reaktivieren — ",
+        Language::Es => "Reactivar protección de cámara — ",
+        Language::Ja => "カメラ保護の再有効化が必要 — ",
+        Language::Zh => "需要重新启用摄像头保护 — ",
+        Language::Ru => "Требуется возобновить защиту камеры — ",
+    }
+}
+
 fn refreshed_status(
     snapshot: Result<&Snapshot, &str>,
     status: TrayStatus<'_>,
@@ -1471,14 +1613,18 @@ fn refreshed_status(
     use std::fmt::Write;
 
     let notification_unavailable = status.notifications.unavailable.load(Ordering::Relaxed);
+    let camera_needs_reactivation = status.camera.is_some_and(|camera| {
+        camera.desired_blocked && !camera.helper_active && camera.unknown_devices == 0
+    });
     let protection_failed = status.microphone.is_none_or(|microphone| {
         microphone.mute_state == MicrophoneMuteState::Unavailable
             || (microphone.requested
                 && (!microphone.service_active
                     || microphone.mute_state != MicrophoneMuteState::Muted))
-    }) || status.camera.is_none_or(|camera| {
-        (camera.desired_blocked && !camera.helper_active) || camera.unknown_devices != 0
-    }) || status.observation_errors.iter().any(Option::is_some)
+    }) || status
+        .camera
+        .is_none_or(|camera| camera.unknown_devices != 0)
+        || status.observation_errors.iter().any(Option::is_some)
         || status.operation_errors.messages().next().is_some()
         || notification_unavailable;
     let (mut visual, mut summary) = match snapshot {
@@ -1505,7 +1651,7 @@ fn refreshed_status(
                     .any(|collector| collector.state == CollectorState::Degraded);
             let visual = if unavailable || protection_failed {
                 TrayVisual::Error
-            } else if partial {
+            } else if partial || camera_needs_reactivation {
                 TrayVisual::Partial
             } else if active != 0 {
                 TrayVisual::Active
@@ -1516,21 +1662,28 @@ fn refreshed_status(
             };
             // Keep the popup/tooltip first line independent of application name length.
             // An incomplete scan reports observed counts, never a claim of global idle.
-            let mut summary =
-                if active != 0 || ready != 0 || unavailable || partial || protection_failed {
-                    format!(
-                        "{}{active} active ({active_mic} Mic, {active_camera} Cam); {ready} ready",
-                        if unavailable || protection_failed {
-                            "Status error — "
-                        } else if partial {
-                            "Partial — "
-                        } else {
-                            ""
-                        },
-                    )
+            let mut summary = if active != 0
+                || ready != 0
+                || unavailable
+                || partial
+                || protection_failed
+                || camera_needs_reactivation
+            {
+                let prefix = if unavailable || protection_failed {
+                    status_error_prefix(status.lang)
+                } else if camera_needs_reactivation {
+                    camera_reactivation_prefix(status.lang)
+                } else if partial {
+                    partial_status_prefix(status.lang)
                 } else {
-                    idle_text(status.lang).to_owned()
+                    ""
                 };
+                format!(
+                    "{prefix}{active} active ({active_mic} Mic, {active_camera} Cam); {ready} ready"
+                )
+            } else {
+                idle_text(status.lang).to_owned()
+            };
             for access in &snapshot.accesses {
                 let activity = match access.activity {
                     Activity::Active => "Active",
@@ -1602,7 +1755,11 @@ fn refreshed_status(
             crate::output::camera_protection_summary(status.lang, camera),
         );
         if (camera.desired_blocked && !camera.helper_active) || camera.unknown_devices != 0 {
-            visual = TrayVisual::Error;
+            if camera.unknown_devices != 0 {
+                visual = TrayVisual::Error;
+            } else if visual != TrayVisual::Error {
+                visual = TrayVisual::Partial;
+            }
         }
     } else {
         visual = TrayVisual::Error;
@@ -2697,6 +2854,92 @@ fn camera_resume_label(lang: Language) -> &'static str {
     }
 }
 
+fn manual_privacy_lock_label(lang: Language, active: bool) -> &'static str {
+    match (lang, active) {
+        (Language::Fr, false) => "Activer le verrouillage manuel coordonné…",
+        (Language::Fr, true) => "Désactiver le verrouillage manuel coordonné…",
+        (Language::De, false) => "Manuelle koordinierte Sperre aktivieren…",
+        (Language::De, true) => "Manuelle koordinierte Sperre deaktivieren…",
+        (Language::Es, false) => "Activar bloqueo manual coordinado…",
+        (Language::Es, true) => "Desactivar bloqueo manual coordinado…",
+        (Language::Ja, false) => "手動連動ロックを有効化…",
+        (Language::Ja, true) => "手動連動ロックを解除…",
+        (Language::Zh, false) => "启用手动协同锁定…",
+        (Language::Zh, true) => "停用手动协同锁定…",
+        (Language::Ru, false) => "Включить ручную координированную блокировку…",
+        (Language::Ru, true) => "Выключить ручную координированную блокировку…",
+        (Language::En, false) => "Enable manual coordinated lock…",
+        (Language::En, true) => "Disable manual coordinated lock…",
+    }
+}
+
+fn favorites_menu_label(lang: Language) -> &'static str {
+    match lang {
+        Language::Fr => "Favoris",
+        Language::De => "Favoriten",
+        Language::Es => "Favoritos",
+        Language::Ja => "お気に入り",
+        Language::Zh => "收藏",
+        Language::Ru => "Избранное",
+        Language::En => "Favorites",
+    }
+}
+
+fn toggle_manual_privacy_lock(hwnd: HWND) {
+    let Some(state) = state(hwnd) else { return };
+    let currently_active = crate::privacy_lock::record_path()
+        .and_then(|p| crate::privacy_lock::load_record_at(&p))
+        .is_ok_and(|r| r.active);
+    let enable = !currently_active;
+    #[cfg(feature = "flutter-desktop")]
+    let (policy, camera_owner) = (
+        (*state.desktop_policy).clone(),
+        Some(state.desktop_camera_client.clone()),
+    );
+    #[cfg(not(feature = "flutter-desktop"))]
+    let (policy, camera_owner): (crate::config::Policy, Option<()>) =
+        (crate::config::Policy::default(), None);
+    let settings = state.settings.clone();
+    let lang = state.lang;
+    let notifications = state.notifications.clone();
+    thread::spawn(move || {
+        #[cfg(feature = "flutter-desktop")]
+        let cam_cb = camera_owner.map(|owner| {
+            move |block: bool| {
+                let action = if block {
+                    crate::frontends::desktop::camera_owner::Action::Block
+                } else {
+                    crate::frontends::desktop::camera_owner::Action::Allow
+                };
+                owner
+                    .prepare()
+                    .and_then(|stamp| owner.execute(action, stamp))
+            }
+        });
+        #[cfg(feature = "flutter-desktop")]
+        let cam_ref: Option<&dyn Fn(bool) -> Result<()>> =
+            cam_cb.as_ref().map(|f| f as &dyn Fn(bool) -> Result<()>);
+        #[cfg(not(feature = "flutter-desktop"))]
+        let cam_ref: Option<&dyn Fn(bool) -> Result<()>> = None;
+        #[cfg(not(feature = "flutter-desktop"))]
+        let _ = camera_owner;
+        match crate::privacy_lock::execute(&policy, &settings, enable, None, "tray", cam_ref) {
+            Ok(report) => {
+                let msg = format!(
+                    "{}: {}",
+                    manual_privacy_lock_label(lang, report.active).trim_end_matches('…'),
+                    report.effective.as_str()
+                );
+                let _ = notifications.submit("MicCamWatch", &msg);
+            }
+            Err(err) => {
+                let _ =
+                    notifications.submit("MicCamWatch", &format!("Manual lock failed: {err:#}"));
+            }
+        }
+    });
+}
+
 const PROFILE_CHOICES: [(usize, PrivacyProfile); 4] = [
     (CMD_PROFILE_BALANCED, PrivacyProfile::Balanced),
     (CMD_PROFILE_PRIVATE, PrivacyProfile::Private),
@@ -2806,6 +3049,31 @@ fn build_context_menu(
         if camera.is_some_and(|status| status.desired_blocked && !status.helper_active) {
             let resume = format_wide(camera_resume_label(lang));
             let _ = AppendMenuW(menu, MF_STRING, CMD_RESUME_CAMERA, PCWSTR(resume.as_ptr()));
+        }
+        let manual_lock_active = crate::privacy_lock::record_path()
+            .and_then(|p| crate::privacy_lock::load_record_at(&p))
+            .is_ok_and(|r| r.active);
+        let manual_lock_label = format_wide(manual_privacy_lock_label(lang, manual_lock_active));
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            CMD_MANUAL_PRIVACY_LOCK,
+            PCWSTR(manual_lock_label.as_ptr()),
+        );
+        let favorites = crate::m2_store::load_cached().favorites;
+        if !favorites.is_empty()
+            && let Ok(fav_menu) = CreatePopupMenu()
+        {
+            for fav in favorites.iter().take(12) {
+                append_disabled(fav_menu, &fav.app.display_name);
+            }
+            let fav_title = format_wide(favorites_menu_label(lang));
+            let _ = AppendMenuW(
+                menu,
+                MF_POPUP,
+                fav_menu.0 as usize,
+                PCWSTR(fav_title.as_ptr()),
+            );
         }
         let notifications = format_wide(if settings.notifications_paused() {
             windows_desktop::words(
@@ -3257,12 +3525,20 @@ mod tests {
                     }
                 }
                 if expected == TrayVisual::Partial {
-                    assert!(tooltip.contains("Partial"));
+                    assert!(
+                        tooltip.contains(partial_status_prefix(lang).trim_end_matches(" — "))
+                            || tooltip
+                                .contains(camera_reactivation_prefix(lang).trim_end_matches(" — ")),
+                        "expected localized partial/reactivation prefix for {lang:?}, got {tooltip:?}"
+                    );
                 } else if expected == TrayVisual::Error {
-                    assert!(tooltip.contains("Status error"));
+                    assert!(
+                        tooltip.contains(status_error_prefix(lang).trim_end_matches(" — ")),
+                        "expected localized error prefix for {lang:?}, got {tooltip:?}"
+                    );
                 } else {
-                    assert!(!tooltip.contains("Partial"));
-                    assert!(!tooltip.contains("Status error"));
+                    assert!(!tooltip.contains(partial_status_prefix(lang).trim_end_matches(" — ")));
+                    assert!(!tooltip.contains(status_error_prefix(lang).trim_end_matches(" — ")));
                 }
             }
             let mut status = fixture.status();
@@ -3450,10 +3726,14 @@ mod tests {
         assert!(summary.contains(fixture.microphone.detail.as_deref().unwrap()));
         fixture.microphone.requested = false;
         fixture.camera.desired_blocked = true;
-        assert_eq!(
-            refreshed_status(Ok(&snapshot), fixture.status()).0,
-            TrayVisual::Error
-        );
+        let (cam_visual, cam_summary) = refreshed_status(Ok(&snapshot), fixture.status());
+        assert_eq!(cam_visual, TrayVisual::Partial);
+        assert!(cam_summary.starts_with(camera_reactivation_prefix(Language::En)));
+        let mut fr_status = fixture.status();
+        fr_status.lang = Language::Fr;
+        let (fr_visual, fr_summary) = refreshed_status(Ok(&snapshot), fr_status);
+        assert_eq!(fr_visual, TrayVisual::Partial);
+        assert!(fr_summary.starts_with(camera_reactivation_prefix(Language::Fr)));
         fixture.camera.desired_blocked = false;
         fixture.camera.unknown_devices = 1;
         assert_eq!(

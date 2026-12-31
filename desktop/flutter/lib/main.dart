@@ -19,6 +19,7 @@ import 'tools_panels.dart';
 import 'tools_model.dart';
 import 'session_panel.dart';
 import 'app_names.dart';
+import 'm2_panels.dart';
 import 'm3_panels.dart';
 import 'observation_view.dart';
 import 'perf_diagnostics.dart';
@@ -1031,13 +1032,21 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                               selected: page,
                               onSelect: _selectPage,
                               footerTitle: advanced
-                                  ? (snapshot != null ? l[snapshot.engine['state'] as String] : null)
+                                  ? (snapshot != null
+                                      ? ((snapshot.protection('camera')['requested'] == true &&
+                                              snapshot.protection('camera')['service_active'] != true)
+                                          ? l['cameraNeedsReactivation']
+                                          : l[snapshot.engine['state'] as String])
+                                      : null)
                                   : l['sidebarShortcutsHint'],
                               footerText: advanced && snapshot != null
                                   ? 'v${snapshot.engine['version']} · ${snapshot.engine['platform']}'
                                   : 'Alt+Home · Alt+H · Ctrl+,',
                               footerTone: advanced
-                                  ? (snapshot?.engine['state'] == 'healthy' && session.isLive
+                                  ? (snapshot?.engine['state'] == 'healthy' &&
+                                          session.isLive &&
+                                          !(snapshot?.protection('camera')['requested'] == true &&
+                                              snapshot?.protection('camera')['service_active'] != true)
                                       ? McwStatusTone.protected
                                       : McwStatusTone.warning)
                                   : null,
@@ -1075,6 +1084,17 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
                                                   if (page == AppPage.overview)
                                                     ..._overview(c, l, snapshot),
                                                   if (page == AppPage.controls) ...[
+                                                    ManualPrivacyLockPanel(
+                                                      client: consultation,
+                                                      locale: locale,
+                                                      advanced: advanced,
+                                                    ),
+                                                    const SizedBox(height: McwSpace.cardGap),
+                                                    FavoritesPanel(
+                                                      client: consultation,
+                                                      locale: locale,
+                                                    ),
+                                                    const SizedBox(height: McwSpace.cardGap),
                                                     if (advanced && snapshot != null) ...[
                                                       ObservationSessionPanel(
                                                         client: consultation,
@@ -1360,6 +1380,8 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         if (showAlerts) ...[
           const SizedBox(height: McwSpace.cardGap),
           SettingsM3Panel(client: consultation, locale: locale),
+          const SizedBox(height: McwSpace.cardGap),
+          AppAlertsAndShortcutsPanel(client: consultation, locale: locale),
         ],
       ],
     ];
@@ -1579,6 +1601,21 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         client: microphoneCommands,
         locale: languageOverride ?? snapshot?.locale ?? 'en',
         snapshot: snapshot,
+      ),
+    ],
+    if (consultation.operational) ...[
+      const SizedBox(height: McwSpace.cardGap),
+      ManualPrivacyLockPanel(
+        client: consultation,
+        locale: languageOverride ?? snapshot?.locale ?? 'en',
+        advanced: advanced,
+        compact: true,
+      ),
+      const SizedBox(height: McwSpace.cardGap),
+      FavoritesPanel(
+        client: consultation,
+        locale: languageOverride ?? snapshot?.locale ?? 'en',
+        hideWhenEmpty: true,
       ),
     ],
     const SizedBox(height: McwSpace.sectionGap + 2),
@@ -1889,11 +1926,19 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
             ),
           ],
           if (needsAttention) ...[
-            const SizedBox(height: 6),
-            Text(
-              l[advanced ? 'guardMissing' : 'protectionNeedsAttention'],
-              style: c.secondary.copyWith(color: c.warning),
-            ),
+            const SizedBox(height: 8),
+            if (!isMic && snapshot?.engine['platform'] == 'windows')
+              CameraReactivationAction(
+                client: consultation,
+                locale: languageOverride ?? snapshot?.locale ?? 'en',
+                advanced: advanced,
+                detail: protection?['detail'] as String?,
+              )
+            else
+              Text(
+                l[advanced ? 'guardMissing' : 'protectionNeedsAttention'],
+                style: c.secondary.copyWith(color: c.warning),
+              ),
           ],
           if (!advanced && snapshot != null) ...[
             if (equalizeHeight) const Spacer(),
