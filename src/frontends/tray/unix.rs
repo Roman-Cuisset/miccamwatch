@@ -2651,6 +2651,7 @@ enum CollectorCommand {
 
 struct CollectorReading {
     snapshot: std::result::Result<Snapshot, String>,
+    #[cfg_attr(not(feature = "flutter-desktop"), allow(dead_code))]
     observed_at: chrono::DateTime<chrono::Utc>,
     mute: std::result::Result<MicrophoneMuteState, String>,
     #[cfg(target_os = "macos")]
@@ -2659,6 +2660,7 @@ struct CollectorReading {
     autostart: Option<std::result::Result<crate::autostart::AutostartState, String>>,
     lock: SessionLockState,
     lock_error: Option<String>,
+    #[cfg_attr(not(feature = "flutter-desktop"), allow(dead_code))]
     applied_profile: PrivacyProfile,
 }
 
@@ -3053,6 +3055,7 @@ pub fn run_tray(
             }
             host.check()?;
             let mut view_dirty = false;
+            #[cfg_attr(not(feature = "flutter-desktop"), allow(unused_mut))]
             let mut sync_settings_now = false;
             #[cfg(feature = "flutter-desktop")]
             {

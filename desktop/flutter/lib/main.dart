@@ -1603,21 +1603,6 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
         snapshot: snapshot,
       ),
     ],
-    if (consultation.operational) ...[
-      const SizedBox(height: McwSpace.cardGap),
-      ManualPrivacyLockPanel(
-        client: consultation,
-        locale: languageOverride ?? snapshot?.locale ?? 'en',
-        advanced: advanced,
-        compact: true,
-      ),
-      const SizedBox(height: McwSpace.cardGap),
-      FavoritesPanel(
-        client: consultation,
-        locale: languageOverride ?? snapshot?.locale ?? 'en',
-        hideWhenEmpty: true,
-      ),
-    ],
     const SizedBox(height: McwSpace.sectionGap + 2),
     McwSectionHeader(title: l['applications']),
     McwSurface(
@@ -1637,6 +1622,21 @@ class _MicCamWatchAppState extends State<MicCamWatchApp> with WidgetsBindingObse
     if (snapshot?.truncated ?? false) ...[
       const SizedBox(height: McwSpace.sm),
       McwNoticeBanner(text: l['truncated'], tone: McwStatusTone.warning),
+    ],
+    if (consultation.operational) ...[
+      const SizedBox(height: McwSpace.cardGap),
+      ManualPrivacyLockPanel(
+        client: consultation,
+        locale: languageOverride ?? snapshot?.locale ?? 'en',
+        advanced: advanced,
+        compact: true,
+      ),
+      const SizedBox(height: McwSpace.cardGap),
+      FavoritesPanel(
+        client: consultation,
+        locale: languageOverride ?? snapshot?.locale ?? 'en',
+        hideWhenEmpty: true,
+      ),
     ],
     if (!advanced && consultation.operational) ...[
       const SizedBox(height: McwSpace.sectionGap),

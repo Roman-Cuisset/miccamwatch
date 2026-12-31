@@ -204,9 +204,6 @@ class _ManualPrivacyLockPanelState extends State<ManualPrivacyLockPanel> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.client.canRequest) _refresh();
-    });
   }
 
   Future<void> _refresh() async {
@@ -302,7 +299,14 @@ class _ManualPrivacyLockPanelState extends State<ManualPrivacyLockPanel> {
                     color: active ? c.protectedIcon : c.textSecondary,
                   ),
                   const SizedBox(width: 8),
-                  Text(l['manualLockTitle'], style: c.cardTitle),
+                  Flexible(
+                    child: Text(
+                      l['manualLockTitle'],
+                      style: c.cardTitle,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                    ),
+                  ),
                 ],
               ),
               McwStatusBadge(
@@ -411,9 +415,6 @@ class _FavoritesPanelState extends State<FavoritesPanel> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.client.canRequest) _load();
-    });
   }
 
   Future<void> _load() async {
@@ -541,7 +542,14 @@ class _FavoritesPanelState extends State<FavoritesPanel> {
                 children: [
                   Icon(Icons.star_outline, size: 18, color: c.accent),
                   const SizedBox(width: 8),
-                  Text(l['favoritesTitle'], style: c.cardTitle),
+                  Flexible(
+                    child: Text(
+                      l['favoritesTitle'],
+                      style: c.cardTitle,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                    ),
+                  ),
                 ],
               ),
               OutlinedButton.icon(
@@ -581,35 +589,43 @@ class _FavoritesPanelState extends State<FavoritesPanel> {
                 };
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(app['display_name'] as String,
-                                style: c.bodyStrong),
-                            Text(
-                              l['favAvail_$avail'],
-                              style: c.muted,
-                            ),
-                          ],
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(app['display_name'] as String,
+                              style: c.bodyStrong),
+                          Text(
+                            l['favAvail_$avail'],
+                            style: c.muted,
+                          ),
+                        ],
                       ),
-                      McwStatusBadge(
-                        label: l[controllable
-                            ? 'favControllable'
-                            : 'favReadOnly'],
-                        tone: availTone,
-                        compact: true,
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton(
-                        tooltip: l['favoritesRemove'],
-                        onPressed: !_busy
-                            ? () => _remove(app['id'] as String)
-                            : null,
-                        icon: const Icon(Icons.star, size: 18),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          McwStatusBadge(
+                            label: l[controllable
+                                ? 'favControllable'
+                                : 'favReadOnly'],
+                            tone: availTone,
+                            compact: true,
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: l['favoritesRemove'],
+                            onPressed: !_busy
+                                ? () => _remove(app['id'] as String)
+                                : null,
+                            icon: const Icon(Icons.star, size: 18),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -674,9 +690,6 @@ class _AppAlertsAndShortcutsPanelState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.client.canRequest) _load();
-    });
   }
 
   @override
@@ -794,18 +807,21 @@ class _AppAlertsAndShortcutsPanelState
                   if (i > 0) Divider(color: c.borderSubtle, height: 1),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_alerts[i]['display_name'] as String,
-                                  style: c.bodyStrong),
-                              Text(_alerts[i]['app_id'] as String,
-                                  style: c.muted),
-                            ],
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_alerts[i]['display_name'] as String,
+                                style: c.bodyStrong),
+                            Text(_alerts[i]['app_id'] as String,
+                                style: c.muted),
+                          ],
                         ),
                         OutlinedButton(
                           style: mcwSecondaryButtonStyle(context, compact: true),
