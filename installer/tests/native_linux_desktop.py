@@ -34,7 +34,7 @@ def qualify_installed_launcher(root, proof, archive, version):
                                 local_camera_archive, RELEASE_ROOT)
 
     proof.mkdir()
-    require(tuple(map(int, version.removeprefix('v').split('.'))) >= (0, 21, 0),
+    require(tuple(map(int, version.removeprefix('v').split('-', 1)[0].split('.'))) >= (0, 21, 0),
             'the native Linux app launcher requires a genuine 0.21.0+ candidate')
     asset, binary, camera = local_camera_archive(archive, root, version)
     shell = shutil.which('bash')

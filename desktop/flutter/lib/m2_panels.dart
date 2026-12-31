@@ -796,7 +796,22 @@ class _AppAlertsAndShortcutsPanelState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l['appAlertsTitle'], style: c.cardTitle),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  Text(l['appAlertsTitle'], style: c.cardTitle),
+                  OutlinedButton.icon(
+                    key: const ValueKey('settings.m2.refresh'),
+                    style: mcwSecondaryButtonStyle(context, compact: true),
+                    onPressed: !_busy && widget.client.canRequest ? _load : null,
+                    icon: const Icon(Icons.refresh, size: 14),
+                    label: Text(l['queryRefresh']),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               Text(l['appAlertsNote'], style: c.muted),
               const SizedBox(height: 10),
