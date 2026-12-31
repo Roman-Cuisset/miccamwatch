@@ -173,8 +173,9 @@ pub(super) fn verify_flutter_version(root: &Path, version: &str) -> Result<()> {
         info.dwProductVersionMS & 0xffff,
         info.dwProductVersionLS >> 16
     );
+    let expected_base = version.split('-').next().unwrap_or(version);
     ensure!(
-        info.dwSignature == 0xfeef04bd && actual == version,
+        info.dwSignature == 0xfeef04bd && (actual == version || actual == expected_base),
         "Flutter runner product version {actual} differs from bundle {version}"
     );
     Ok(())

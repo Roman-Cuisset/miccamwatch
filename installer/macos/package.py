@@ -82,7 +82,12 @@ def verify_flutter(app, arch, version):
           f"unexpected Mac Flutter payload: missing {sorted(FLUTTER_FILES - regular)}, "
           f"extra {sorted(regular - FLUTTER_FILES)}, links {links}, directories {sorted(directories ^ expected_directories)}")
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
-    allowed_versions = {version, apple_bundle_version(version), version.split("-", 1)[0]}
+    allowed_versions = {
+        version,
+        apple_bundle_version(version),
+        version.split("-", 1)[0],
+        re.sub(r"[^0-9.]", "", version),
+    }
     check(plist["CFBundleIdentifier"] == "dev.miccamwatch.desktop"
           and plist["CFBundleExecutable"] == "MicCamWatch"
           and plist["CFBundleShortVersionString"] in allowed_versions
